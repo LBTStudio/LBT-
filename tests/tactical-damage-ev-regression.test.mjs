@@ -132,6 +132,38 @@ test("intra-word CJK newline does not hide power bonuses, clause boundaries stay
   assert.equal(penalty.afterResolution, true, "clause boundary before マッチ敗北時 must stay intact");
 });
 
+test("damage-view sorting uses damage EV, match-view sorting stays unchanged", () => {
+  const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document };
+  vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,sortValue,damageValue,selectedValue};", ctx);
+  const r = ctx.api.records.find(x => x.skill.name === "Furioso-Replica");
+  vm.runInContext("viewMode='match'", ctx);
+  assert.equal(ctx.api.sortValue(r, "selected", false), ctx.api.selectedValue(r));
+  assert.ok(ctx.api.sortValue(r, "die", false) <= 100);
+  vm.runInContext("viewMode='damage'", ctx);
+  assert.equal(ctx.api.sortValue(r, "selected", false), ctx.api.damageValue(r), "damage column must sort by damage EV");
+  assert.equal(ctx.api.sortValue(r, "die", false), ctx.api.damageValue(r), "per-die column must sort by damage EV in damage view");
+});
+
+test("a cap is associated only with the damage phrase it follows directly", () => {
+  assert.deepEqual(arr(flatDamage(record(["心2ごとにダメージ量+1（最大5）出血/3ごとにダメージ量+1（最大10）血餐20ごとにダメージ量+1（最大5）"])).flatDice), [20]);
+  assert.deepEqual(arr(flatDamage(record(["ダメージ量+1（最大5）使用時：血餐を最大50まで消費する"])).flatDice), [5], "unrelated resource cap must not be used as a damage cap");
+  assert.deepEqual(arr(flatDamage(record(["クリティカルダメージ量+1（最大5）"])).critDice), [5]);
+  assert.deepEqual(arr(flatDamage(record(["的中時、振動6ごとに固定ダメージ1を与える（最大5）"])).flatDice), [5]);
+});
+
 test("single-die damage view shows per-die damage, not the whole skill", () => {
   const elements = new Map();
   const make = (id, extra = {}) => ({
