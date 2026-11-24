@@ -285,6 +285,19 @@ test("硝子窓の公開人格データは草案の4区分へ変換し、同期�
   assert.equal(result.suggestSyncMax, true);
 });
 
+test("硝子窓の括弧付きダイス式（10d2(1d26)）は人格ごと落とさずロールとして保持する", () => {
+  const api = loadParserApi();
+  const document = structuredClone(garasumadoSyncedDocument);
+  document.fields.tactics.arrayValue.values[0].mapValue.fields.effect.stringValue = "10d2(1d26)";
+  document.fields.tactics.arrayValue.values[1].mapValue.fields.effect.stringValue = "6d3(1d24) ：的中時、対象が味方なら[満腹]1を得る。";
+
+  const result = api.LBT_parseGarasumadoPersonaDocument(document, "https://lbt-garasumado.vercel.app/persona/view/XY6v8SWFWwJ7Y1VWTlM1");
+
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.persona.skills[0].dice[0].roll, "10d2(1d26)");
+  assert.equal(result.persona.skills[1].dice[0].effect, "的中時、対象が味方なら[満腹]1を得る。");
+});
+
 test("硝子窓URL移行は非公開データと非対応URLを解析済み人格へ変換せず、安全に停止する", () => {
   const api = loadParserApi();
   const privateDocument = structuredClone(garasumadoSyncedDocument);
@@ -368,7 +381,7 @@ test("ファイル名側の蜘蛛の巣を除外し、同期草案本文の東�
   assert.equal(result.suggestSyncMax, true);
 });
 
-test("解析済み草案は既存人格を消さず、手動編集可能なカスタム人格として装備する", () => {
+test("解析済み草案は既存人格を消さず、閲覧可能なカスタム人格として装備する", () => {
   const parse = loadParser();
   const parsed = parse(labeledDraft);
   const { reducer, initState } = loadStateReducer();
@@ -376,7 +389,7 @@ test("解析済み草案は既存人格を消さず、手動編集可能なカ�
   const next = reducer(existing, { type: "IMPORT_PERSONA_DRAFT", persona: parsed.persona, secondaryPassive: parsed.secondaryPassive, syncRank: parsed.syncRank, syncMax: true });
 
   assert.equal(next.personaMode, "custom");
-  assert.equal(next.syncedManual, true);
+  assert.equal(next.syncedManual, false);
   assert.equal(next.personaSrc.name, "草案テスト人格");
   assert.equal(next.extraPassives.length, 1);
   assert.equal(next.extraPassives[0].name, "第二の演算");
@@ -396,42 +409,51 @@ test("草案取込の失敗は人格名または戦術スキルがない場合�
   assert.equal(result.errors.length >= 2, true);
 });
 
-test("草案の同期帰属先を選ぶと、既存人格のmode/noを維持した同期編集ビルドとして保存・再装備する", () => {
+test("草案を同期すると既存人格はそのまま残し、草案データの新規複製を別人格として装備する", () => {
   const parse = loadParser();
   const parsed = parse(labeledDraft);
   const official = { no: 17, name: "既存の通常人格", hp: 100, san: 45, speed: "1d5", bullets: "×", skills: [], unique_buffs: [], keywords: [] };
   const { reducer, initState } = loadStateReducer({ normal_personas: [official] });
   const existing = {
     ...initState,
-    roster: { personas: [{ uid: "official-17", mode: "n", no: 17, equipped: false, notes: "既存メモ" }], egos: [] }
+    roster: { personas: [{ uid: "official-17", mode: "n", no: 17, equipped: false, notes: "既存メモ", syncRank: "0", syncMax: false }], egos: [] }
   };
   const next = reducer(existing, { type: "IMPORT_PERSONA_DRAFT", persona: parsed.persona, secondaryPassive: parsed.secondaryPassive, syncRank: parsed.syncRank, syncMax: true, affiliation: { mode: "n", no: 17 } });
 
-  assert.equal(next.personaMode, "n");
-  assert.equal(next.personaNo, 17);
-  assert.equal(next.syncedManual, true);
+  // 元人格は一切変更されない
+  const original = next.roster.personas.find((p) => p.uid === "official-17");
+  assert.ok(original, "元人格が残る");
+  assert.equal(original.notes, "既存メモ");
+  assert.equal(original.syncRank, "0");
+  assert.equal(original.syncMax, false);
+  assert.equal(original.equipped, false);
+  assert.ok(!original.build, "元人格のbuildは置き換えられない");
+
+  // 新規複製が別人格として追加され、装備される
+  assert.equal(next.roster.personas.length, 2);
+  const copy = next.roster.personas.find((p) => p.uid !== "official-17");
+  assert.ok(copy, "新規複製が存在する");
+  assert.equal(copy.mode, "custom");
+  assert.equal(copy.equipped, true);
+  assert.equal(copy.build.personaSrc.name, "草案テスト人格");
+  assert.equal(next.personaMode, "custom");
+  assert.equal(next.personaNo, copy.no);
   assert.equal(next.personaSrc.name, "草案テスト人格");
-  assert.equal(next.personaSrc.__custom, false);
+  assert.equal(next.syncedManual, false);
+  assert.equal(next.personaSrc.__custom, true);
+  assert.equal(next.personaSrc.__draftImported, true);
   assert.equal(next.personaSrc.__affiliation.mode, "n");
   assert.equal(next.personaSrc.__affiliation.no, 17);
-  assert.equal(next.roster.personas.length, 1);
-  assert.equal(next.roster.personas[0].mode, "n");
-  assert.equal(next.roster.personas[0].no, 17);
-  assert.equal(next.roster.personas[0].displayName, "草案テスト人格");
-  assert.equal(next.roster.personas[0].syncRank, "000");
-  assert.equal(next.roster.personas[0].syncMax, true);
-  assert.equal(next.roster.personas[0].build.personaSrc.name, "草案テスト人格");
   assert.equal(official.name, "既存の通常人格");
 
-  const restored = reducer(next, { type: "EQUIP_PERSONA", mode: "n", no: 17, src: official });
-  assert.equal(restored.personaMode, "n");
-  assert.equal(restored.personaNo, 17);
+  const restored = reducer(next, { type: "EQUIP_PERSONA", mode: "custom", no: copy.no, src: next.personaSrc });
+  assert.equal(restored.personaMode, "custom");
   assert.equal(restored.personaSrc.name, "草案テスト人格");
-  assert.equal(restored.syncedManual, true);
+  assert.equal(restored.syncedManual, false);
   assert.equal(restored.skills[0].name, "切断");
 });
 
-test("既存人格へ同期草案を取り込んでも既存の同期ランクとMAXを消さない（加算のみ）", () => {
+test("既存人格へ同期草案を取り込んでも元の同期ランクとMAXは元人格に残り、複製にも引き継がれる", () => {
   const parse = loadParser();
   const parsed = parse(labeledDraft);
   const official = { no: 17, name: "既存の通常人格", hp: 100, san: 45, speed: "1d5", bullets: "×", skills: [], unique_buffs: [], keywords: [] };
@@ -443,14 +465,20 @@ test("既存人格へ同期草案を取り込んでも既存の同期ランク�
 
   const next = reducer(existing, { type: "IMPORT_PERSONA_DRAFT", persona: parsed.persona, secondaryPassive: parsed.secondaryPassive, syncRank: null, syncMax: false, affiliation: { mode: "n", no: 17 } });
 
-  assert.equal(next.roster.personas[0].syncRank, "000");
-  assert.equal(next.roster.personas[0].syncMax, true);
+  const original = next.roster.personas.find((p) => p.uid === "official-17");
+  assert.equal(original.syncRank, "000");
+  assert.equal(original.syncMax, true);
+  const copy = next.roster.personas.find((p) => p.uid !== "official-17");
+  assert.equal(copy.syncRank, "000", "複製が元の同期ランクを引き継ぐ");
+  assert.equal(copy.syncMax, true, "複製が元のMAXを引き継ぐ");
   assert.equal((next.entries || []).length, (existing.entries || []).length);
 
   const upgradeBase = { ...existing, roster: { personas: [{ uid: "official-17", mode: "n", no: 17, equipped: true, syncRank: "0", syncMax: false }], egos: [] } };
   const upgraded = reducer(upgradeBase, { type: "IMPORT_PERSONA_DRAFT", persona: parsed.persona, secondaryPassive: parsed.secondaryPassive, syncRank: "000", syncMax: true, affiliation: { mode: "n", no: 17 } });
-  assert.equal(upgraded.roster.personas[0].syncRank, "000");
-  assert.equal(upgraded.roster.personas[0].syncMax, true);
+  const upCopy = upgraded.roster.personas.find((p) => p.uid !== "official-17");
+  assert.equal(upgraded.roster.personas.find((p) => p.uid === "official-17").syncRank, "0", "元は変更されない");
+  assert.equal(upCopy.syncRank, "000");
+  assert.equal(upCopy.syncMax, true);
 });
 
 test("人格名と戦術が空の部分入力を既存人格へ同期反映すると、未入力区分を維持して固有だけを更新する", () => {
@@ -463,11 +491,131 @@ test("人格名と戦術が空の部分入力を既存人格へ同期反映す�
   const { reducer, initState } = loadStateReducer({ normal_personas: [official] });
   const next = reducer({ ...initState, roster: { personas: [], egos: [] } }, { type: "IMPORT_PERSONA_DRAFT", persona: partial.persona, secondaryPassive: partial.secondaryPassive, provided: partial.provided, affiliation: { mode: "n", no: 18 } });
 
-  assert.equal(next.personaMode, "n");
+  assert.equal(next.personaMode, "custom", "同期しても新規複製として分離する");
   assert.equal(next.personaSrc.name, "手動帰属人格");
   assert.equal(next.hp, "111");
   assert.equal(next.skills[0].name, "既存戦術");
   assert.equal(next.uniqueBuffs[0].name, "指令");
+});
+
+test("旧方式の同期編集データは読み込み時に新規複製へ移行され、編集中身が消えない", () => {
+  const context = { window: { DB: { normal_personas: [{ no: 17, name: "既存人格", hp: 100, san: 45, speed: "1d5", bullets: "×", skills: [{ name: "元スキル" }], unique_buffs: [], keywords: [] }], tokui_personas: [], egos: [] } }, console };
+  context.globalThis = context; vm.createContext(context); vm.runInContext(stateSource, context);
+  const normalize = context.window.LBT_normalizeStateShape;
+
+  // 旧方式: personaMode n / syncedManual / 装備 personaSrc は DB元と同名 / roster build に草案データ
+  const legacy = {
+    schemaVersion: 2, personaMode: "n", personaNo: 17, syncedManual: true,
+    personaSrc: { no: 17, name: "既存人格", hp: 100, skills: [{ name: "元スキル" }] },
+    hp: "100", san: "45", speed: "1d5", bullets: "×", skills: [{ name: "元スキル" }], uniqueBuffs: [],
+    roster: { personas: [{ uid: "old-17", mode: "n", no: 17, equipped: true, syncRank: "000", syncMax: true,
+      build: { personaSrc: { name: "既存人格", hp: "160", speed: "1d5+2", skills: [{ name: "草案スキル" }] }, skills: [{ name: "草案スキル" }], hp: "160" } }], egos: [], supports: [], spirits: [] },
+    results: [], entries: [], inventory: []
+  };
+  const next = normalize(legacy);
+
+  // 元人格は build を外して残る（同期ランク/MAXは保持）
+  const original = next.roster.personas.find((p) => p.uid === "old-17");
+  assert.ok(original, "元人格が残る");
+  assert.equal(original.syncRank, "000");
+  assert.equal(original.syncMax, true);
+  assert.ok(!original.build, "元人格の build は外れる");
+
+  // 新規複製が追加され、草案データが保持される
+  const copy = next.roster.personas.find((p) => p.uid !== "old-17");
+  assert.ok(copy, "新規複製が追加される");
+  assert.equal(copy.mode, "custom");
+  assert.equal(copy.build.personaSrc.hp, "160");
+  assert.equal(copy.build.personaSrc.skills[0].name, "草案スキル");
+  assert.equal(next.personaMode, "custom");
+  assert.equal(next.personaNo, copy.no);
+  assert.equal(next.personaSrc.hp, "160", "編集中身がDB上書きで消えない");
+  assert.equal(next.skills[0].name, "草案スキル");
+  assert.equal(next.personaSrc.__affiliation.mode, "n");
+  assert.equal(next.personaSrc.__affiliation.no, 17);
+
+  // 冪等: 移行済みデータを再読込しても複製は増えない
+  const again = normalize(next);
+  assert.equal(again.roster.personas.length, next.roster.personas.length, "再読込で複製が増えない");
+  assert.equal(again.personaSrc.hp, "160", "再読込でも編集中身が保持される");
+});
+
+test("草案で名前を変更した旧同期データも新規複製へ移行され編集中身が消えない", () => {
+  const context = { window: { DB: { normal_personas: [{ no: 17, name: "既存人格", hp: 100, san: 45, speed: "1d5", bullets: "×", skills: [], unique_buffs: [], keywords: [] }], tokui_personas: [], egos: [] } }, console };
+  context.globalThis = context; vm.createContext(context); vm.runInContext(stateSource, context);
+  const normalize = context.window.LBT_normalizeStateShape;
+  const legacy = {
+    schemaVersion: 2, personaMode: "n", personaNo: 17, syncedManual: true,
+    personaSrc: { no: 17, name: "改名後人格", hp: 160, skills: [{ name: "草案スキル" }] },
+    hp: "160", san: "55", speed: "1d5+2", bullets: "10", skills: [{ name: "草案スキル" }], uniqueBuffs: [],
+    roster: { personas: [{ uid: "old-17", mode: "n", no: 17, equipped: true, syncRank: "000", syncMax: true,
+      build: { personaSrc: { name: "改名後人格", hp: "160", skills: [{ name: "草案スキル" }] }, skills: [{ name: "草案スキル" }] } }], egos: [], supports: [], spirits: [] },
+    results: [], entries: [], inventory: []
+  };
+  const next = normalize(legacy);
+  assert.equal(next.personaMode, "custom", "新規複製へ移行される");
+  assert.equal(next.personaSrc.name, "改名後人格", "改名後の草案名が保持される");
+  assert.equal(Number(next.personaSrc.hp), 160, "編集中身が消えない");
+  assert.equal(next.skills[0].name, "草案スキル");
+  assert.equal(next.roster.personas.length, 2, "元＋複製");
+  const original = next.roster.personas.find((p) => p.uid === "old-17");
+  assert.ok(!original.build, "元ビルドは外される");
+  const copy = next.roster.personas.find((p) => p.uid !== "old-17");
+  assert.equal(copy.build.personaSrc.name, "改名後人格");
+});
+
+test("既に新方式のcustom複製データは移行処理の影響を受けない", () => {
+  const context = { window: { DB: { normal_personas: [], tokui_personas: [], egos: [] } }, console };
+  context.globalThis = context; vm.createContext(context); vm.runInContext(stateSource, context);
+  const normalize = context.window.LBT_normalizeStateShape;
+  const state = {
+    schemaVersion: 2, personaMode: "custom", personaNo: "custom-123", syncedManual: true,
+    personaSrc: { name: "複製人格", __custom: true, __draftImported: true, __affiliation: { mode: "n", no: 17 } },
+    hp: "160", san: "55", speed: "1d5", bullets: "×", skills: [], uniqueBuffs: [],
+    roster: { personas: [{ uid: "custom-123", no: "custom-123", mode: "custom", equipped: true, build: { personaSrc: { name: "複製人格" } } }], egos: [], supports: [], spirits: [] },
+    results: [], entries: [], inventory: []
+  };
+  const next = normalize(state);
+  assert.equal(next.personaMode, "custom");
+  assert.equal(next.personaNo, "custom-123");
+  assert.equal(next.roster.personas.length, 1, "複製が増えない");
+  assert.equal(next.roster.personas[0].build.personaSrc.name, "複製人格");
+});
+
+test("rosterに帰属先が無い旧同期データも編集中身を守って複製へ移行する", () => {
+  const context = { window: { DB: { normal_personas: [{ no: 17, name: "既存人格", hp: 100, san: 45, speed: "1d5", bullets: "×", skills: [{ name: "元スキル" }], unique_buffs: [], keywords: [] }], tokui_personas: [], egos: [] } }, console };
+  context.globalThis = context; vm.createContext(context); vm.runInContext(stateSource, context);
+  const normalize = context.window.LBT_normalizeStateShape;
+  const legacy = {
+    schemaVersion: 2, personaMode: "n", personaNo: 17, syncedManual: true,
+    personaSrc: { no: 17, name: "既存人格", hp: 160, skills: [{ name: "草案スキル" }] },
+    hp: "160", san: "55", speed: "1d5+2", bullets: "10", skills: [{ name: "草案スキル" }], uniqueBuffs: [],
+    roster: { personas: [], egos: [], supports: [], spirits: [] },
+    results: [], entries: [], inventory: []
+  };
+  const next = normalize(legacy);
+  assert.equal(next.personaMode, "custom");
+  assert.equal(Number(next.personaSrc.hp), 160, "編集中身がDB上書きで消えない");
+  assert.deepEqual(next.personaSrc.skills.map((s) => s.name), ["草案スキル"]);
+  assert.deepEqual(next.skills.map((s) => s.name), ["草案スキル"], "トップレベルスキルとpersonaSrcが一致する");
+  assert.equal(next.roster.personas.length, 1);
+});
+
+test("不正なbuildを持つ旧同期データでもクラッシュせず元データを保持する", () => {
+  const context = { window: { DB: { normal_personas: [{ no: 17, name: "既存人格", hp: 100, san: 45, speed: "1d5", bullets: "×", skills: [], unique_buffs: [], keywords: [] }], tokui_personas: [], egos: [] } }, console };
+  context.globalThis = context; vm.createContext(context); vm.runInContext(stateSource, context);
+  const normalize = context.window.LBT_normalizeStateShape;
+  const legacy = {
+    schemaVersion: 2, personaMode: "n", personaNo: 17, syncedManual: true,
+    personaSrc: { no: 17, name: "既存人格", hp: 100, skills: [] },
+    hp: "100", san: "45", speed: "1d5", bullets: "×", skills: [], uniqueBuffs: [],
+    roster: { personas: [{ uid: "old-17", mode: "n", no: 17, equipped: true, build: "壊れた文字列" }], egos: [], supports: [], spirits: [] },
+    results: [], entries: [], inventory: []
+  };
+  const next = normalize(legacy);
+  assert.ok(next, "正規化が完了する");
+  assert.equal(next.roster.personas.length, 1);
+  assert.equal(next.personaSrc.name, "既存人格");
 });
 
 test("人格図鑑は草案の解析・プレビュー・確認後の適用入口を提供する", () => {

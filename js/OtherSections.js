@@ -28,6 +28,21 @@ const BaseSection = ({ state, dispatch }) => {
   const setF = (field, value) => dispatch({ type: "SET_FIELD", field, value });
   const imgList = (state.imgUrls || "").split("\n").map((s) => s.trim()).filter(Boolean);
   const [imgTab, setImgTab] = React.useState(0);
+  /* Enter がブラウザ/IME側で改行へ変換されない環境でも、選択範囲へ改行を挿入する。
+     isComposing 中は変換確定を優先し、変換中の文字を壊さない。 */
+  const onImgUrlsKeyDown = (event) => {
+    const native = event.nativeEvent || event;
+    if (event.key !== "Enter" || native.isComposing || native.keyCode === 229) return;
+    event.preventDefault();
+    const el = event.currentTarget;
+    const current = state.imgUrls || "";
+    const start = el.selectionStart ?? current.length;
+    const end = el.selectionEnd ?? start;
+    setF("imgUrls", `${current.slice(0, start)}\n${current.slice(end)}`);
+    requestAnimationFrame(() => {
+      try { el.setSelectionRange(start + 1, start + 1); } catch (_) {}
+    });
+  };
   const [shareImageBusy, setShareImageBusy] = React.useState(false);
   const [shareImageError, setShareImageError] = React.useState("");
   const [imgBroken, setImgBroken] = React.useState(false);
@@ -171,7 +186,7 @@ const BaseSection = ({ state, dispatch }) => {
         /* @__PURE__ */ React.createElement(Field, {
           label: "IMAGE URL / 立ち絵URL（複数行可、1行目=基本、以降=差分）",
           hint: "CCFOLIA でキャラクターシートを作り、立ち絵をアップロードしたら、その画像の URL をここに貼り付けてください（https:// で始まる文字列）。複数ある場合は1行に1枚、次の行が差分として扱われます。"
-        }, /* @__PURE__ */ React.createElement("textarea", { className: "textarea", rows: 4, placeholder: "https://...", value: state.imgUrls, onChange: (e) => setF("imgUrls", e.target.value), style: { whiteSpace: "pre", overflowX: "auto", overflowWrap: "normal", wordBreak: "keep-all", fontFamily: "var(--f-mono)" } })),
+        }, /* @__PURE__ */ React.createElement("textarea", { className: "textarea", rows: 4, placeholder: "https://...", value: state.imgUrls, onChange: (e) => setF("imgUrls", e.target.value), onKeyDown: onImgUrlsKeyDown, style: { whiteSpace: "pre", overflowX: "auto", overflowWrap: "normal", wordBreak: "keep-all", fontFamily: "var(--f-mono)" } })),
         imgList.length > 1 && /* @__PURE__ */ React.createElement("div", { className: "pc-edit-tabs" }, imgList.map((url, i) => /* @__PURE__ */ React.createElement("button", { key: i, type: "button", className: `pc-thumb${imgTab === i ? " is-on" : ""}`, onClick: () => setImgTab(i), title: `${i + 1}枚目の立ち絵を表示`, "aria-pressed": imgTab === i }, /* @__PURE__ */ React.createElement("img", { src: url, alt: `立ち絵${i + 1}`, loading: "lazy" }), /* @__PURE__ */ React.createElement("span", { className: "pc-thumb-idx" }, String(i + 1))))),
         /* @__PURE__ */ React.createElement(Field, { label: "SHARE IMAGE / 共有シート画像", hint: "共有HTMLへ同梱する公開画像です。縦長の立ち絵は左右余白を抑えて上半身を自動フォーカスし、最大1200×630・32KB以下へ圧縮します" },
           /* @__PURE__ */ React.createElement("div", { className: "stack-2" },
@@ -1103,8 +1118,11 @@ const EgoQuickDetail = ({ ego, currentSlot, isOwned, onEquip, onUnequip, onToggl
     h("div", { className: "ego-quick-skills" },
       skillSummary("覚醒", ego.kakusei, "awake"),
       (ego.kakusei?.derived || []).map((skill, index) => skillSummary(`覚醒${index + 2}`, skill, "awake")),
-      skillSummary("侵蝕", ego.shinshoku, "corrode"),
-      (ego.shinshoku?.derived || []).map((skill, index) => skillSummary(`侵蝕${index + 2}`, skill, "corrode"))
+      /* 同化型では侵蝕スキルそのものが同化スキル群として発動するため、
+         全文詳細と同じく侵蝕の代わりに同化スキルを並べる。 */
+      (ego.sub_skills || []).length
+        ? ego.sub_skills.map((skill, index) => skillSummary(`同化S${skill.no ?? index + 1}`, skill, "assimilation"))
+        : [skillSummary("侵蝕", ego.shinshoku, "corrode"), ...(ego.shinshoku?.derived || []).map((skill, index) => skillSummary(`侵蝕${index + 2}`, skill, "corrode"))]
     ),
     /* 未所持E.G.Oの主操作は指定購入にする。装備は所持登録に波及しないので、
        装備ボタンが主だと指定購入を跨いで「帳に何も無いまま所持だけ増える」状態が生まれる。
@@ -2139,10 +2157,11 @@ const GachaTicketsPanel = ({ state, dispatch }) => {
     if (batch) {
       dispatch({ type: "ADD_DRAW_BATCH", __sealed: true, batch });
     } else {
-      /* 検証器が無い環境（古い読み込み）は記録しないが、所持は残す。 */
+      /* 検証器が無い環境（古い読み込み）は記録しないが、所持は残す。
+         支払いはヒットが持つ1件ごとの額を使う。バッチ合計を渡すと
+         人格・E.G.Oの件数ぶん掛け算になる。 */
       dispatch({
         type: "ADD_ROSTER_MANY",
-        cost: { lp: out.cost.lp || 0, shards: out.cost.shards || 0 },
         adds: hits.filter((hit) => hit.type === "ego" || hit.type === "persona")
       });
     }
@@ -3727,8 +3746,76 @@ const spendNameIndex = React.useMemo(() => {
   }, [textPanel]);
 const resolveSpendName = React.useCallback((name) => {
     if (!spendNameIndex || typeof window.LBT_resolveCandidates !== "function") return null;
-    try { return window.LBT_resolveCandidates(spendNameIndex, name)?.[0] || null; } catch (_) { return null; }
-  }, [spendNameIndex]);
+    try {
+      /* 人格の省略形・異名を DB 正式名へ読み替える（原文ログの表記ゆれ）。 */
+      const personaAlias = [
+        [/W社2級/, "W社2級整理要員"],
+        [/W社3級/, "W社3級整理要員"],
+        [/^夜明B$/, "夜明事務所フィクサーB"],
+        [/^卯筆頭$/, "黒獣-卯 筆頭"],
+        [/^薬指子方$/, "蜘蛛の巣 薬指の子方"],
+        [/^カピターノ$/, "夜の錐カピターノ"]
+      ];
+      let nameForLookup = name;
+      for (const [re, formal] of personaAlias) if (re.test(name)) { nameForLookup = formal; break; }
+
+      /* アイテムは items.json（window.DB.items）にしか無い。名前照合の
+         対象外なので、完全一致／部分一致で価格を引く（包帯15LP・義足25LP 等）。 */
+      const item = (window.DB?.items || []).find((e) => e && e.name === nameForLookup)
+        || (window.DB?.items || []).find((e) => e && e.name && (nameForLookup.includes(e.name) || e.name.includes(nameForLookup)));
+      if (item) {
+        const lp = Number.parseInt(String(item.price || "").match(/\d+/)?.[0], 10) || 0;
+        if (lp) return { name: item.name, dbName: item.name, itemId: item.id, kinds: [{ kind: "item", price: { lp, shards: 0 }, source: "items.json" }] };
+      }
+
+      const hit = window.LBT_resolveCandidates(spendNameIndex, nameForLookup)?.[0] || null;
+      /* 特殊強化は「理髪師へ闘志」「夜明 闘志」「サポスロ解放」のように
+         人格名＋略語で書かれ、名前照合が hit しない。明細名に含まれる
+         特殊強化キーワードから DB の正式名・価格を引く。 */
+      const enhancementAlias = [
+        [/サポスロ|サポートスロット/, "サポートスロット追加"],
+        [/死亡後パッシブ|デスパッシブ/, "死亡後パッシブ追加"],
+        [/闘志/, "燃え上がる闘志"],
+        [/守備/, "進むべき守備"],
+        [/自生/, "自生する肉体"]
+      ];
+      for (const [re, formal] of enhancementAlias) {
+        if (re.test(name)) {
+          const dbEnh = (window.DB?.special_enhancements || []).find((e) => e && e.name === formal);
+          const shards = dbEnh ? Number.parseInt(dbEnh.shards, 10) || 0 : 0;
+          if (shards) {
+            return { name: formal, dbName: formal, kinds: [{ kind: "enhancement", price: { lp: 0, shards }, source: "special_enhancements" }] };
+          }
+        }
+      }
+      /* 同期／同期MAX は supplement P7/P23 の固定額（自我の欠片50）。
+         LBT_provenance.operationCost が公式ルールから計算する。 */
+      if (/同期/.test(name)) {
+        const prov = window["LBT_provenance"];
+        const op = /同期MAX/.test(name) ? "syncMax" : "sync";
+        const cost = prov && typeof prov.operationCost === "function"
+          ? prov.operationCost(op, null, window.DB) : null;
+        if (cost && (cost.lp || cost.shards)) {
+          return { name, dbName: name, kinds: [{ kind: "sync", price: { lp: cost.lp || 0, shards: cost.shards || 0 }, source: cost.source || "supplement" }] };
+        }
+      }
+      if (!hit) return null;
+      /* 人格は DB に価格が無くルール側（core:20: 未所持20LP/所持済み100LP）に
+         存在する。テキストの人格明細はほぼ購入なのでルール価格を price として
+         plan() の補完に渡す（DB照会だけだと要確認のままになる）。 */
+      const personaKind = (hit.kinds || []).find((k) => k && k.kind === "persona");
+      const resolveCost = window["LBT_resolveAcquireCost"];
+      if (personaKind && typeof resolveCost === "function") {
+        const owns = (state.roster?.personas || []).length > 0;
+        const cost = resolveCost("persona", "purchase", { ownsPersona: owns });
+        if (cost && (cost.lp || cost.shards)) {
+          return { ...hit, kinds: hit.kinds.map((k) => (k === personaKind || (k && k.kind === "persona"))
+            ? { ...k, price: { lp: cost.lp || 0, shards: cost.shards || 0 }, source: "core:20" } : k) };
+        }
+      }
+      return hit;
+    } catch (_) { return null; }
+  }, [spendNameIndex, state.roster?.personas]);
 const textPlan = React.useMemo(() => {
     const api = window.LBT_textImport;
     if (!api || !parsedText) return null;
@@ -4493,8 +4580,8 @@ const StatusOrderRow = ({ item, i, total, dnd, onMove, onPatchDefault, onPatchUn
         linked
           ? h("span", { className: "status-order-linked-value", title: "HP/SANは人格と連動します" }, `現在値 ${linkedValue}`)
           : [
-              h("label", { key: "initial", className: "status-order-number" }, h("span", null, "初"), h("input", { className: "input", type: "number", value: editableStatus.initial ?? 0, title: isUnique ? `${item.label}の初期値（人格固有）` : "初期値", onChange: (event) => isDefault ? onPatchDefault(item.defaultIndex, { initial: parseInt(event.target.value) || 0, initialManual: true }) : onPatchUnique(item.uniqueId, { initial: parseInt(event.target.value) || 0 }) })),
-              h("label", { key: "max", className: "status-order-number" }, h("span", null, "上"), h("input", { className: "input", type: "number", value: editableStatus.max ?? 99, title: isUnique ? `${item.label}の上限（人格固有）` : "最大値", onChange: (event) => isDefault ? onPatchDefault(item.defaultIndex, { max: parseInt(event.target.value) || 0 }) : onPatchUnique(item.uniqueId, { max: parseInt(event.target.value) || 0 }) }))
+              h("label", { key: "initial", className: "status-order-number" }, h("span", null, "初"), h("input", { className: "input", type: "number", value: editableStatus.initial ?? 0, title: isUnique ? `${item.label}の初期値（人格固有）` : "初期値", onChange: (event) => isDefault ? onPatchDefault(item.defaultIndex, { initial: parseInt(event.target.value) || 0, initialManual: true }) : onPatchUnique(item.uniqueId, { initial: parseInt(event.target.value) || 0, initialManual: true }) })),
+              h("label", { key: "max", className: "status-order-number" }, h("span", null, "上"), h("input", { className: "input", type: "number", value: editableStatus.max ?? 99, title: isUnique ? `${item.label}の上限（人格固有）` : "最大値", onChange: (event) => isDefault ? onPatchDefault(item.defaultIndex, { max: parseInt(event.target.value) || 0 }) : onPatchUnique(item.uniqueId, { max: parseInt(event.target.value) || 0, maxManual: true }) }))
             ]
       )
     : h("span", { className: "status-order-read-values" }, `初 ${item.initial ?? 0} / 上限 ${item.max ?? 99}`);

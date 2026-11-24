@@ -485,11 +485,14 @@ function resolveFormulas(state) {
     if (!nm || nm.length < 2) return;
     const V = "{" + nm + "}";
     let m;
+    // 分子は「数値」「数」またはこのバフ自身の名前に限る。「自分の呼吸/5だけ…」のような
+    // 別ステータスを分子に持つ記述をこのバフの値と誤読しないため。
+    const numerator = "(?:\\u6570\\u5024|\\u6570|" + nm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")";
     // 「(の)数値?/Nだけダメージ量増加」
-    const reDM = /(?:\u6570\u5024|\u6570)?[/\u00F7](\d{1,2})\u3060\u3051\u30C0\u30E1\u30FC\u30B8\u91CF\u5897\u52A0/g;
+    const reDM = new RegExp(numerator + "\\s*[/\u00F7](\\d{1,2})\\u3060\\u3051\\u30C0\\u30E1\\u30FC\\u30B8\\u91CF\\u5897\\u52A0", "g");
     while ((m = reDM.exec(d)) !== null) _pushAdd(_dmAdds, "dm:" + nm + "/" + m[1], `(${V}/${m[1]})`);
     // 「(の)数値?/Nだけマッチ威力」
-    const reMTdiv = /(?:\u6570\u5024|\u6570)?[/\u00F7](\d{1,2})\u3060\u3051\u30DE\u30C3\u30C1\u5A01\u529B/g;
+    const reMTdiv = new RegExp(numerator + "\\s*[/\u00F7](\\d{1,2})\\u3060\\u3051\\u30DE\\u30C3\\u30C1\\u5A01\\u529B", "g");
     while ((m = reMTdiv.exec(d)) !== null) _pushAdd(_mtAdds, "mtdiv:" + nm + "/" + m[1], `(${V}/${m[1]})`);
     // 「数値がN(以上)?ならマッチ威力+M」→ 商で表現できるときだけMTへ注入
     const reMTth = /(?:\u6570\u5024|\u6570)\u304C(\d{1,2})(\u4EE5\u4E0A)?(?:\u306A\u3089|\u306A\u308B)[\u3001,]?\u30DE\u30C3\u30C1\u5A01\u529B\+?(\d{1,2})/g;

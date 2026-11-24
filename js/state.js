@@ -838,7 +838,7 @@ function refreshEquippedPersonaFromDB(next) {
     next.uniqueBuffs = next.uniqueBuffs.map((ub) => {
       const dbBuff = latest.unique_buffs.find((db) => db.name === ub.name);
       if (!dbBuff) return ub;
-      return { ...ub, desc: dbBuff.desc, type: dbBuff.type || ub.type, initial: dbBuff.initial, max: dbBuff.max || 20, place: dbBuff.place || ub.place };
+      return { ...ub, desc: dbBuff.desc, type: dbBuff.type || ub.type, initial: ub.initialManual === true ? ub.initial : dbBuff.initial, max: ub.maxManual === true ? ub.max : (dbBuff.max || 20), place: dbBuff.place || ub.place };
     });
   }
   // パッシブ原文も DB 最新に置き換える（ユーザー編集欄 pas/pas2 とは別物）。
@@ -1169,8 +1169,74 @@ function dbSupportCond(entry, field) {
   return String(entry[field] || "");
 }
 
+/* 旧方式（V65r29〜）の同期編集データは personaMode n/t + syncedManual で保存され、
+   編集中身は roster の build に、装備 personaSrc は DB元データが入っていた。
+   refreshEquippedPersonaFromDB がこれを DB最新で上書きすると編集中身が消えるため、
+   新方式の「新規複製・分離」へ移行してから以降の正規化へ渡す。冪等。 */
+function migrateLegacySyncedPersona(raw) {
+  const src = raw?.personaSrc;
+  const mode = raw?.personaMode;
+  if (!raw?.syncedManual || (mode !== "n" && mode !== "t") || !src?.name) return raw;
+  const personas = Array.isArray(raw?.roster?.personas) ? raw.roster.personas : [];
+  const idx = personas.findIndex((e) => e && e.mode === mode && String(e.no) === String(raw.personaNo));
+  if (idx < 0) {
+    /* roster に帰属先が無くても、装備中データは利用者の編集中身なので
+       refreshEquippedPersonaFromDB の DB上書きから守る。疑似エントリを
+       作って複製へ移行し、元データは作らず複製だけを残す。 */
+    const uid = `custom-${Date.now()}`;
+    const importedSource = {
+      ...(src && typeof src === "object" ? src : {}),
+      __custom: true, __draftImported: true,
+      __affiliation: { mode, no: Number(raw.personaNo) }
+    };
+    return {
+      ...raw,
+      personaMode: "custom",
+      personaNo: uid,
+      personaSrc: importedSource,
+      roster: { ...(raw.roster || {}), personas: [...personas, {
+        uid, no: uid, mode: "custom",
+        src: cloneJSON(importedSource),
+        build: { personaSrc: cloneJSON(importedSource), skills: cloneJSON(Array.isArray(raw.skills) ? raw.skills : []), uniqueBuffs: cloneJSON(Array.isArray(raw.uniqueBuffs) ? raw.uniqueBuffs : []) },
+        syncRank: null, syncMax: false, lcb: false, equipped: true, notes: ""
+      }] }
+    };
+  }
+  const entry = personas[idx];
+  const buildSrc = entry?.build?.personaSrc;
+  // build が無い、または build 名が装備名と違うなら移行不要（既に新方式 or 未編集）。
+  if (!buildSrc || String(buildSrc.name || "") !== String(src.name)) return raw;
+  const uid = `custom-${Date.now()}`;
+  const importedSource = {
+    ...(buildSrc && typeof buildSrc === "object" ? buildSrc : src),
+    __custom: true,
+    __draftImported: true,
+    __affiliation: { mode, no: Number(raw.personaNo) }
+  };
+  const copy = {
+    uid, no: uid, mode: "custom",
+    src: cloneJSON(importedSource),
+    build: entry.build,
+    syncRank: entry.syncRank || null,
+    syncMax: entry.syncMax === true,
+    lcb: false, equipped: true, notes: ""
+  };
+  const nextPersonas = personas.slice();
+  nextPersonas[idx] = { ...entry, build: null, equipped: false };
+  nextPersonas.push(copy);
+  return {
+    ...raw,
+    personaMode: "custom",
+    personaNo: uid,
+    personaSrc: importedSource,
+    skills: Array.isArray(entry.build?.skills) ? cloneJSON(entry.build.skills) : (raw.skills || []),
+    uniqueBuffs: Array.isArray(entry.build?.uniqueBuffs) ? cloneJSON(entry.build.uniqueBuffs) : (raw.uniqueBuffs || []),
+    roster: { ...raw.roster, personas: nextPersonas }
+  };
+}
+
 function normalizeStateShape(raw) {
-  const next = refreshDBReferencedData(refreshEquippedPersonaFromDB({ ...raw }));
+  const next = refreshDBReferencedData(refreshEquippedPersonaFromDB(migrateLegacySyncedPersona({ ...raw })));
   next.schemaVersion = next.schemaVersion || SAVE_SCHEMA_VERSION;
   // パッシブ2は追加パッシブ列の1件目へ移行する。以後は上限なしの extraPassives が正準。
   next.extraPassives = mergeExtraPassives(next.extraPassives, { enabled: next.pas2Enabled, passive: next.pas2 });
@@ -3965,8 +4031,8 @@ case "ADD_ENTRY":
       const draftSyncRank = ["0", "00", "000"].includes(action.syncRank) ? action.syncRank : null;
       const draftSyncMax = !!action.syncMax;
       const importedSource = isAffiliated
-        ? { ...effectiveSrc, __custom: false, __draftImported: true, __affiliation: { mode: affiliatedMode, no: affiliatedSource.no } }
-        : effectiveSrc;
+        ? { ...effectiveSrc, __custom: true, __draftImported: true, __saved: true, __affiliation: { mode: affiliatedMode, no: affiliatedSource.no } }
+        : { ...effectiveSrc, __saved: true };
       const importedBuild = {
         savedAt: Date.now(),
         hp: String(effectiveSrc.hp ?? 100), san: String(effectiveSrc.san ?? 45), speed: effectiveSrc.speed || "1d5", initiative: 0, bullets: effectiveSrc.bullets || "×",
@@ -3985,7 +4051,7 @@ case "ADD_ENTRY":
         skills: cloneJSON(skills),
         uniqueBuffs: cloneJSON(uniqueBuffs),
         personaSrc: cloneJSON(importedSource),
-        syncedManual: true,
+        syncedManual: false,
         defaultStatuses: mergeDefaultSelfStatusEntries(state.defaultStatuses, collectSelfManagedStatusEntries(importedSource)),
         selfStatusCandidates: detectSelfStatusCandidates(importedSource, [
           ...(state.defaultStatuses || getFactoryDefaultStatuses()).map((item) => item?.label),
@@ -4007,20 +4073,22 @@ case "ADD_ENTRY":
           ? (draftSyncRank && String(draftSyncRank).length > String(beforeSync.syncRank || "").length ? draftSyncRank : (beforeSync.syncRank || draftSyncRank))
           : draftSyncRank;
         appliedSyncMax = beforeSync ? beforeSync.syncMax === true || draftSyncMax : draftSyncMax;
-        const affiliatedEntry = {
-          uid: existingIndex >= 0 ? personas[existingIndex].uid : `pr-${Date.now()}`,
-          no: affiliatedSource.no,
-          mode: affiliatedMode,
-          displayName: importedSource.name || affiliatedSource.name,
+        /* 元人格は一切書き換えず、草案データは新規複製として別人格へ分離する。
+           同じ mode/no の既存エントリがあっても上書きせず、custom の新規
+           エントリを追加する。これにより元のメモ・ビルド・同期状態は保持され、
+           複製だけが草案データを持つ。 */
+        personas.push({
+          uid,
+          no: uid,
+          mode: "custom",
+          src: cloneJSON(importedSource),
+          build: importedBuild,
           syncRank: appliedSyncRank,
           syncMax: appliedSyncMax,
-          lcb: existingIndex >= 0 ? !!personas[existingIndex].lcb : false,
+          lcb: false,
           equipped: true,
-          notes: existingIndex >= 0 ? personas[existingIndex].notes || "" : "",
-          build: importedBuild
-        };
-        if (existingIndex >= 0) personas[existingIndex] = { ...personas[existingIndex], ...affiliatedEntry };
-        else personas.push(affiliatedEntry);
+          notes: ""
+        });
       } else {
         personas.push({
           uid,
@@ -4038,10 +4106,10 @@ case "ADD_ENTRY":
       const next = normalizeStatusCollections({
         ...state,
         inventory: [],
-        personaMode: isAffiliated ? affiliatedMode : "custom",
-        personaNo: isAffiliated ? affiliatedSource.no : uid,
+        personaMode: "custom",
+        personaNo: uid,
         personaSrc: importedSource,
-        syncedManual: true,
+        syncedManual: false,
         hp: String(effectiveSrc.hp ?? 100),
         san: String(effectiveSrc.san ?? 45),
         speed: effectiveSrc.speed || "1d5",
