@@ -132,6 +132,13 @@ test("intra-word CJK newline does not hide power bonuses, clause boundaries stay
   assert.equal(penalty.afterResolution, true, "clause boundary before マッチ敗北時 must stay intact");
 });
 
+test("grants with intervening text and next-round buffs are excluded", () => {
+  assert.deepEqual(arr(flatDamage({ skill: { effect: "", type: "斬撃", dice: [{ effect: "" }] }, persona: { passive_effect: "被ダメージ時、対象にダメージ量増加1脆弱2を付与", passive_always: "", unique_buffs: [] }, dieRows: [{}] }).flatDice), [0]);
+  assert.deepEqual(arr(flatDamage({ skill: { effect: "", type: "斬撃", dice: [{ effect: "" }] }, persona: { passive_effect: "次のRにダメージ量増加2を得る", passive_always: "", unique_buffs: [] }, dieRows: [{}] }).flatDice), [0]);
+  const boss = flatDamage(record(["爆発する憤怒スキルならダメージ量+3。嫉妬スキルならダメージ量+3。憂鬱スキルならダメージ量+3。被ダメージ時、対象にダメージ量増加1脆弱2を付与"]));
+  assert.deepEqual(arr(boss.flatDice), [9], "three random options x +3; grants excluded");
+});
+
 test("newline between digits and mutual grant phrasing do not corrupt values", () => {
   const split = flatDamage({ skill: { effect: "", type: "斬撃", dice: [{ effect: "" }] }, persona: { passive_effect: "数値1ごとに以下の効果を得る\n1～：ダメージ量+1\n2～：被ダメージ量-1\n3～：充電+1", passive_always: "", unique_buffs: [] }, dieRows: [{}] });
   assert.deepEqual(arr(split.flatDice), [1], "1\\n2 must not be read as 12");
