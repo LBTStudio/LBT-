@@ -106,6 +106,32 @@ test("real dataset regressions keep their corrected values", () => {
   assert.equal(arr(fd.critDice)[8], 8, "鎌 +2 and the die's stated +6");
 });
 
+test("intra-word CJK newline does not hide power bonuses, clause boundaries stay intact", () => {
+  const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document };
+  vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records};", ctx);
+  const find = (p, s) => ctx.api.records.find(r => r.persona.name === p && r.skill.name === s);
+  const anis = find("南部シ協会4課部長 アニス", "飛閃剣撃");
+  assert.ok([...(anis.effectCandidates || []), ...(anis.passCandidates || [])].some(x => x.value === 3 && /スキル威力\+3/.test(x.source || "")), "split スキル威\\n力+3 must be detected");
+  const spino = find("メリアニア工房代表 スピノ", "支援");
+  const penalty = (spino.effectCandidates || []).find(x => /スキル威力-15/.test(x.source || ""));
+  assert.ok(penalty, "after-resolution -15 must still be detected");
+  assert.equal(penalty.value, -15);
+  assert.equal(penalty.afterResolution, true, "clause boundary before マッチ敗北時 must stay intact");
+});
+
 test("exclusions hold on real dataset records, not just synthetic strings", () => {
   const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
