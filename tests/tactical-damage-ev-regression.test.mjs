@@ -132,6 +132,68 @@ test("intra-word CJK newline does not hide power bonuses, clause boundaries stay
   assert.equal(penalty.afterResolution, true, "clause boundary before マッチ敗北時 must stay intact");
 });
 
+test("AoE badges identify the area type and target count", () => {
+  const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document }; vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,aoeLabel};", ctx);
+  const find = (p, s) => ctx.api.records.find(r => r.persona.name === p && r.skill.name === s);
+  assert.equal(ctx.api.aoeLabel(find("蜘蛛の巣 人差し指の親方", "Furioso-Replica")), "広域乱射 対象7体");
+  assert.equal(ctx.api.aoeLabel(find("ロボトミーE.G.O::ホーネット【変調】", "臨床実験-粉塵灼熱")), "広域指定 対象2体");
+  const kinds = new Map();
+  for (const r of ctx.api.records) { const l = ctx.api.aoeLabel(r); if (l) kinds.set(l.split(" ")[0], (kinds.get(l.split(" ")[0]) || 0) + 1); }
+  assert.ok(kinds.get("広域乱射") > 20 && kinds.get("広域指定") > 40, "both area types must be distinguished: " + JSON.stringify([...kinds]));
+});
+
+test("every ignored match-power phrase is explained by an upstream rule", () => {
+  const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document };
+  vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,kindMods};", ctx);
+  const { records, kindMods } = ctx.api;
+  const re = /マッチ威力\s*(?:\+|＋|増加)\s*\d+/g;
+  const resource = /[一-龥]{1,10}(?:が|は)\s*\d+\s*以上|\d+\s*ごと|数値|次のR|得る|消費|比例|だけ|増加効果を受けず/;
+  const target = /味方|対象の|後方|両隣|ランダム|の敵|状態の/;
+  let ignored = 0, unexplained = 0;
+  for (const r of records) {
+    const fields = [["skill", r.skill.effect || ""], ...r.skill.dice.map(d => d.effect || ""), ["passive", r.persona.passive_effect || ""], ...(r.persona.unique_buffs || []).map(b => b.desc || "")];
+    for (const [where, t] of fields) {
+      const flat = String(t).replace(/\n/g, "");
+      for (const m of flat.matchAll(re)) {
+        const a = JSON.stringify(kindMods(flat, r.skill.type || "", r.skill.dice || [], r.persona, r.skill));
+        const b = JSON.stringify(kindMods(flat.replace(m[0], ""), r.skill.type || "", r.skill.dice || [], r.persona, r.skill));
+        if (a !== b) continue; // detected by differential
+        ignored++;
+        const clause = flat.slice(Math.max(0, m.index - 50), m.index + m[0].length + 30);
+        if (!resource.test(clause) && !target.test(clause) && !where.startsWith("buff")) unexplained++;
+      }
+    }
+  }
+  assert.ok(ignored >= 100, "the exclusion set should be exercised: " + ignored);
+  assert.equal(unexplained, 0, "every ignored match-power phrase must match a documented upstream rule");
+});
+
 test("first/last die scope and numeric ranges are applied correctly", () => {
   assert.deepEqual(arr(flatDamage(record(["", ""], "最後のダイスのダメージ量+5")).flatDice), [0, 5]);
   assert.deepEqual(arr(flatDamage(record(["", ""], "最初のダイスのダメージ量+4")).flatDice), [4, 0]);
