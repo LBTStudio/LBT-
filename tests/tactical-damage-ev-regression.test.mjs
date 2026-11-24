@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import test from "node:test";
+
+const html = readFileSync(new URL("../exports/リンバスTRPG_戦術スキル期待値ランキング.html", import.meta.url), "utf8");
+const script = html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
+const arr = value => Array.from(value);
+
+/* flatDamage is self-contained: only regexes, local helpers and the record. */
+function loadFlatDamage() {
+  const start = script.indexOf("function flatDamage(");
+  const end = script.indexOf("function dieDamage(", start);
+  assert.ok(start >= 0 && end > start, "flatDamage source exists");
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(script.slice(start, end) + "\nglobalThis.flatDamage = flatDamage;", context);
+  return context.flatDamage;
+}
+const flatDamage = loadFlatDamage();
+
+const record = (dieEffects, skillEffect = "", persona = {}) => {
+  const dice = Array.isArray(dieEffects) ? dieEffects : [dieEffects];
+  return {
+    skill: { effect: skillEffect, type: "斬撃", dice: dice.map(effect => ({ effect })) },
+    persona: { passive_effect: "", passive_always: "", unique_buffs: [], ...persona },
+    dieRows: dice.map(() => ({}))
+  };
+};
+
+test("クリティカルダメージ+N without 量 is crit damage, not normal damage", () => {
+  const fd = flatDamage(record(["クリティカルダメージ+2"]));
+  assert.deepEqual(arr(fd.critDice), [2]);
+  assert.deepEqual(arr(fd.flatDice), [0], "must not be double-counted as ダメージ量");
+});
+
+test("固定HPダメージNを与える is counted on the die that states it", () => {
+  assert.deepEqual(arr(flatDamage(record(["的中時、固定HPダメージ5を与える"])).flatDice), [5]);
+  const two = flatDamage(record(["的中時、固定HPダメージ5を与える", "的中時、固定HPダメージ5を与える"]));
+  assert.deepEqual(arr(two.flatDice), [5, 5], "two dice each stating +5 must total 5 each, not 10 each");
+});
+
+test("newline-split クリティカル keyword is still detected", () => {
+  assert.deepEqual(arr(flatDamage(record(["このダイスはサブターゲットのみ。ク\nリティカルダメージ+5。"])).critDice), [5]);
+});
+
+test("ダメージ量+Nを付与 (ally / next-round grant) is excluded", () => {
+  assert.deepEqual(arr(flatDamage(record(["的中時、次のRにランダムなキャラクター2名にダメージ量増加1を付与"])).flatDice), [0]);
+  assert.deepEqual(arr(flatDamage(record(["対象の出血4ごとにダメージ量+2"])).flatDice), [2], "own damage bonus must still be counted");
+});
+
+test("die-specific ダメージ量+N is scoped per die", () => {
+  assert.deepEqual(arr(flatDamage(record(["最初のダイスのダメージ量+3", "最後のダイスのダメージ量+7"])).flatDice), [3, 7]);
+});
+
+test("unconditional own ダメージ量-N is applied; received/conditional negatives are excluded", () => {
+  assert.deepEqual(arr(flatDamage(record(["ダメージ量-8。的中時、自分の激熱の数だけ火傷を得る"])).flatDice), [-8]);
+  assert.deepEqual(arr(flatDamage(record(["敵味方識別不可。味方に攻撃する時、ダメージ量-5"])).flatDice), [0]);
+  assert.deepEqual(arr(flatDamage(record(["被ダメージ量-2"])).flatDice), [0]);
+  assert.deepEqual(arr(flatDamage(record(["クリティカル失敗時：ダメージ量-44"])).flatDice), [0]);
+});
+
+test("documented exclusions are confirmed against source text", () => {
+  assert.deepEqual(arr(flatDamage(record(["ダメージ量+50%"])).flatDice), [0], "percentage modifier is not a flat value");
+  assert.deepEqual(arr(flatDamage(record(["的中時、固定SANダメージ7を与える"])).flatDice), [0], "SAN damage is not HP damage EV");
+  const derived = flatDamage(record(["自分の出血/3だけダメージ量+1（最大5）"]));
+  assert.deepEqual(arr(derived.flatDice), [5], "status-derived value is counted at its stated cap as a candidate");
+  const critRate = flatDamage(record(["攻撃前：クリティカル発動率+25%"]));
+  assert.deepEqual(arr(critRate.flatDice), [0]);
+  assert.deepEqual(arr(critRate.critDice), [0], "crit rate is supplied by the user input, not baked into damage");
+  assert.deepEqual(arr(flatDamage(record(["自分の振動が8以上なら振動爆発ダメージ+2"])).flatDice), [0], "separate vibration-explosion system");
+});
+
+test("real dataset regressions keep their corrected values", () => {
+  const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document };
+  vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,flatDamage};", ctx);
+  const find = (p, s) => ctx.api.records.find(r => r.persona.name === p && r.skill.name === s);
+  const rose = find("剣契殺手 ロゼ", "殺主");
+  assert.deepEqual(arr(ctx.api.flatDamage(rose).critDice), [2, 2, 3, 4]);
+  const cherry = find("中指末姉 チェリク", "十倍返し");
+  assert.deepEqual(arr(ctx.api.flatDamage(cherry).flatDice), [5, 5]);
+  const ncorp = find("N社E.G.O::凶弾 ロゼ", "血塗れの弾丸");
+  assert.equal(arr(ctx.api.flatDamage(ncorp).critDice)[1], 5);
+  const furioso = find("蜘蛛の巣 人差し指の親方", "Furioso-Replica");
+  const fd = ctx.api.flatDamage(furioso);
+  assert.equal(arr(fd.flatDice)[8], 16, "鎌 fixed die keeps +3 damage and +2 attribute");
+  assert.equal(arr(fd.critDice)[8], 8, "鎌 +2 and the die's stated +6");
+});
