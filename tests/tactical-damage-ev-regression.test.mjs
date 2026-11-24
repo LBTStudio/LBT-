@@ -132,6 +132,13 @@ test("intra-word CJK newline does not hide power bonuses, clause boundaries stay
   assert.equal(penalty.afterResolution, true, "clause boundary before マッチ敗北時 must stay intact");
 });
 
+test("first/last die scope and numeric ranges are applied correctly", () => {
+  assert.deepEqual(arr(flatDamage(record(["", ""], "最後のダイスのダメージ量+5")).flatDice), [0, 5]);
+  assert.deepEqual(arr(flatDamage(record(["", ""], "最初のダイスのダメージ量+4")).flatDice), [4, 0]);
+  const ranged = flatDamage(record(["ダメージ量+1～4"]));
+  assert.deepEqual(arr(ranged.flatDice), [2.5], "range uses the expected midpoint, not the lower bound");
+});
+
 test("damage-view sorting uses damage EV, match-view sorting stays unchanged", () => {
   const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
