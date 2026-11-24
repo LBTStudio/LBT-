@@ -60,6 +60,12 @@ test("unconditional own ダメージ量-N is applied; received/conditional negat
   assert.deepEqual(arr(flatDamage(record(["クリティカル失敗時：ダメージ量-44"])).flatDice), [0]);
 });
 
+test("与ダメージ量+N is own damage; 与ダメージ量-N on another target is excluded", () => {
+  assert.deepEqual(arr(flatDamage(record(["破裂爆発で与える与ダメージ量+3"])).flatDice), [3]);
+  assert.deepEqual(arr(flatDamage(record(["被ダメージ量+3"])).flatDice), [0], "damage received increase is not own damage");
+  assert.deepEqual(arr(flatDamage(record(["ラ・マンチャランド所属人格への与ダメージ量-5"])).flatDice), [0]);
+});
+
 test("documented exclusions are confirmed against source text", () => {
   assert.deepEqual(arr(flatDamage(record(["ダメージ量+50%"])).flatDice), [0], "percentage modifier is not a flat value");
   assert.deepEqual(arr(flatDamage(record(["的中時、固定SANダメージ7を与える"])).flatDice), [0], "SAN damage is not HP damage EV");
@@ -98,4 +104,34 @@ test("real dataset regressions keep their corrected values", () => {
   const fd = ctx.api.flatDamage(furioso);
   assert.equal(arr(fd.flatDice)[8], 16, "鎌 fixed die keeps +3 damage and +2 attribute");
   assert.equal(arr(fd.critDice)[8], 8, "鎌 +2 and the die's stated +6");
+});
+
+test("exclusions hold on real dataset records, not just synthetic strings", () => {
+  const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document };
+  vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,flatDamage};", ctx);
+  const find = (p, s) => ctx.api.records.find(r => r.persona.name === p && r.skill.name === s);
+  const flat = (p, s) => arr(ctx.api.flatDamage(find(p, s)).flatDice);
+  const crit = (p, s) => arr(ctx.api.flatDamage(find(p, s)).critDice);
+
+  assert.deepEqual(flat("南部親指カポIII ロンド", "衝撃弾"), [0, 0], "固定SANダメージ7 must not enter HP damage EV");
+  assert.deepEqual(crit("南部親指カポIII ロンド", "衝撃弾"), [0, 0]);
+  assert.deepEqual(flat("剣契殺手 ロゼ", "刺法"), [0, 0, 0], "クリティカル発動率+25% is not a damage bonus");
+  assert.deepEqual(flat("20区ユロージヴィ団長 モモ", "変形杖戦闘術"), [0, 0, 0], "振動爆発ダメージ+2 is a separate system");
+  assert.deepEqual(flat("南部シ協会4課部長 アニス", "決死の境界線"), [0], "クリティカル失敗時-44 must not be applied");
+  assert.deepEqual(flat("ロボトミーE.G.O:愛と憎悪の名の下に", "短期詠唱"), [0], "味方攻撃時-5 must not be applied");
+  assert.deepEqual(flat("ジャーマ工房所属フィクサー サマー", "……やめてくれ"), [-8], "unconditional own -8 must be applied");
+  assert.deepEqual(flat("ラ・マンチャランド 王子", "硬血式グレイブ"), [7, 7], "与ダメージ-5 / 被ダメージ+3 on others must not enter own damage");
 });
