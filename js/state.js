@@ -1126,7 +1126,7 @@ function refreshEquippedPersonaFromDB(next) {
     next.uniqueBuffs = next.uniqueBuffs.map((ub) => {
       const dbBuff = latest.unique_buffs.find((db) => db.name === ub.name);
       if (!dbBuff) return ub;
-      return { ...ub, desc: dbBuff.desc, type: dbBuff.type || ub.type, initial: dbBuff.initial, max: dbBuff.max || 20, place: dbBuff.place || ub.place };
+      return { ...ub, desc: dbBuff.desc, type: dbBuff.type || ub.type, initial: ub.initialManual === true ? ub.initial : dbBuff.initial, max: ub.maxManual === true ? ub.max : (dbBuff.max || 20), place: dbBuff.place || ub.place };
     });
   }
   // パッシブ原文も DB 最新に置き換える（ユーザー編集欄 pas/pas2 とは別物）。

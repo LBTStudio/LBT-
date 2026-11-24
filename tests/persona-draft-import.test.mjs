@@ -681,3 +681,14 @@ test("硝子窓人格の一括登録は所持ライブラリへ追加し、装�
   assert.equal(otherVersion.roster.personas.length, 3, "別URLの同名人格は既存行を上書きしない");
   assert.notEqual(otherVersion.roster.personas[2].uid, imported.uid);
 });
+
+test("硝子窓の括弧付きダイス式（10d2(1d26)）は人格ごと落とさずロールとして保持する", () => {
+  const api = loadParserApi();
+  const document = structuredClone(garasumadoSyncedDocument);
+  document.fields.tactics.arrayValue.values[0].mapValue.fields.effect.stringValue = "10d2(1d26)";
+  document.fields.tactics.arrayValue.values[1].mapValue.fields.effect.stringValue = "6d3(1d24) ：的中時、対象が味方なら[満腹]1を得る。";
+  const result = api.LBT_parseGarasumadoPersonaDocument(document, "https://lbt-garasumado.vercel.app/persona/view/XY6v8SWFWwJ7Y1VWTlM1");
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.persona.skills[0].dice[0].roll, "10d2(1d26)");
+  assert.equal(result.persona.skills[1].dice[0].effect, "的中時、対象が味方なら[満腹]1を得る。");
+});

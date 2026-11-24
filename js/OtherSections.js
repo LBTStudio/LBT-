@@ -7706,8 +7706,8 @@ const StatusOrderRow = ({ item, i, total, dnd, onMove, onPatchDefault, onPatchUn
         linked
           ? h("span", { className: "status-order-linked-value", title: "HP/SANは人格と連動します" }, `現在値 ${linkedValue}`)
           : [
-              h("label", { key: "initial", className: "status-order-number" }, h("span", null, "初"), h("input", { className: "input", type: "number", value: editableStatus.initial ?? 0, title: isUnique ? `${item.label}の初期値（人格固有）` : "初期値", onChange: (event) => isDefault ? onPatchDefault(item.defaultIndex, { initial: parseInt(event.target.value) || 0, initialManual: true }) : onPatchUnique(item.uniqueId, { initial: parseInt(event.target.value) || 0 }) })),
-              h("label", { key: "max", className: "status-order-number" }, h("span", null, "上"), h("input", { className: "input", type: "number", value: editableStatus.max ?? 99, title: isUnique ? `${item.label}の上限（人格固有）` : "最大値", onChange: (event) => isDefault ? onPatchDefault(item.defaultIndex, { max: parseInt(event.target.value) || 0 }) : onPatchUnique(item.uniqueId, { max: parseInt(event.target.value) || 0 }) }))
+              h("label", { key: "initial", className: "status-order-number" }, h("span", null, "初"), h("input", { className: "input", type: "number", value: editableStatus.initial ?? 0, title: isUnique ? `${item.label}の初期値（人格固有）` : "初期値", onChange: (event) => isDefault ? onPatchDefault(item.defaultIndex, { initial: parseInt(event.target.value) || 0, initialManual: true }) : onPatchUnique(item.uniqueId, { initial: parseInt(event.target.value) || 0, initialManual: true }) })),
+              h("label", { key: "max", className: "status-order-number" }, h("span", null, "上"), h("input", { className: "input", type: "number", value: editableStatus.max ?? 99, title: isUnique ? `${item.label}の上限（人格固有）` : "最大値", onChange: (event) => isDefault ? onPatchDefault(item.defaultIndex, { max: parseInt(event.target.value) || 0 }) : onPatchUnique(item.uniqueId, { max: parseInt(event.target.value) || 0, maxManual: true }) }))
             ]
       )
     : h("span", { className: "status-order-read-values" }, `初 ${item.initial ?? 0} / 上限 ${item.max ?? 99}`);
