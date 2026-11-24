@@ -132,6 +132,48 @@ test("intra-word CJK newline does not hide power bonuses, clause boundaries stay
   assert.equal(penalty.afterResolution, true, "clause boundary before マッチ敗北時 must stay intact");
 });
 
+test("single-die damage view shows per-die damage, not the whole skill", () => {
+  const elements = new Map();
+  const make = (id, extra = {}) => ({
+    id, type: "text", value: "", checked: false, textContent: "", innerHTML: "", hidden: false,
+    nextElementSibling: { textContent: "" }, classList: { toggle() {}, add() {}, remove() {} },
+    addEventListener(type, fn) { (this.handlers ||= {})[type] = fn; }, setAttribute() {}, dataset: {}, ...extra
+  });
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, make(id, {
+      critRate: { value: "0" }, targetCount: { value: "1" }, sort: { value: "single" },
+      includePassive: { checked: false }, includeEffect: { checked: false }, includeExtra: { checked: true }, includeConditional: { checked: false }
+    }[id] || {}));
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: sel => sel === ".view-tab"
+      ? (elements.get("__tabs") || (elements.set("__tabs", [make("tabMatch", { dataset: { view: "match" } }), make("tabDamage", { dataset: { view: "damage" } })]), elements.get("__tabs")))
+      : [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document };
+  vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,render};", ctx);
+  const tabs = document.querySelectorAll(".view-tab");
+  tabs[1].handlers.click(); // switch to damage view (the handler resets sort to "selected")
+  element("sort").value = "single";
+  element("q").value = "Furioso";
+  ctx.api.render();
+  const rows = element("rows").innerHTML.match(/<tr>[\s\S]*?<\/tr>/g) || [];
+  const furiosoRows = rows.filter(row => row.includes("Furioso-Replica"));
+  assert.ok(furiosoRows.length > 1, "single mode expands Furioso into one row per die");
+  const values = furiosoRows.map(row => {
+    const cells = row.match(/<td[^>]*>/g) || [];
+    assert.equal(cells.length, 12);
+    const tds = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)];
+    return Number(tds[tds.length - 1][1].replace(/<[^>]+>/g, "").trim());
+  });
+  assert.ok(values.every(v => Number.isFinite(v) && v < 50), "each die row must show its own damage (not the 199+ whole-skill total): " + JSON.stringify(values));
+});
+
 test("exclusions hold on real dataset records, not just synthetic strings", () => {
   const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
