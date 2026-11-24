@@ -132,6 +132,15 @@ test("intra-word CJK newline does not hide power bonuses, clause boundaries stay
   assert.equal(penalty.afterResolution, true, "clause boundary before マッチ敗北時 must stay intact");
 });
 
+test("newline between digits and mutual grant phrasing do not corrupt values", () => {
+  const split = flatDamage({ skill: { effect: "", type: "斬撃", dice: [{ effect: "" }] }, persona: { passive_effect: "数値1ごとに以下の効果を得る\n1～：ダメージ量+1\n2～：被ダメージ量-1\n3～：充電+1", passive_always: "", unique_buffs: [] }, dieRows: [{}] });
+  assert.deepEqual(arr(split.flatDice), [1], "1\\n2 must not be read as 12");
+  const mutual = flatDamage(record(["的中時、固定HPダメージ1を互いに与える（最大30）"]));
+  assert.deepEqual(arr(mutual.flatDice), [30], "互いに与える must count the base as well as the cap");
+  const mutualPlain = flatDamage(record(["的中時、固定HPダメージ1を互いに与える"]));
+  assert.deepEqual(arr(mutualPlain.flatDice), [1]);
+});
+
 test("AoE badges identify the area type and target count", () => {
   const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
