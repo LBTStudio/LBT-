@@ -80,8 +80,8 @@
         ...ub,
         desc: dbBuff.desc,
         type: dbBuff.type || ub.type,
-        initial: dbBuff.initial,
-        max: dbBuff.max || 20,
+        initial: ub.initialManual === true ? ub.initial : dbBuff.initial,
+        max: ub.maxManual === true ? ub.max : (dbBuff.max || 20),
         place: dbBuff.place || ub.place
       };
     });

@@ -125,6 +125,27 @@ test("固有バフ由来の自動代入式は四則演算だけで出力し、�
 });
 
 
+test("他ステータスを分子に持つスケーリング記述は固有バフの式へ注入しない", () => {
+  const generator = loadGenerator();
+  const state = createState();
+  state.uniqueBuffs = [{ name: "別分子", max: 20, desc: "自分の呼吸/5だけダメージ量増加。自分の電圧/3だけマッチ威力" }];
+
+  const formulas = generator.resolveFormulas(state);
+  const mt = formulas.find((f) => f.name === "MT");
+  const dm = formulas.find((f) => f.name === "DM");
+  assert.equal(mt.expr.includes("別分子"), false);
+  assert.equal(dm.expr.includes("別分子"), false);
+});
+
+test("固有バフ名を分子にしたスケーリング記述はそのバフの変数を式へ注入する", () => {
+  const generator = loadGenerator();
+  const state = createState();
+  state.uniqueBuffs = [{ name: "指令の加護", max: 9, desc: "指令の加護/3だけダメージ量増加" }];
+
+  const dm = generator.resolveFormulas(state).find((f) => f.name === "DM");
+  assert.match(dm.expr, /\(\{指令の加護\}\/3\)/);
+});
+
 test("上限が閾値の2倍以上ある固有バフは、商が過大になるため閾値条件を式へ変換しない", () => {
   const generator = loadGenerator();
   const state = createState();

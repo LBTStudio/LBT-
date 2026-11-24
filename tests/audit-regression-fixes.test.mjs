@@ -231,6 +231,24 @@ test("ロード時に装備中の固有バフがDB最新データで更新され
   assert.equal(kept.desc, "ユーザー作成", "手動追加バフの内容が保持される");
 });
 
+test("設定画面で明示変更した固有バフの初期値・上限はDB再読込でも上書きされない", () => {
+  const rt = loadRuntime();
+  const teiji = rt.db.tokui_personas.find((p) => (p.unique_buffs || []).some((b) => b.max));
+  const buff = teiji.unique_buffs.find((b) => b.max);
+  const legacy = { ...rt.initialState,
+    personaMode: "t", personaNo: teiji.no, personaSrc: JSON.parse(JSON.stringify(teiji)),
+    uniqueBuffs: [{ id: "ub-edited", name: buff.name, type: buff.type,
+      initial: 7, initialManual: true, max: 33, maxManual: true,
+      desc: "古い説明", place: "status" }]
+  };
+
+  const next = rt.reducer(rt.initialState, { type: "HYDRATE", state: legacy });
+  const got = next.uniqueBuffs.find((b) => b.name === buff.name);
+  assert.equal(got.initial, 7, "手動変更した初期値が残る");
+  assert.equal(got.max, 33, "手動変更した上限が残る");
+  assert.equal(String(got.desc).includes(buff.desc.slice(0, 8)), true, "説明文はDB最新へ更新される");
+});
+
 test("同期カスタム人格の共有リンクは全データを保持する", async () => {
   // share-link.js は pipeline-harness に含まれないため、独立VMで読み込む。
   const shareSource = readFileSync(new URL("../js/share-link.js", import.meta.url), "utf8");

@@ -11,7 +11,7 @@
   // Syntax is detected separately from prose; preserve effect punctuation.
   const detectDice = (raw) => {
     const line = clean(raw);
-    const match = toHalfWidth(line).match(/^((?:\d+\s*-\s*)?(?:\d+|\{[^{}]+\})\s*[dD]\s*(?:\d+|\{[^{}]+\})(?:\s*[+*/-]\s*(?:\d+|\{[^{}]+\}))*)(?=$|\s|:|\[)/);
+    const match = toHalfWidth(line).match(/^((?:\d+\s*-\s*)?(?:\d+|\{[^{}]+\})\s*[dD]\s*(?:\d+|\{[^{}]+\})(?:\s*[+*/-]\s*(?:\d+|\{[^{}]+\}))*(?:\s*\([^)]*[dD]\d+[^)]*\))*)(?=$|\s|:|\[)/);
     if (!match) return null;
     return { roll: match[1].replace(/\s+/g, ""), effect: line.slice(match[1].length).replace(/^\s*[:：]?\s*/, "") };
   };

@@ -146,3 +146,23 @@ test("DBの本文はPDF原典と同じ表記の語彙を保持している（既
   );
   assert.equal(skillOf("カジノ警備員", "スキル4").effect, "");
 });
+
+test("固有バフの上限は効果文から判別してDBに明示する（未指定の既定値に依存しない）", () => {
+  /* 上限が無いまま 20 / null / 99 という経路別の既定値に委ねると、同じバフが
+     出力先ごとに別の上限を持つ。DB側で効果文を読んで確定し、欠落をtestで塞ぐ。 */
+  const buffs = allPersonas.flatMap(([, persona]) => (persona.unique_buffs || []));
+  const missing = buffs.filter((b) => !Number.isInteger(b.max) || b.max <= 0);
+  assert.deepEqual(missing.map((b) => b.name), [], "上限が数値で明示されていない固有バフ");
+
+  const judged = new Map([
+    ["探求した知識", 4],   // 捨てたスキルのランク（原典では 0〜4）に変動する
+    ["沈潜-孤独", 99],     // 本文に「（最大99）」と明記
+    ["指令の印", 1],       // 「使用されたなら印スキルでなくなる」二値の印
+    ["武器", 9]            // 効果文に列挙された武器9種が除外されて減る
+  ]);
+  for (const [name, max] of judged) {
+    const rows = buffs.filter((b) => b.name === name);
+    assert.ok(rows.length > 0, `${name} がDBに存在する`);
+    for (const row of rows) assert.equal(row.max, max, `${name} の上限は効果文から判別した値`);
+  }
+});
