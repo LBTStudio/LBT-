@@ -262,6 +262,59 @@ test("weapon-based additions are integers while dice EV may keep .5", () => {
   assert.ok(Number.isInteger(ctx.api.damageValue(fur)), "Furioso must be an integer despite .5 elsewhere");
 });
 
+test("attainable buff thresholds resolve while unrelated clauses stay unresolved", () => {
+  const defaults = { sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document }; vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,conditionModifierEnabled,conditionalPerDie};", ctx);
+  const A = ctx.api;
+  const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
+  const grant = fur.passCandidates.find(x => x.source === "マッチ威力+1" && /指令の加護/.test(String(x.origin || "")));
+  assert.ok(grant, "Furioso must expose the 指令の加護 match-power candidate");
+  assert.equal(grant.value, 1, "the buff max equals the stated threshold, so +1 is attainable");
+  assert.equal(grant.unresolved, false);
+  assert.equal(grant.conditional, true);
+
+  for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther"]) element(id).checked = true;
+  assert.ok(A.conditionModifierEnabled(grant), "the resolved candidate is applied when the condition checkbox is on");
+  assert.ok(A.conditionalPerDie(fur, 0) >= 1, "the +1 reaches the die EV");
+
+  const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const counts = {};
+  for (const r of A.records) {
+    const buffs = [...(r.persona.unique_buffs || []), ...(r.persona.unique || [])].filter(b => b.name && Number.isFinite(b.max) && b.max > 0);
+    for (const field of ["passCandidates", "effectCandidates"]) for (const x of (r[field] || [])) {
+      const before = String(x.context || "");
+      for (const b of buffs) {
+        const m = before.match(new RegExp(escape(b.name) + "\\s*が\\s*(\\d+)\\s*(以上)?なら[^。\\n]{0,6}$"));
+        if (!m || Number(m[1]) > b.max) continue;
+        assert.equal(x.unresolved, false, "attainable threshold must not stay unresolved: " + r.persona.name + "/" + r.skill.name + " " + x.source);
+        const amount = Number(String(x.source || "").match(/[+＋]\s*(\d+)/)?.[1] || 0);
+        if (amount > 0) counts[b.name + "|" + x.source] = (counts[b.name + "|" + x.source] || 0) + 1;
+        break;
+      }
+    }
+  }
+  for (const [key, minimum] of [["指令の加護|マッチ威力+1", 36], ["花びら|マッチ威力+1", 6], ["敬意|マッチ威力+1", 7], ["復讐対象|スキル威力+5", 1]])
+    assert.ok((counts[key] || 0) >= minimum, "expected attainable-threshold group " + key + ", got " + (counts[key] || 0));
+
+  for (const [skill, source] of [["階律が乱れぬように", "スキル威力+2"], ["馬人走破", "マッチ威力+1（最大3）"], ["閃弓", "スキル威力+2（最大10）"], ["落星一殺", "スキル威力+1"]]) {
+    const r = A.records.find(x => x.skill.name === skill);
+    const candidate = [...(r.effectCandidates || []), ...(r.passCandidates || [])].find(x => x.source === source);
+    assert.ok(candidate && candidate.unresolved, "condition in a different clause must stay unresolved: " + skill);
+  }
+});
+
 test("AoE badges identify the area type and target count", () => {
   const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
