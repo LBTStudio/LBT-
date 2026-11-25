@@ -206,6 +206,11 @@ test("crit is gated, AoE is per-target, and no unresolved text remains", () => {
     assert.ok(!/数値未確定|条件式・実効値未確定/.test(ctx.api.formatModifierReason(x)), "no unresolved numeric value in breakdown: " + ctx.api.formatModifierReason(x));
   }
   assert.ok(html.includes(".diceconf,.diceev{white-space:nowrap"), "dice and EV columns share alignment");
+  assert.ok(html.includes(".diceconf .dierow,.diceev .dierow{display:block"), "each die is one row in both columns");
+  const confCell = html.match(/<td class="diceconf">([\s\S]{0,420}?)<\/td>/)?.[1] || "";
+  const evCell = html.match(/<td class="diceev">([\s\S]{0,420}?)<\/td>/)?.[1] || "";
+  assert.ok((confCell.match(/class="dierow"/g) || []).length === 2, "dice cells render one dierow per die in both modes");
+  assert.ok((evCell.match(/class="dierow"/g) || []).length === 2, "EV cells render one dierow per die in both modes");
 });
 
 test("crit damage bonuses are applied when breathing/crit source exists", () => {
