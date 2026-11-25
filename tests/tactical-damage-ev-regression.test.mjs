@@ -173,6 +173,33 @@ test("switching views preserves the chosen sort mode", () => {
   assert.equal(element("sort").value, "single", "the user's sort choice must survive the view switch");
 });
 
+test("crit is gated, AoE is per-target, and no unresolved text remains", () => {
+  const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document }; vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,critRateValue,targetCountValue,formatModifierReason,friendFoe,damageValue};", ctx);
+  const fur = ctx.api.records.find(r => r.skill.name === "Furioso-Replica");
+  assert.equal(ctx.api.critRateValue(fur), 1, "breathing/crit persona gets 100% crit");
+  const plain = ctx.api.records.find(r => !/呼吸|クリティカル/.test([r.skill.effect, ...r.skill.dice.map(d => d.effect), r.persona.passive_effect, ...(r.persona.unique_buffs || []).map(b => b.desc)].join(" ")));
+  assert.equal(ctx.api.critRateValue(plain), 0, "no breathing/crit source -> no crit bonus");
+  assert.equal(ctx.api.targetCountValue(), 1, "AoE is not multiplied by target count");
+  assert.ok(ctx.api.records.filter(x => ctx.api.friendFoe(x)).length > 10, "friend/foe effects are detected for annotation");
+  for (const r of ctx.api.records) for (const k of ["passCandidates", "effectCandidates"]) for (const x of r[k] || []) {
+    assert.ok(!/数値未確定|条件式・実効値未確定/.test(ctx.api.formatModifierReason(x)), "no unresolved numeric value in breakdown: " + ctx.api.formatModifierReason(x));
+  }
+  assert.ok(html.includes(".diceconf,.diceev{white-space:nowrap"), "dice and EV columns share alignment");
+});
+
 test("AoE badges identify the area type and target count", () => {
   const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
