@@ -132,6 +132,14 @@ test("intra-word CJK newline does not hide power bonuses, clause boundaries stay
   assert.equal(penalty.afterResolution, true, "clause boundary before マッチ敗北時 must stay intact");
 });
 
+test("attribute-match rule does not treat an absent skill attribute as a match", () => {
+  const weapon = { name: "武器", desc: "・手斧\n└打撃。ダメージ+0\n・バスタードソード\n└斬撃。ダメージ量+1\n・大剣\n└斬撃。ダメージ量+2\n・鎌\n└斬撃。ダメージ量+3\n・レイピア\n└貫通。ダメージ量+1\n・ランス\n└貫通。ダメージ量+2\n・スティレット\n└貫通。ダメージ+0\n・ハンマー\n└打撃。ダメージ量+1\n・鞭\n└打撃。ダメージ量+2" };
+  const passive = "同じ攻撃属性の武器はダメージ量+2。それ以外の場合ダメージ量-2";
+  const make = type => ({ skill: { effect: "", type, dice: [{ effect: "" }] }, persona: { passive_effect: passive, passive_always: "", unique_buffs: [weapon] }, dieRows: [{}] });
+  assert.ok(Math.abs(arr(flatDamage(make("斬撃")).flatDice)[0] - 2 / 3) < 1e-9, "斬撃: 3 matching weapons");
+  assert.ok(Math.abs(arr(flatDamage(make("回避")).flatDice)[0] + 2 / 3) < 1e-9, "回避: no weapon matches -> -2 expected, not +2");
+});
+
 test("grants with intervening text and next-round buffs are excluded", () => {
   assert.deepEqual(arr(flatDamage({ skill: { effect: "", type: "斬撃", dice: [{ effect: "" }] }, persona: { passive_effect: "被ダメージ時、対象にダメージ量増加1脆弱2を付与", passive_always: "", unique_buffs: [] }, dieRows: [{}] }).flatDice), [0]);
   assert.deepEqual(arr(flatDamage({ skill: { effect: "", type: "斬撃", dice: [{ effect: "" }] }, persona: { passive_effect: "次のRにダメージ量増加2を得る", passive_always: "", unique_buffs: [] }, dieRows: [{}] }).flatDice), [0]);
