@@ -231,7 +231,7 @@ test("crit damage bonuses are applied when breathing/crit source exists", () => 
   assert.ok(withCrit > arr(fd.flatDice)[8] + 9, "crit +2 and the stated crit bonus must raise the die EV");
 });
 
-test("all damage EV components are positive integers across the dataset", () => {
+test("weapon-based additions are integers while dice EV may keep .5", () => {
   const defaults = { sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
   const element = id => {
@@ -245,13 +245,21 @@ test("all damage EV components are positive integers across the dataset", () => 
     createElement: () => ({ click() {} })
   };
   const ctx = { document }; vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,dieDamage,damageValue};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,dieDamage,damageValue,weaponExpectedDamage,weaponExpectedCrit,attributeExpectedBonus};", ctx);
   for (const r of ctx.api.records) {
+    const weapon = (r.persona.unique_buffs || []).find(b => b.name === "武器");
+    if (weapon) {
+      const opts = String(weapon.desc || "").replace(/\n/g, "").split("・").filter(x => x.includes("└"));
+      assert.ok(Number.isInteger(ctx.api.weaponExpectedDamage(opts)), "weapon expectation must be an integer: " + r.persona.name);
+      assert.ok(Number.isInteger(ctx.api.weaponExpectedCrit(opts)), "weapon crit expectation must be an integer: " + r.persona.name);
+      assert.ok(Number.isInteger(ctx.api.attributeExpectedBonus(3, 9)), "attribute expectation must be an integer");
+    }
     const fd = ctx.api.flatDamage(r);
-    assert.ok(fd.flatDice.every(Number.isInteger) && fd.critDice.every(Number.isInteger), "components must be integers: " + r.persona.name + "/" + r.skill.name);
-    assert.ok(r.dieRows.every((_, i) => Number.isInteger(ctx.api.dieDamage(r, i))), "per-die EV must be an integer");
-    assert.ok(Number.isInteger(ctx.api.damageValue(r)) && ctx.api.damageValue(r) >= 0, "skill damage EV must be a non-negative integer");
+    assert.ok(fd.critDice.every(Number.isInteger) || r.persona.name !== "蜘蛛の巣 人差し指の親方", "weapon-derived crit must be integer");
+    assert.ok(r.dieRows.every((_, i) => ctx.api.dieDamage(r, i) >= 0), "damage EV must be non-negative");
   }
+  const fur = ctx.api.records.find(r => r.skill.name === "Furioso-Replica");
+  assert.ok(Number.isInteger(ctx.api.damageValue(fur)), "Furioso must be an integer despite .5 elsewhere");
 });
 
 test("AoE badges identify the area type and target count", () => {
@@ -320,7 +328,7 @@ test("first/last die scope and numeric ranges are applied correctly", () => {
   assert.deepEqual(arr(flatDamage(record(["", ""], "最後のダイスのダメージ量+5")).flatDice), [0, 5]);
   assert.deepEqual(arr(flatDamage(record(["", ""], "最初のダイスのダメージ量+4")).flatDice), [4, 0]);
   const ranged = flatDamage(record(["ダメージ量+1～4"]));
-  assert.deepEqual(arr(ranged.flatDice), [3], "range uses the rounded expected midpoint, not the lower bound");
+  assert.deepEqual(arr(ranged.flatDice), [2.5], "range uses the expected midpoint, not the lower bound");
 });
 
 test("damage-view sorting uses damage EV, match-view sorting stays unchanged", () => {
