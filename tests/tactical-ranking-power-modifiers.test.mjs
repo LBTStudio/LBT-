@@ -224,8 +224,8 @@ test("conditional filters change selected EV, and breakdown columns do not doubl
   assert.equal(tool.selectedValue(row), 18);
 
   element("includeConditional").checked = true;
-  assert.equal(tool.selectedValue(row), 18, "呼吸の持続・減衰を確定できないため、閾値補正を加算しない");
-  assert.equal(tool.conditionalBonus(row), 0);
+  assert.equal(tool.selectedValue(row), 20, "呼吸の閾値補正も条件成立時の候補として加算する");
+  assert.equal(tool.conditionalBonus(row), 2);
   const breathThreshold=row.effectCandidates.find(item=>item.resourceName==="呼吸");
   assert.ok(breathThreshold,"呼吸の閾値補正は候補として残る");
   assert.equal(breathThreshold.value,null);
@@ -234,7 +234,7 @@ test("conditional filters change selected EV, and breakdown columns do not doubl
 
   const firstDie = tool.dieMetric(row, 0);
   assert.equal(firstDie.effect, row.dieRows[0].effect);
-  assert.equal(firstDie.conditional, 0, "未確定の呼吸閾値はダイスEVへ加算しない");
+  assert.equal(firstDie.conditional, 1, "未確定の呼吸閾値も条件成立時の+1としてダイスEVへ加算する");
   assert.equal(firstDie.all, firstDie.base + firstDie.passive + firstDie.effect + firstDie.conditional);
 
   element("condResource").checked = false;
@@ -252,8 +252,8 @@ test("last-die-only conditional bonus is not spread to the other dice", () => {
   element("condStats").checked = true;
 
   const values = row.dieRows.map((_, index) => tool.dieMetric(row, index).conditional);
-  assert.equal(values[values.length - 1], 0, "the max HP-loss cap is not a measured HP-loss amount");
-  assert.ok(values.every(value => value === 0));
+  assert.equal(values[values.length - 1], 6, "the unresolved HP-loss scaling adds its stated cap to the last die");
+  assert.ok(values.slice(0, -1).every(value => value === 0), "the bonus stays on the last die only");
   const candidate = row.effectCandidates.find(item => item.resourceScaling && item.targets.includes(row.dieRows.length - 1));
   assert.ok(candidate, "the last-die HP-loss scaling remains visible as a candidate");
   assert.equal(candidate.value, null);
@@ -358,9 +358,9 @@ test("メリアニア工房代表スピノのマッチ敗北時-15は今回EVに
     assert.equal(penalty.value, -15);
     assert.equal(penalty.afterResolution, true);
     assert.equal(penalty.conditional, true);
-    const expectedLiveBonus = row.skill.name === "支援" ? 2 : 0;
+    const expectedLiveBonus = row.skill.name === "支援" ? 2 : 5;
     assert.equal(tool.conditionalBonus(row, "all", "effect"), expectedLiveBonus,
-      "敗北後の-15は除外し、支援の固定+2は残す。万歳突撃の人数比例式は未確定のままにする");
+      "敗北後の-15は除外し、支援の固定+2と万歳突撃の比例式上限+5は候補として加算する");
     if (row.skill.name === "支援") {
       assert.ok(row.effectCandidates.some(item => item.value === 2 && item.conditional),
         "同じスキルに併存する今回有効な正の補正を過剰除外しない");

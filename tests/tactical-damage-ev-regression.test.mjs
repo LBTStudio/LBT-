@@ -315,6 +315,41 @@ test("attainable buff thresholds resolve while unrelated clauses stay unresolved
   }
 });
 
+test("unresolved positive conditional bonuses are added as maximum candidates", () => {
+  const defaults = { sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document }; vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,conditionModifierEnabled,candidateValue,conditionalPerDie};", ctx);
+  const A = ctx.api;
+  for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther"]) element(id).checked = true;
+
+  let newlyEnabled = 0;
+  for (const r of A.records) for (const field of ["passCandidates", "effectCandidates"]) for (const x of (r[field] || [])) {
+    if (!A.conditionModifierEnabled(x)) continue;
+    if (x.unresolved && !Number.isFinite(x.value)) {
+      assert.ok(A.candidateValue(x) > 0, "only positive maximum candidates are added: " + x.source);
+      assert.ok(!x.afterResolution && !x.excludedRecipient && !x.recipientUnresolved, "post-resolution and other-recipient effects stay excluded");
+      newlyEnabled++;
+    }
+  }
+  assert.ok(newlyEnabled >= 600, "previously unresolved bonuses are now treated as maximum candidates, got " + newlyEnabled);
+
+  const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
+  assert.equal(A.conditionalPerDie(fur, 0), 4, "Furioso gains +1 指令の加護, +2 skill effect and +1 dynamic candidate");
+  const negative = A.records.flatMap(r => [...(r.passCandidates || []), ...(r.effectCandidates || [])]).find(x => x.source === "マッチ威力-1（最大5）");
+  assert.ok(negative && A.candidateValue(negative) < 0 && !A.conditionModifierEnabled(negative), "a negative source with a cap must not become a positive addition");
+});
+
 test("AoE badges identify the area type and target count", () => {
   const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
