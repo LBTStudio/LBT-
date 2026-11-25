@@ -355,6 +355,46 @@ test("unresolved positive conditional bonuses are added as maximum candidates", 
   assert.ok(negative && A.candidateValue(negative) < 0 && !A.conditionModifierEnabled(negative), "a negative source with a cap must not become a positive addition");
 });
 
+test("crit cache, target counters and phrase normalization stay consistent", () => {
+  const defaults = { sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document }; vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,critRateValue,targetConditionalStats,candidateValue,conditionModifierEnabled};", ctx);
+  const A = ctx.api;
+
+  for (const r of A.records) {
+    const all = [r.skill.effect || "", ...(r.skill.dice || []).map(d => d.effect || ""), r.persona.passive_effect || "", r.persona.passive_always || "", ...(r.persona.unique_buffs || []).map(b => String(b.name) + " " + String(b.desc || ""))].join(" ");
+    assert.equal(A.critRateValue(r), (/呼吸/.test(all) || /クリティカル/.test(all)) ? 1 : 0, "crit cache must not leak across skills: " + r.persona.name + "/" + r.skill.name);
+  }
+
+  for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther"]) element(id).checked = true;
+  const rows = A.records.slice(0, 100);
+  let cand = 0, applied = 0;
+  for (const r of rows) for (const [field, toggle] of [["passCandidates", "includePassive"], ["effectCandidates", "includeEffect"]]) for (const x of (r[field] || [])) {
+    if (!x.conditional || !A.candidateValue(x) || !(x.conditionCategories || []).some(k => String(k).startsWith("target"))) continue;
+    const hits = (x.targets || []).length;
+    if (A.conditionModifierEnabled(x, false)) cand += A.candidateValue(x) * hits;
+    if (element(toggle).checked && A.conditionModifierEnabled(x, true)) applied += A.candidateValue(x) * hits;
+  }
+  const stats = A.targetConditionalStats(rows);
+  assert.ok(Math.abs(stats.cand - cand) < 1e-9 && Math.abs(stats.applied - applied) < 1e-9, "target-condition counters must use the same resolved value as the EV");
+
+  for (const [skill, source] of [["盲信", "マッチ威力+2"], ["デリバリーキャリア-崩壊アクス", "マッチ威力+2"], ["後悔懺悔", "マッチ威力+2"]]) {
+    const r = A.records.find(x => x.skill.name === skill);
+    assert.ok((r.effectCandidates || []).some(x => x.source === source), "a match-power bonus followed by a later timing clause or a kana line break must be detected: " + skill);
+  }
+});
+
 test("AoE badges identify the area type and target count", () => {
   const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
