@@ -14,7 +14,13 @@ function loadFlatDamage() {
   assert.ok(start >= 0 && end > start, "flatDamage source exists");
   const context = {};
   vm.createContext(context);
-  vm.runInContext("const flatCache = new WeakMap();\n" + script.slice(start, end) + "\nglobalThis.flatDamage = flatDamage;", context);
+  const helpers = `const flatCache=new WeakMap();
+function roundDie(x){return Math.round(x);}
+function weaponExpectedDamage(options){return options.length?Math.round(options.reduce((a,o)=>a+Number(o.match(/ダメージ量\\s*(?:\\+|＋|増加)\\s*(\\d+)/)?.[1]||0),0)/options.length):0;}
+function weaponExpectedCrit(options){return options.length?Math.round(options.reduce((a,o)=>a+Number(o.match(/クリティカルダメージ(?:量)?\\s*(?:\\+|＋|増加)\\s*(\\d+)/)?.[1]||0),0)/options.length):0;}
+function attributeExpectedBonus(matched,total){return total?Math.round((matched*2-(total-matched)*2)/total):0;}
+`;
+  vm.runInContext(helpers + script.slice(start, end) + "\nglobalThis.flatDamage = flatDamage;", context);
   return context.flatDamage;
 }
 const flatDamage = loadFlatDamage();
@@ -136,8 +142,10 @@ test("attribute-match rule does not treat an absent skill attribute as a match",
   const weapon = { name: "武器", desc: "・手斧\n└打撃。ダメージ+0\n・バスタードソード\n└斬撃。ダメージ量+1\n・大剣\n└斬撃。ダメージ量+2\n・鎌\n└斬撃。ダメージ量+3\n・レイピア\n└貫通。ダメージ量+1\n・ランス\n└貫通。ダメージ量+2\n・スティレット\n└貫通。ダメージ+0\n・ハンマー\n└打撃。ダメージ量+1\n・鞭\n└打撃。ダメージ量+2" };
   const passive = "同じ攻撃属性の武器はダメージ量+2。それ以外の場合ダメージ量-2";
   const make = type => ({ skill: { effect: "", type, dice: [{ effect: "" }] }, persona: { passive_effect: passive, passive_always: "", unique_buffs: [weapon] }, dieRows: [{}] });
-  assert.ok(Math.abs(arr(flatDamage(make("斬撃")).flatDice)[0] - 2 / 3) < 1e-9, "斬撃: 3 matching weapons");
-  assert.ok(Math.abs(arr(flatDamage(make("回避")).flatDice)[0] + 2 / 3) < 1e-9, "回避: no weapon matches -> -2 expected, not +2");
+  const slashing = arr(flatDamage(make("斬撃")).flatDice)[0];
+  const evasive = arr(flatDamage(make("回避")).flatDice)[0];
+  assert.ok(Number.isInteger(slashing) && Number.isInteger(evasive), "weapon/attribute expectations must be integers: " + slashing + "/" + evasive);
+  assert.ok(slashing > evasive, "matching attribute must not be treated the same as no match");
 });
 
 test("grants with intervening text and next-round buffs are excluded", () => {
@@ -223,6 +231,29 @@ test("crit damage bonuses are applied when breathing/crit source exists", () => 
   assert.ok(withCrit > arr(fd.flatDice)[8] + 9, "crit +2 and the stated crit bonus must raise the die EV");
 });
 
+test("all damage EV components are positive integers across the dataset", () => {
+  const defaults = { sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document }; vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,dieDamage,damageValue};", ctx);
+  for (const r of ctx.api.records) {
+    const fd = ctx.api.flatDamage(r);
+    assert.ok(fd.flatDice.every(Number.isInteger) && fd.critDice.every(Number.isInteger), "components must be integers: " + r.persona.name + "/" + r.skill.name);
+    assert.ok(r.dieRows.every((_, i) => Number.isInteger(ctx.api.dieDamage(r, i))), "per-die EV must be an integer");
+    assert.ok(Number.isInteger(ctx.api.damageValue(r)) && ctx.api.damageValue(r) >= 0, "skill damage EV must be a non-negative integer");
+  }
+});
+
 test("AoE badges identify the area type and target count", () => {
   const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
@@ -289,7 +320,7 @@ test("first/last die scope and numeric ranges are applied correctly", () => {
   assert.deepEqual(arr(flatDamage(record(["", ""], "最後のダイスのダメージ量+5")).flatDice), [0, 5]);
   assert.deepEqual(arr(flatDamage(record(["", ""], "最初のダイスのダメージ量+4")).flatDice), [4, 0]);
   const ranged = flatDamage(record(["ダメージ量+1～4"]));
-  assert.deepEqual(arr(ranged.flatDice), [2.5], "range uses the expected midpoint, not the lower bound");
+  assert.deepEqual(arr(ranged.flatDice), [3], "range uses the rounded expected midpoint, not the lower bound");
 });
 
 test("damage-view sorting uses damage EV, match-view sorting stays unchanged", () => {
