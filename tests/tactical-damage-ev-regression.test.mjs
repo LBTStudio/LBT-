@@ -200,6 +200,29 @@ test("crit is gated, AoE is per-target, and no unresolved text remains", () => {
   assert.ok(html.includes(".diceconf,.diceev{white-space:nowrap"), "dice and EV columns share alignment");
 });
 
+test("crit damage bonuses are applied when breathing/crit source exists", () => {
+  const defaults = { sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document }; vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,critRateValue,flatDamage,dieDamage};", ctx);
+  const fur = ctx.api.records.find(r => r.skill.name === "Furioso-Replica");
+  assert.equal(ctx.api.critRateValue(fur), 1);
+  const fd = ctx.api.flatDamage(fur);
+  assert.ok(arr(fd.critDice)[8] >= 8, "the stated +6 and 鎌 +2 must be counted as crit damage");
+  const withCrit = ctx.api.dieDamage(fur, 8);
+  assert.ok(withCrit > arr(fd.flatDice)[8] + 9, "crit +2 and the stated crit bonus must raise the die EV");
+});
+
 test("AoE badges identify the area type and target count", () => {
   const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
