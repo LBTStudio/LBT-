@@ -14,7 +14,7 @@ function loadFlatDamage() {
   assert.ok(start >= 0 && end > start, "flatDamage source exists");
   const context = {};
   vm.createContext(context);
-  vm.runInContext(script.slice(start, end) + "\nglobalThis.flatDamage = flatDamage;", context);
+  vm.runInContext("const flatCache = new WeakMap();\n" + script.slice(start, end) + "\nglobalThis.flatDamage = flatDamage;", context);
   return context.flatDamage;
 }
 const flatDamage = loadFlatDamage();
@@ -154,6 +154,23 @@ test("newline between digits and mutual grant phrasing do not corrupt values", (
   assert.deepEqual(arr(mutual.flatDice), [30], "互いに与える must count the base as well as the cap");
   const mutualPlain = flatDamage(record(["的中時、固定HPダメージ1を互いに与える"]));
   assert.deepEqual(arr(mutualPlain.flatDice), [1]);
+});
+
+test("switching views preserves the chosen sort mode", () => {
+  const elements = new Map();
+  const make = (id, extra = {}) => ({ id, type: "text", value: "", checked: false, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {}, add() {}, remove() {} }, addEventListener(type, fn) { (this.handlers ||= {})[type] = fn; }, setAttribute() {}, dataset: {}, ...extra });
+  const element = id => { if (!elements.has(id)) elements.set(id, make(id, { sort: { value: "single" } }[id] || {})); return elements.get(id); };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: sel => sel === ".view-tab" ? (elements.get("__tabs") || (elements.set("__tabs", [make("tabMatch", { dataset: { view: "match" } }), make("tabDamage", { dataset: { view: "damage" } })]), elements.get("__tabs"))) : [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document }; vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={getView:()=>viewMode};", ctx);
+  document.querySelectorAll(".view-tab")[1].handlers.click();
+  assert.equal(ctx.api.getView(), "damage");
+  assert.equal(element("sort").value, "single", "the user's sort choice must survive the view switch");
 });
 
 test("AoE badges identify the area type and target count", () => {
