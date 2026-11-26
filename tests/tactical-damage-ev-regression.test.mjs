@@ -138,6 +138,11 @@ test("per-resource die damage increase uses the stated consumption cap", () => {
   assert.deepEqual(arr(flatDamage(r).flatDice), [35], "10 skill cap + 15 die scaling + 10 fixed damage");
 });
 
+test("line-break caps and received-damage formulas still resolve their cap", () => {
+  assert.deepEqual(arr(flatDamage(record(["使用時：あなたの盾を全て消費しその数だけダメージ量増加（最大\n5）"])).flatDice), [5]);
+  assert.deepEqual(arr(flatDamage(record(["使用時：(20-直前に受けたダメージ)だけダメージ量増加（最大5）"])).flatDice), [5]);
+});
+
 test("die-scoped capped increase stays on its own die", () => {
   assert.deepEqual(arr(flatDamage(record(["最後のダイスのダメージ量が増加（最大4）", ""])).flatDice), [0, 4]);
   assert.deepEqual(arr(flatDamage(record(["", "このダイスのダメージ量が増加（最大7）"])).flatDice), [0, 7]);
