@@ -20,6 +20,19 @@ function weaponScore(option,plus=0,minus=0,attr=""){return Number(option.match(/
 function weaponExpectedDamage(options,plus=0,minus=0,attr=""){return options.length?Math.round(options.reduce((a,o)=>a+weaponScore(o,plus,minus,attr),0)/options.length):0;}
 function weaponExpectedCrit(options){return options.length?Math.round(options.reduce((a,o)=>a+Number(o.match(/クリティカルダメージ(?:量)?\\s*(?:\\+|＋|増加)\\s*(\\d+)/)?.[1]||0),0)/options.length):0;}
 function attributeExpectedBonus(matched,total){return total?Math.round((matched*2-(total-matched)*2)/total):0;}
+function scopeSlotText(text,skill){
+  const slot=skill?.slot,dIdx=skill?.derivedIndex??null;
+  return String(text||"").split("\\n").filter(line=>{
+    const toks=[...line.matchAll(/S(\\d+)(?:-(\\d+))?/g)];
+    if(!toks.length)return true;
+    return toks.some(m=>{
+      if(Number(m[1])!==slot)return false;
+      if(m[2]===undefined)return true;
+      const n=Number(m[2]);
+      return n===1?(dIdx==null||dIdx===1):n===dIdx;
+    });
+  }).join("\\n");
+}
 `;
   vm.runInContext(helpers + script.slice(start, end) + "\nglobalThis.flatDamage = flatDamage;", context);
   return context.flatDamage;
@@ -51,6 +64,14 @@ test("newline-split クリティカル keyword is still detected", () => {
   assert.deepEqual(arr(flatDamage(record(["このダイスはサブターゲットのみ。ク\nリティカルダメージ+5。"])).critDice), [5]);
 });
 
+test("formula-based critical damage with an explicit cap is counted in crit only", () => {
+  const formula = flatDamage(record(["クリティカルダメージ量+（自分の呼吸+対象の火傷）（最大6）"]));
+  assert.deepEqual(arr(formula.critDice), [6]);
+  assert.deepEqual(arr(formula.flatDice), [0]);
+  const scaling = flatDamage(record(["クリティカルダメージ量が対象の火傷の数だけ増加（最大10）"]));
+  assert.deepEqual(arr(scaling.critDice), [10]);
+});
+
 test("ダメージ量+Nを付与 (ally / next-round grant) is excluded", () => {
   assert.deepEqual(arr(flatDamage(record(["的中時、次のRにランダムなキャラクター2名にダメージ量増加1を付与"])).flatDice), [0]);
   assert.deepEqual(arr(flatDamage(record(["対象の出血4ごとにダメージ量+2"])).flatDice), [2], "own damage bonus must still be counted");
@@ -71,6 +92,62 @@ test("与ダメージ量+N is own damage; 与ダメージ量-N on another target
   assert.deepEqual(arr(flatDamage(record(["破裂爆発で与える与ダメージ量+3"])).flatDice), [3]);
   assert.deepEqual(arr(flatDamage(record(["被ダメージ量+3"])).flatDice), [0], "damage received increase is not own damage");
   assert.deepEqual(arr(flatDamage(record(["ラ・マンチャランド所属人格への与ダメージ量-5"])).flatDice), [0]);
+});
+
+test("fixed damage written as Nの固定ダメージ is counted, received form is not", () => {
+  assert.deepEqual(arr(flatDamage(record(["的中時、7の固定HPダメージを与える"])).flatDice), [7]);
+  assert.deepEqual(arr(flatDamage(record(["的中時、0~3の固定ダメ―ジを与える"])).flatDice), [1.5], "range midpoint");
+  assert.deepEqual(arr(flatDamage(record(["的中時、5の固定HPダメージを受ける"])).flatDice), [0]);
+});
+
+test("slot-scoped buff damage applies only to the named skill rank", () => {
+  const buff = { name: "演技集中", max: 3, desc: "S1のダメージ量が数値1ごとに1増加（最大3）\nS3のダメージ量+2" };
+  const mk = slot => ({ ...record([""]), skill: { ...record([""]).skill, slot } });
+  assert.deepEqual(arr(flatDamage({ ...mk(0), persona: { ...mk(0).persona, unique_buffs: [buff] } }).flatDice), [0], "S0 gets no S1/S3 effect");
+  assert.deepEqual(arr(flatDamage({ ...mk(1), persona: { ...mk(1).persona, unique_buffs: [buff] } }).flatDice), [3], "S1 gets the capped scaling");
+  assert.deepEqual(arr(flatDamage({ ...mk(3), persona: { ...mk(3).persona, unique_buffs: [buff] } }).flatDice), [2], "S3 gets its own numeric bonus only");
+});
+
+test("buff numeric scaling resolves from buff max, capped forms are not doubled", () => {
+  const mk = (desc, max = 10) => {
+    const r = record([""]);
+    r.persona.unique_buffs = [{ name: "狂信", max, desc }];
+    return r;
+  };
+  assert.deepEqual(arr(flatDamage(mk("数値2ごとにダメージ量が1増加")).flatDice), [5]);
+  assert.deepEqual(arr(flatDamage(mk("数値1ごとにダメージ量が1増加（最大3）")).flatDice), [3], "capped form must not be added twice");
+  const scoped = (slot, derivedIndex = null) => {
+    const r = record([""]);
+    r.skill.slot = slot;
+    r.skill.derivedIndex = derivedIndex;
+    r.persona.unique_buffs = [{ name: "戦闘感覚", max: 3, desc: "S4-1のダメージ量が数値だけ増加\nS4-2、S0-2のダメージ量が数値+1だけ増加" }];
+    return r;
+  };
+  assert.deepEqual(arr(flatDamage(scoped(4)).flatDice), [3], "S4-1 is the base form");
+  assert.deepEqual(arr(flatDamage(scoped(4, 2)).flatDice), [4], "S4-2 is the derived form");
+  assert.deepEqual(arr(flatDamage(scoped(0, 2)).flatDice), [4], "S0-2 is the derived form");
+});
+
+test("parenthesized die damage formula resolves from the stated consumption cap", () => {
+  assert.deepEqual(arr(flatDamage(record(["銃撃。弾丸を最大2消費。的中時、ダメージ量+（消費した弾丸x2）。恐慌2を付与"])).flatDice), [4]);
+});
+
+test("per-resource die damage increase uses the stated consumption cap", () => {
+  const r = record(["消費した刺突爆雷の数1ごとにこのダイスのダメージ量が3増加。互いに固定ダメージ10を与えて火傷8を付与"]);
+  r.skill.effect = "使用時：刺突爆雷を最大5まで消費し、消費した刺突爆雷の数/3だけHPダメージ量増加（最大10）";
+  assert.deepEqual(arr(flatDamage(r).flatDice), [35], "10 skill cap + 15 die scaling + 10 fixed damage");
+});
+
+test("die-scoped capped increase stays on its own die", () => {
+  assert.deepEqual(arr(flatDamage(record(["最後のダイスのダメージ量が増加（最大4）", ""])).flatDice), [0, 4]);
+  assert.deepEqual(arr(flatDamage(record(["", "このダイスのダメージ量が増加（最大7）"])).flatDice), [0, 7]);
+});
+
+test("capped non-numeric damage increase is counted; grants/received damage are not", () => {
+  assert.deepEqual(arr(flatDamage(record(["自分の電圧だけダメージ量増加（最大4）"])).flatDice), [4]);
+  assert.deepEqual(arr(flatDamage(record(["嫉妬共鳴数だけダメージ量が増加（最大6）"])).flatDice), [6]);
+  assert.deepEqual(arr(flatDamage(record(["次のRにダメージ量増加（最大3）を得る"])).flatDice), [0]);
+  assert.deepEqual(arr(flatDamage(record(["被ダメージ量が数値1ごとに1増加（最大5）"])).flatDice), [0]);
 });
 
 test("documented exclusions are confirmed against source text", () => {
@@ -632,12 +709,12 @@ test("exclusions hold on real dataset records, not just synthetic strings", () =
   const flat = (p, s) => arr(ctx.api.flatDamage(find(p, s)).flatDice);
   const crit = (p, s) => arr(ctx.api.flatDamage(find(p, s)).critDice);
 
-  assert.deepEqual(flat("南部親指カポIII ロンド", "衝撃弾"), [0, 0], "固定SANダメージ7 must not enter HP damage EV");
+  assert.deepEqual(flat("南部親指カポIII ロンド", "衝撃弾"), [0, 5.5], "固定SANダメージ7 is excluded; only the quoted last-die 1~12 fixed HP damage midpoint counts");
   assert.deepEqual(crit("南部親指カポIII ロンド", "衝撃弾"), [0, 0]);
   assert.deepEqual(flat("剣契殺手 ロゼ", "刺法"), [0, 0, 0], "クリティカル発動率+25% is not a damage bonus");
   assert.deepEqual(flat("20区ユロージヴィ団長 モモ", "変形杖戦闘術"), [0, 0, 0], "振動爆発ダメージ+2 is a separate system");
   assert.deepEqual(flat("南部シ協会4課部長 アニス", "決死の境界線"), [0], "クリティカル失敗時-44 must not be applied");
   assert.deepEqual(flat("ロボトミーE.G.O:愛と憎悪の名の下に", "短期詠唱"), [0], "味方攻撃時-5 must not be applied");
   assert.deepEqual(flat("ジャーマ工房所属フィクサー サマー", "……やめてくれ"), [-8], "unconditional own -8 must be applied");
-  assert.deepEqual(flat("ラ・マンチャランド 王子", "硬血式グレイブ"), [7, 7], "与ダメージ-5 / 被ダメージ+3 on others must not enter own damage");
+  assert.deepEqual(flat("ラ・マンチャランド 王子", "硬血式グレイブ"), [1, 1], "演技集中 is S1S2/S3/S4 scoped, so S0 gets no bonus; 与ダメージ-5 / 被ダメージ+3 on others must not enter own damage");
 });
