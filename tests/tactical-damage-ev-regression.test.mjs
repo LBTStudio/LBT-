@@ -76,6 +76,7 @@ test("与ダメージ量+N is own damage; 与ダメージ量-N on another target
 test("documented exclusions are confirmed against source text", () => {
   assert.deepEqual(arr(flatDamage(record(["ダメージ量+50%"])).flatDice), [0], "percentage modifier is not a flat value");
   assert.deepEqual(arr(flatDamage(record(["的中時、固定SANダメージ7を与える"])).flatDice), [0], "SAN damage is not HP damage EV");
+  assert.deepEqual(arr(flatDamage(record(["マッチ勝利時：対象の出血の数/2だけ斬撃HPダメージを与える（最大10）"])).flatDice), [0], "formula-only HP damage has no ダメージ量/固定ダメージ amount to add");
   const derived = flatDamage(record(["自分の出血/3だけダメージ量+1（最大5）"]));
   assert.deepEqual(arr(derived.flatDice), [5], "status-derived value is counted at its stated cap as a candidate");
   const critRate = flatDamage(record(["攻撃前：クリティカル発動率+25%"]));
