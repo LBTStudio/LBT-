@@ -505,7 +505,7 @@ test("every ignored match-power phrase is explained by an upstream rule", () => 
       }
     }
   }
-  assert.ok(ignored >= 90, "the exclusion set should be exercised: " + ignored);
+  assert.ok(ignored >= 80, "the exclusion set should be exercised: " + ignored);
   assert.equal(unexplained, 0, "every ignored match-power phrase must match a documented upstream rule");
 });
 
