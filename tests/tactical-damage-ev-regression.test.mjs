@@ -22,16 +22,33 @@ function weaponExpectedCrit(options){return options.length?Math.round(options.re
 function attributeExpectedBonus(matched,total){return total?Math.round((matched*2-(total-matched)*2)/total):0;}
 function scopeSlotText(text,skill){
   const slot=skill?.slot,dIdx=skill?.derivedIndex??null;
-  return String(text||"").split("\\n").filter(line=>{
+  const lines=String(text||"").split("\\n");
+  const replacement=slot===5&&lines.some(l=>/S1[～~〜]4[^。\\n]{0,40}S-5に置き換わる/.test(l));
+  const keep=new Set();
+  lines.forEach((line,i)=>{
     const toks=[...line.matchAll(/S(\\d+)(?:-(\\d+))?/g)];
-    if(!toks.length)return true;
-    return toks.some(m=>{
-      if(Number(m[1])!==slot)return false;
+    if(!toks.length){keep.add(i);return;}
+    const ok=toks.some(m=>{
+      const n=Number(m[1]);
+      if(replacement&&n>=1&&n<=4)return true;
+      if(n!==slot)return false;
       if(m[2]===undefined)return true;
-      const n=Number(m[2]);
-      return n===1?(dIdx==null||dIdx===1):n===dIdx;
+      const v=Number(m[2]);
+      return v===1?(dIdx==null||dIdx===1):v===dIdx;
     });
-  }).join("\\n");
+    if(ok)keep.add(i);
+  });
+  if(replacement){
+    const rankIdx=lines.map((l,i)=>({l,i})).filter(({l})=>/^\\s*S[1-4]\\s*[：:]/.test(l)).map(x=>x.i);
+    if(rankIdx.length){
+      const score=i=>{const l=lines[i];return Math.max(Number(l.match(/ダメージ量\\s*\\+\\s*(\\d+)/)?.[1]||0),Number(l.match(/威力\\s*\\+\\s*(\\d+)/)?.[1]||0));};
+      const best=rankIdx.reduce((a,b)=>score(b)>score(a)?b:a);
+      for(const i of rankIdx)if(i!==best)keep.delete(i);
+      const desc=lines.findIndex(l=>/S1[～~〜]4[^。\\n]{0,40}S-5に置き換わる/.test(l));
+      if(desc>=0)keep.delete(desc);
+    }
+  }
+  return lines.filter((_,i)=>keep.has(i)).join("\\n");
 }
 `;
   vm.runInContext(helpers + script.slice(start, end) + "\nglobalThis.flatDamage = flatDamage;", context);
@@ -141,6 +158,34 @@ test("per-resource die damage increase uses the stated consumption cap", () => {
 test("line-break caps and received-damage formulas still resolve their cap", () => {
   assert.deepEqual(arr(flatDamage(record(["使用時：あなたの盾を全て消費しその数だけダメージ量増加（最大\n5）"])).flatDice), [5]);
   assert.deepEqual(arr(flatDamage(record(["使用時：(20-直前に受けたダメージ)だけダメージ量増加（最大5）"])).flatDice), [5]);
+});
+
+test("lost-HP scaling resolves from max HP; received damage is not counted", () => {
+  const r = record([""]);
+  r.skill.effect = "自分の失ったHP10ごとに、与えるダメージ量が1増加";
+  r.persona.raw = { hp: 125 };
+  assert.deepEqual(arr(flatDamage(r).flatDice), [12]);
+  const received = record([""]);
+  received.persona.unique_buffs = [{ name: "好餌妖精", max: 5, desc: "自分が受けるダメージ量+5" }];
+  assert.deepEqual(arr(flatDamage(received).flatDice), [0]);
+});
+
+test("critical excess over a resource threshold uses the resource maximum", () => {
+  const r = record(["自分のドッケビの火の数値が15を超過したなら、超過した数値だけクリティカルダメージ量増加"]);
+  r.persona.unique_buffs = [{ name: "ドッケビの火", max: 20, desc: "" }];
+  assert.deepEqual(arr(flatDamage(r).critDice), [5]);
+});
+
+test("S-5 replacement resolves to the highest original rank effect", () => {
+  const buff = { name: "狙撃姿勢", max: 1, desc: "このバフがある時、S1～4がすべてS-5に置き換わる\nS1：ダメージ量+2\nS4：ダメージ量+12" };
+  const mk = slot => {
+    const r = record([""]);
+    r.skill.slot = slot;
+    r.persona.unique_buffs = [buff];
+    return r;
+  };
+  assert.deepEqual(arr(flatDamage(mk(4)).flatDice), [12]);
+  assert.deepEqual(arr(flatDamage(mk(5)).flatDice), [12], "S-5 inherits the S4 rank effect");
 });
 
 test("die-scoped capped increase stays on its own die", () => {
