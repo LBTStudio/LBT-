@@ -16,7 +16,8 @@ function loadFlatDamage() {
   vm.createContext(context);
   const helpers = `const flatCache=new WeakMap();
 function roundDie(x){return Math.round(x);}
-function weaponExpectedDamage(options){return options.length?Math.round(options.reduce((a,o)=>a+Number(o.match(/ダメージ量\\s*(?:\\+|＋|増加)\\s*(\\d+)/)?.[1]||0),0)/options.length):0;}
+function weaponScore(option,plus=0,minus=0,attr=""){return Number(option.match(/ダメージ量\\s*(?:\\+|＋|増加)\\s*(\\d+)/)?.[1]||0)+(attr&&option.includes(attr)?plus:-minus);}
+function weaponExpectedDamage(options,plus=0,minus=0,attr=""){return options.length?Math.round(options.reduce((a,o)=>a+weaponScore(o,plus,minus,attr),0)/options.length):0;}
 function weaponExpectedCrit(options){return options.length?Math.round(options.reduce((a,o)=>a+Number(o.match(/クリティカルダメージ(?:量)?\\s*(?:\\+|＋|増加)\\s*(\\d+)/)?.[1]||0),0)/options.length):0;}
 function attributeExpectedBonus(matched,total){return total?Math.round((matched*2-(total-matched)*2)/total):0;}
 `;
@@ -412,11 +413,11 @@ test("damage EV follows checkbox changes instead of returning a stale cache", ()
   vm.runInContext(script + "\nglobalThis.api={records,damageValue,dieDamage,matchPowerPerDie,conditionalPerDie};", ctx);
   const A = ctx.api;
   const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
-  assert.equal(A.damageValue(fur), 220);
-  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 220);
+  assert.equal(A.damageValue(fur), 228);
+  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 228);
   for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther"]) element(id).checked = true;
-  assert.equal(A.damageValue(fur), 229, "damage EV follows the per-die EVs and excludes match-power bonuses");
-  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 229);
+  assert.equal(A.damageValue(fur), 237, "damage EV follows the per-die EVs and excludes match-power bonuses");
+  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 237);
   assert.equal(A.conditionalPerDie(fur, 0), 4, "match EV still counts all four conditional bonuses");
   assert.equal(A.matchPowerPerDie(fur, 0), 3, "two match-power bonuses (+1 and +2) must not enter the damage EV");
 });
