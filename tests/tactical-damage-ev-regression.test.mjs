@@ -422,6 +422,31 @@ test("damage EV follows checkbox changes instead of returning a stale cache", ()
   assert.equal(A.matchPowerPerDie(fur, 0), 3, "two match-power bonuses (+1 and +2) must not enter the damage EV");
 });
 
+test("a per-N consumption bonus uses the stated consumption cap", () => {
+  const defaults = { sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document }; vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,conditionalPerDie,candidateValue};", ctx);
+  const A = ctx.api;
+  for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther"]) element(id).checked = true;
+  const r = A.records.find(x => x.skill.name === "アルカナ・ティアー・アンド・ピアース");
+  assert.ok(r, "the derived tear skill exists");
+  const consumption = r.effectCandidates.find(x => /消費した深い涙5ごとに/.test(String(x.context || "")));
+  assert.ok(consumption, "the per-5 tear consumption candidate is detected");
+  assert.equal(A.candidateValue(consumption), 4, "20 consumed / 5 = +4, not the stated +1");
+  assert.equal(A.conditionalPerDie(r, 0), 7, "3 from 沈潜 plus 4 from consumption");
+});
+
 test("AoE badges identify the area type and target count", () => {
   const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
