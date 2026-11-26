@@ -776,3 +776,9 @@ test("critical-only cap formula is not added to normal damage", () => {
   assert.deepEqual(arr(flatDamage(r).flatDice), [0]);
   assert.deepEqual(arr(flatDamage(r).critDice), [5]);
 });
+
+
+test("full-width percent damage change is excluded", () => {
+  assert.deepEqual(arr(flatDamage(record(["対象が振幅変換状態ならこのダイスのダメージ量+50％"])).flatDice), [0]);
+  assert.deepEqual(arr(flatDamage(record(["このダイスのダメージ量+50%"])).flatDice), [0]);
+});
