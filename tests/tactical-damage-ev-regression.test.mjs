@@ -409,14 +409,16 @@ test("damage EV follows checkbox changes instead of returning a stale cache", ()
     createElement: () => ({ click() {} })
   };
   const ctx = { document }; vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,damageValue,dieDamage};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,damageValue,dieDamage,matchPowerPerDie,conditionalPerDie};", ctx);
   const A = ctx.api;
   const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
   assert.equal(A.damageValue(fur), 220);
   assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 220);
   for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther"]) element(id).checked = true;
-  assert.equal(A.damageValue(fur), 256, "the total damage EV must follow the per-die EVs after toggling checkboxes");
-  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 256);
+  assert.equal(A.damageValue(fur), 229, "damage EV follows the per-die EVs and excludes match-power bonuses");
+  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 229);
+  assert.equal(A.conditionalPerDie(fur, 0), 4, "match EV still counts all four conditional bonuses");
+  assert.equal(A.matchPowerPerDie(fur, 0), 3, "two match-power bonuses (+1 and +2) must not enter the damage EV");
 });
 
 test("AoE badges identify the area type and target count", () => {
