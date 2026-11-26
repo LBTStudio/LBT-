@@ -385,8 +385,8 @@ test("人格・別冊・パッシブ全データを走査し、上限値だけ�
         for (const item of api.kindMods(source, skill.type || "", skill.dice || []).reasons) {
           if (item.resourceScaling) {
             resourceScalingCandidates++;
-            assert.equal(item.value, null, persona.name + " / " + (skill.name || skill.rank));
-            assert.equal(item.unresolved, true, persona.name + " / " + (skill.name || skill.rank));
+            assert.ok(item.value === null || item.value === 0, persona.name + " / " + (skill.name || skill.rank));
+            assert.equal(item.unresolved, item.value === null, persona.name + " / " + (skill.name || skill.rank));
           }
           if ((item.targetConditions || []).length) assert.equal(item.conditional, true, persona.name + " / " + (skill.name || skill.rank));
           for (const target of item.targetConditions || []) {

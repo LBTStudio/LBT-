@@ -351,7 +351,7 @@ test("unresolved positive conditional bonuses are added as maximum candidates", 
   assert.ok(newlyEnabled >= 600, "previously unresolved bonuses are now treated as maximum candidates, got " + newlyEnabled);
 
   const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
-  assert.equal(A.conditionalPerDie(fur, 0), 4, "Furioso gains +1 指令の加護, +2 skill effect and +1 dynamic candidate");
+  assert.equal(A.conditionalPerDie(fur, 0), 3, "Furioso gains +1 指令の加護 and +2 skill effect; the d-value/d-count conversion has no supply");
   const negative = A.records.flatMap(r => [...(r.passCandidates || []), ...(r.effectCandidates || [])]).find(x => x.source === "マッチ威力-1（最大5）");
   assert.ok(negative && A.candidateValue(negative) < 0 && !A.conditionModifierEnabled(negative), "a negative source with a cap must not become a positive addition");
 });
@@ -416,9 +416,9 @@ test("damage EV follows checkbox changes instead of returning a stale cache", ()
   assert.equal(A.damageValue(fur), 228);
   assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 228);
   for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther"]) element(id).checked = true;
-  assert.equal(A.damageValue(fur), 237, "damage EV follows the per-die EVs and excludes match-power bonuses");
-  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 237);
-  assert.equal(A.conditionalPerDie(fur, 0), 4, "match EV still counts all four conditional bonuses");
+  assert.equal(A.damageValue(fur), 228, "no d-value/d-count supply means no extra skill power, so damage EV is unchanged");
+  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 228);
+  assert.equal(A.conditionalPerDie(fur, 0), 3, "the d-value/d-count conversion has no supply, so only the two match-power bonuses remain");
   assert.equal(A.matchPowerPerDie(fur, 0), 3, "two match-power bonuses (+1 and +2) must not enter the damage EV");
 });
 
