@@ -768,3 +768,11 @@ test("exclusions hold on real dataset records, not just synthetic strings", () =
   assert.deepEqual(flat("ジャーマ工房所属フィクサー サマー", "……やめてくれ"), [-8], "unconditional own -8 must be applied");
   assert.deepEqual(flat("ラ・マンチャランド 王子", "硬血式グレイブ"), [1, 1], "演技集中 is S1S2/S3/S4 scoped, so S0 gets no bonus; 与ダメージ-5 / 被ダメージ+3 on others must not enter own damage");
 });
+
+
+test("critical-only cap formula is not added to normal damage", () => {
+  const r = record([""]);
+  r.skill.effect = "対象の束縛の数だけクリティカルダメージ量増加（最大5）";
+  assert.deepEqual(arr(flatDamage(r).flatDice), [0]);
+  assert.deepEqual(arr(flatDamage(r).critDice), [5]);
+});
