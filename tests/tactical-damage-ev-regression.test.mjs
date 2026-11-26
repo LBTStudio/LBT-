@@ -395,6 +395,30 @@ test("crit cache, target counters and phrase normalization stay consistent", () 
   }
 });
 
+test("damage EV follows checkbox changes instead of returning a stale cache", () => {
+  const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document }; vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,damageValue,dieDamage};", ctx);
+  const A = ctx.api;
+  const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
+  assert.equal(A.damageValue(fur), 220);
+  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 220);
+  for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther"]) element(id).checked = true;
+  assert.equal(A.damageValue(fur), 256, "the total damage EV must follow the per-die EVs after toggling checkboxes");
+  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 256);
+});
+
 test("AoE badges identify the area type and target count", () => {
   const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
