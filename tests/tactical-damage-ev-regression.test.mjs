@@ -448,6 +448,27 @@ test("a per-N consumption bonus uses the stated consumption cap", () => {
   assert.equal(A.conditionalPerDie(r, 0), 7, "3 from 沈潜 plus 4 from consumption");
 });
 
+test("a kana line break inside マッチ威力 is joined before detection", () => {
+  const defaults = { sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document }; vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={skillBonus};", ctx);
+  const skill = { effect: "マッチ開始時：自分の味方の数/2だけマッ\nチ威力増加（最大3）", type: "斬撃", dice: [{ effect: "" }] };
+  const out = ctx.api.skillBonus(skill, { passive_effect: "", passive_always: "", unique_buffs: [] });
+  const sources = out.candidates.map(x => String(x.source || "").replace(/\s/g, ""));
+  assert.ok(sources.some(s => s.includes("マッチ威力増加")), "split マッ/チ威力 must be detected: " + sources.join(","));
+});
+
 test("AoE badges identify the area type and target count", () => {
   const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
