@@ -1668,3 +1668,15 @@ test("内蔵全人格の負の威力補正は受け手と発動時点を失わ�
   assert.ok(candidates.some(candidate => candidate.item.afterResolution && /マッチ敗北時/.test(candidate.line)),
     "敗北後に発動するメリアニア等の負補正を実データから検出する");
 });
+
+
+test("無条件のマッチ威力+1が固有バフ文頭にあっても検出される", () => {
+  const { api } = loadHelpers();
+  const skill = { name: "テスト", type: "斬撃", dice: [{ effect: "" }] };
+  const persona = { name: "テスト人格", unique_buffs: [{ name: "臨戦", max: 1, desc: "マッチ威力+1。被ダメージ量-2" }], skills: [skill] };
+  const items = api.kindMods("マッチ威力+1。被ダメージ量-2", "斬撃", skill.dice, persona, skill).reasons;
+  const mp = items.filter(x => /マッチ威力/.test(String(x.label || "")));
+  assert.equal(mp.length, 1, "文頭の無条件マッチ威力が1件検出される");
+  assert.equal(mp[0].value, 1);
+  assert.equal(mp[0].conditional, false);
+});
