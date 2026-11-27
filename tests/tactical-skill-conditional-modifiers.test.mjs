@@ -1680,3 +1680,64 @@ test("無条件のマッチ威力+1が固有バフ文頭にあっても検出さ
   assert.equal(mp[0].value, 1);
   assert.equal(mp[0].conditional, false);
 });
+
+
+test("PDFの行折り返しで分断された威力語を復元し、所属限定と受け手範囲を維持する", () => {
+  const { api } = loadHelpers();
+  const dice = [{ effect: "" }, { effect: "" }];
+  const wrappedAffiliationBuff = "舞台開始時、最初のRの終止符事務所所属の味方のス\nキル威力+1";
+  const endMarker = { affiliation: "終止符事務所" };
+  const wrappedReason = api.kindMods(wrappedAffiliationBuff, "斬撃", dice, endMarker).reasons[0];
+  assert.ok(wrappedReason);
+  assert.equal(wrappedReason.source, "スキル威力+1");
+  assert.equal(wrappedReason.recipientScope, "affiliation");
+  assert.equal(wrappedReason.recipientAffiliation, "終止符事務所");
+  assert.equal(wrappedReason.excludedRecipient, false);
+
+  const wrongAffiliation = { affiliation: "N社" };
+  const wrongReason = api.kindMods(wrappedAffiliationBuff, "斬撃", dice, wrongAffiliation).reasons[0];
+  assert.ok(wrongReason);
+  assert.equal(wrongReason.excludedRecipient, true);
+  assert.equal(api.skillBonus({ type: "斬撃", effect: wrappedAffiliationBuff, dice }, wrongAffiliation).bonus, 0);
+
+  for (const [wrapped, expected] of [
+    ["使用時：マッ\nチ威力+1", "マッチ威力+1"],
+    ["使用時：ダイ\nス威力+1", "ダイス威力+1"],
+    ["全\nてのダイス威力+1", "全てのダイス威力+1"],
+    ["使用時：スキ\nル威力+2", "スキル威力+2"]
+  ]) {
+    const reason = api.kindMods(wrapped, "斬撃", dice, {}).reasons[0];
+    assert.ok(reason, wrapped);
+    assert.equal(reason.source, expected);
+  }
+
+  const wrappedAcrossTwoLines = "使用時：ス\nキル\n威力+1";
+  const separate = api.kindMods(wrappedAcrossTwoLines, "斬撃", dice, {}).reasons;
+  assert.equal(separate.length, 1);
+  assert.equal(separate[0].source, "スキル威力+1");
+});
+
+test("キャラクター一般を受け手とする補正は味方選出と区別し、EVへ加算しない", () => {
+  const { api } = loadHelpers();
+  const effect = "戦闘開始時：私物状態のキャラクターの威力-2";
+  const dice = [{ effect: "" }, { effect: "" }];
+  const reason = api.kindMods(effect, "斬撃", dice, {}).reasons[0];
+
+  assert.ok(reason);
+  assert.equal(reason.recipientScope, "characterSelection");
+  assert.equal(reason.recipientUnresolved, true);
+  assert.equal(reason.unresolved, true);
+  assert.match(api.formatModifierReason(reason), /対象キャラクター/);
+  assert.equal(api.skillBonus({ type: "斬撃", effect, dice }, {}).bonus, 0);
+});
+
+test("回数依存で実効値が確定しない負の威力補正も候補として残す", () => {
+  const { api } = loadHelpers();
+  const source = "この戦闘中にd値強化を得た回数だけスキル威力減少（最大5）";
+  const result = api.kindMods(source, "斬撃", [{ roll: "2d8", effect: "" }]).reasons;
+  const penalty = result.find(item => item.label === "数値未確定の威力減少");
+  assert.ok(penalty);
+  assert.equal(penalty.value, null);
+  assert.equal(penalty.unresolved, true);
+  assert.equal(penalty.conditional, true);
+});
