@@ -44,5 +44,6 @@ test("通帳の明細移動ボタンは表示文字列をアクセシブル名�
   assert.ok(sections.includes('\"aria-label\": \"移動先：\" + entry.name'));
   assert.ok(sections.includes('(movingEntryId === entry.id ? \"選択中：\" : \"移動：\") + entry.name'));
   assert.ok(sections.includes('\"aria-label\": \"解除：\" + entry.name'));
-  assert.ok(sections.includes('? `ここが現在地：${result.name}` : `ここへ移動：${movingEntry.name}、${result.name}`'));
+  assert.ok(sections.includes('? `ここが現在地：${result.name}`'));
+  assert.ok(sections.includes(': `ここへ移動：${movingEntry.name}、${result.name}`'));
 });
