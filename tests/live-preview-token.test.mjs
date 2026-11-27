@@ -57,7 +57,7 @@ test("駒画像URLは文字列・配列・旧式オブジェクトを共通形�
   /* textarea keeps its raw multiline draft so trailing empty lines survive Enter;
      the shared normalizer still owns preview and output values. */
   assert.ok(sections.includes("value: imgUrlsDraft"));
-  assert.ok(sections.includes("setImgUrlsDraft(imgUrlsText)"));
+  assert.ok(sections.includes("setImgUrlsDraft(imgUrlsDraftSource)"));
   assert.ok(sections.includes("window.LBT_gen.normalizeImageUrls(state.imgUrls)"));
   assert.ok(sections.includes("const markdownImage = raw.match(/^!?\\[[^\\]]*\\]\\((.+)\\)$/);"));
   assert.ok(sections.includes('raw = raw.replace(/&amp;/gi, "&")'));
@@ -81,7 +81,7 @@ test("駒画像設定は選択した基本画像・差分を大きく表示し�
   assert.match(sections, /className: "piece-url-preview-list",[\s\S]*?role: "group"/);
   assert.match(sections, /className: "piece-url-preview-item"[\s\S]*?"aria-pressed": selectedImageIndex === index/);
   assert.match(sections, /onClick: \(\) => setActiveImageIndex\(index\)/);
-  assert.match(sections, /imgList\.map\(\(src, index\) => \{/,
+  assert.match(sections, /previewImgList\.map\(\(src, index\) => \{/,
     "差分選択列は5枚目以降も含む全登録画像を表示する");
   assert.doesNotMatch(sections, /imgList\.slice\(0, 4\)/,
     "画像差分を4枚で打ち切らない");
