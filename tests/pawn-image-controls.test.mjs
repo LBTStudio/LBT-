@@ -82,6 +82,15 @@ test("preview drag regression scrolls the portrait into view and confirms a real
   assert.match(regression, /attemptedDirections: panDirections, dragStart/);
 });
 
+test("立ち絵URL編集欄の開閉はReactで制御し、入力時にdetailsのネイティブ状態と競合しない", () => {
+  const disclosure = other.slice(other.indexOf('React.createElement("details", {', other.indexOf("const BaseSection =")));
+  const details = disclosure.slice(0, disclosure.indexOf('React.createElement("div", { className: "piece-image-body"'));
+  assert.match(details, /open: editOpen/);
+  assert.doesNotMatch(details, /onToggle:/);
+  assert.match(details, /onClick: \(event\) => \{\s*event\.preventDefault\(\);\s*setEditOpen\(\(open\) => !open\);/);
+  assert.match(details, /const \[editOpen, setEditOpen\] = React\.useState\(false\)/);
+});
+
 test("立ち絵URL入力は生テキストの改行を保持し、編集中は部分URLをプレビュー読込しない", () => {
   assert.match(other, /const imgUrlsDraftSource = typeof state\.imgUrls === "string"\s*\? state\.imgUrls/);
   assert.match(other, /React\.useState\(imgUrlsDraftSource\)/);
