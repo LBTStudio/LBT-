@@ -2155,7 +2155,7 @@
   "source_boundary_punctuation": 184,
   "glossary_or_persona_adapter_review": 3,
   "local_text_verified_metadata_review": 7,
-  "content_or_mapping_review": 18,
+  "content_or_mapping_review": 24,
   "glossary_text_verified_metadata_review": 17,
   "glossary_content_or_local_variant_review": 1,
   "local_content_review": 2,
@@ -3359,6 +3359,23 @@
    "actual": "このスキルが捨てられるとバリア15を得る。\n使用時：ランダムなスキルを1つ捨てる。探求した知識が3以上ならスキルd数が1増加し挑発値5を得る",
    "classification": "source_boundary_punctuation",
    "row_ids": []
+  },
+  {
+   "kind": "normal_personas",
+   "name": "南部ディエーチ協会4課フィクサー",
+   "source": "core",
+   "pages": [
+    99,
+    100
+   ],
+   "code": "field_difference",
+   "path": "normal_personas[34].unique_buffs[0].max",
+   "expected": null,
+   "actual": 4,
+   "classification": "content_or_mapping_review",
+   "row_ids": [
+    "core:100:12"
+   ]
   },
   {
    "kind": "normal_personas",
@@ -6546,6 +6563,102 @@
     "core:349:39",
     "core:349:40",
     "core:349:41"
+   ]
+  },
+  {
+   "kind": "normal_personas",
+   "name": "南部ディエーチ協会4課フィクサーB",
+   "source": "pack1",
+   "pages": [
+    46,
+    47
+   ],
+   "code": "field_difference",
+   "path": "normal_personas[126].unique_buffs[0].max",
+   "expected": null,
+   "actual": 4,
+   "classification": "content_or_mapping_review",
+   "row_ids": [
+    "pack1:47:12"
+   ]
+  },
+  {
+   "kind": "normal_personas",
+   "name": "ロボトミーE.G.O::寂しさ",
+   "source": "pack1",
+   "pages": [
+    58,
+    59
+   ],
+   "code": "field_difference",
+   "path": "normal_personas[132].unique_buffs[0].max",
+   "expected": null,
+   "actual": 99,
+   "classification": "content_or_mapping_review",
+   "row_ids": [
+    "pack1:59:19"
+   ]
+  },
+  {
+   "kind": "tokui_personas",
+   "name": "蜘蛛の巣 人差し指の子方：端末機",
+   "source": "pack1",
+   "pages": [
+    139,
+    140,
+    141,
+    142,
+    143
+   ],
+   "code": "field_difference",
+   "path": "tokui_personas[41].unique_buffs[1].max",
+   "expected": null,
+   "actual": 1,
+   "classification": "content_or_mapping_review",
+   "row_ids": [
+    "pack1:143:1"
+   ]
+  },
+  {
+   "kind": "tokui_personas",
+   "name": "蜘蛛の巣 人差し指の親方",
+   "source": "pack1",
+   "pages": [
+    154,
+    155,
+    156,
+    157,
+    158,
+    159
+   ],
+   "code": "field_difference",
+   "path": "tokui_personas[46].unique_buffs[1].max",
+   "expected": null,
+   "actual": 1,
+   "classification": "content_or_mapping_review",
+   "row_ids": [
+    "pack1:157:21"
+   ]
+  },
+  {
+   "kind": "tokui_personas",
+   "name": "蜘蛛の巣 人差し指の親方",
+   "source": "pack1",
+   "pages": [
+    154,
+    155,
+    156,
+    157,
+    158,
+    159
+   ],
+   "code": "field_difference",
+   "path": "tokui_personas[46].unique_buffs[8].max",
+   "expected": null,
+   "actual": 9,
+   "classification": "content_or_mapping_review",
+   "row_ids": [
+    "pack1:158:16"
    ]
   },
   {
