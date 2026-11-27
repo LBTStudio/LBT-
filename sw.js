@@ -21,7 +21,7 @@
 "use strict";
 
 /* ==== GENERATED (tools/sync-asset-versions.mjs) ==== */
-const CACHE_NAME = "lbt-a38ff908";
+const CACHE_NAME = "lbt-74ec8484";
 const PRECACHE_URLS = [
   "index.html",
   "share.html",
@@ -60,13 +60,13 @@ const PRECACHE_URLS = [
   "data/gacha-theme-packs.json?v=8d4dced2",
   "data/items.json?v=b185394a",
   "data/special-items.json?v=aaa21cfb",
-  "js/App.js?v=5a66ee80",
+  "js/App.js?v=9faffe87",
   "js/DataQuality.js?v=a8365c72",
   "js/InlineEffectGlossary.js?v=b6e306c8",
   "js/ItemCodex.js?v=3c394422",
   "js/LivePreview.js?v=69b4d6d2",
   "js/OtherSections.js?v=d9212565",
-  "js/PersonaCodex.js?v=ec2627ce",
+  "js/PersonaCodex.js?v=b3ebfea2",
   "js/SkillDeck.js?v=f176d667",
   "js/accounts-ui.js?v=e5adf26e",
   "js/cloud-backup.js?v=32acbafe",
@@ -86,14 +86,14 @@ const PRECACHE_URLS = [
   "js/ledger-import-reconcile.js?v=cd2638b5",
   "js/ledger-provenance.js?v=564bc607",
   "js/name-fuzzy.js?v=d3eb29a1",
-  "js/persona-draft-import.js?v=c139c933",
+  "js/persona-draft-import.js?v=9c21959e",
   "js/persona-inventory-audit.js?v=4e2ed017",
   "js/result-log-parser.js?v=e1bc2df5",
   "js/result-text-import.js?v=dc80c16c",
   "js/roster-resolver.js?v=bb84f9f2",
   "js/share-link.js?v=61e00b15",
   "js/share-viewer.js?v=dd2eec38",
-  "js/state.js?v=54ad64e8",
+  "js/state.js?v=f6c6e9c7",
   "js/ui.js?v=e66a7ae3",
   "vendor/react-dom.min.js?v=35f4f974",
   "vendor/react.min.js?v=d949f1c3",
