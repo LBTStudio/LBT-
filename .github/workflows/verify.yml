@@ -45,3 +45,28 @@ jobs:
         run: node tools/ui/verify-account-recovery-live.mjs
       - name: Run the complete project test command
         run: node --test "tests/*.test.mjs"
+      - name: Export the generated three-book provenance snapshot for diagnosis
+        if: always()
+        run: |
+          rm -f data/provenance/three-book-audit.json
+          set +e
+          python tools/provenance/audit_three_books.py --write-report
+          audit_status=$?
+          set -e
+          if [ ! -s data/provenance/three-book-audit.json ]; then
+            echo "The provenance report was not generated (exit $audit_status)"
+            exit 1
+          fi
+          if [ "$audit_status" -gt 1 ]; then
+            echo "Unexpected provenance audit exit code: $audit_status"
+            exit "$audit_status"
+          fi
+          echo "Generated snapshot (expected incomplete-audit status: $audit_status)"
+      - name: Upload generated provenance snapshot for diagnosis
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: generated-three-book-audit-review
+          path: data/provenance/three-book-audit.json
+          if-no-files-found: error
+          retention-days: 7
