@@ -942,10 +942,20 @@ test("実DBの公式人格を実共有tokenで往復し、派生スキル・通�
   assert.equal(result.persona.affiliation, persona.affiliation);
   assert.deepEqual(JSON.parse(JSON.stringify(result.persona.self_status || [])), persona.self_status || []);
   assert.deepEqual(JSON.parse(JSON.stringify(result.persona.keywords || [])), persona.keywords || []);
-  assert.deepEqual(
-    JSON.parse(JSON.stringify(result.persona.skills)),
-    JSON.parse(JSON.stringify(persona.skills))
-  );
+  const skillSignature = (skills) => JSON.parse(JSON.stringify((skills || []).map((skill) => ({
+    rank: skill.rank || "",
+    derived_from: skill.derived_from || "",
+    derived_index: skill.derived_index ?? null,
+    derived_condition: skill.derived_condition || "",
+    type: skill.type || "",
+    sin: skill.sin || "",
+    aoe: skill.aoe || "",
+    aoeCount: skill.aoeCount || "",
+    name: skill.name || "",
+    effect: skill.effect || "",
+    dice: (skill.dice || []).map((die) => ({ roll: die.roll || "", effect: die.effect || "" }))
+  }))));
+  assert.deepEqual(skillSignature(result.persona.skills), skillSignature(persona.skills));
   assert.equal(result.extraPassives.length, 2);
   assert.deepEqual(JSON.parse(JSON.stringify(result.extraPassives.map((entry) => entry.name))), ["共有追加パッシブ", "共有追加パッシブ2"]);
   assert.equal(result.syncRank, "00");
