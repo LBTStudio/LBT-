@@ -29,7 +29,7 @@ test("Basic workspace keeps the pawn image preview visible while the URL editor 
   assert.ok(base.includes('className: "piece-url-preview-featured-frame"'));
   assert.ok(base.includes('"aria-pressed": selectedImageIndex === index'));
   assert.ok(base.includes("onClick: () => setActiveImageIndex(index)"));
-  assert.ok(base.includes("imgList.map((src, index) => {"), "登録した差分を4枚で打ち切らず、すべて選択できる");
+  assert.ok(base.includes("previewImgList.map((src, index) => {"), "編集欄を閉じた後、登録した差分を4枚で打ち切らずすべて選択できる");
   assert.ok(base.includes("safeImagePreviewUrl(src)"));
   assert.ok(base.includes("onError: () => setFailedImageUrls"));
   const artPanelIndex = base.indexOf('className: "piece-panel piece-art-panel piece-image-settings"');
