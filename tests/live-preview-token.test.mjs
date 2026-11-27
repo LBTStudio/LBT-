@@ -54,7 +54,11 @@ test("駒画像URLは文字列・配列・旧式オブジェクトを共通形�
     "https://img.example/nested.png", "https://img.example/extra.png"
   ]);
   assert.ok(sections.includes("window.LBT_gen.normalizeImageUrls(state.imgUrls)"));
-  assert.ok(sections.includes("value: imgUrlsText"));
+  /* textarea keeps its raw multiline draft so trailing empty lines survive Enter;
+     the shared normalizer still owns preview and output values. */
+  assert.ok(sections.includes("value: imgUrlsDraft"));
+  assert.ok(sections.includes("setImgUrlsDraft(imgUrlsText)"));
+  assert.ok(sections.includes("window.LBT_gen.normalizeImageUrls(state.imgUrls)"));
   assert.ok(sections.includes("const markdownImage = raw.match(/^!?\\[[^\\]]*\\]\\((.+)\\)$/);"));
   assert.ok(sections.includes('raw = raw.replace(/&amp;/gi, "&")'));
   assert.ok(generator.includes("const imgs = normalizeImageUrls(p.imgUrls)"));

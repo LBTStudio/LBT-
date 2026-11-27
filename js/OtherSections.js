@@ -32,6 +32,30 @@ const BaseSection = ({ state, dispatch }) => {
       .map((entry) => typeof entry === "string" ? entry.trim() : String(entry?.iconUrl || entry?.url || entry?.src || "").trim())
       .filter(Boolean);
   const imgUrlsText = imgList.join("\n");
+  /* URL一覧の正規化結果だけを textarea に戻すと、末尾の空行まで消えて
+     Enter で次のURLを入力できなくなる。入力中の生テキストは別に保持し、
+     プレビュー・出力側だけ normalizeImageUrls を使う。 */
+  const [imgUrlsDraft, setImgUrlsDraft] = React.useState(imgUrlsText);
+  const imageUrlsInputRef = React.useRef(null);
+  React.useEffect(() => {
+    setImgUrlsDraft(imgUrlsText);
+  }, [imgUrlsText]);
+  const updateImageUrlsDraft = (value) => {
+    setImgUrlsDraft(value);
+    setF("imgUrls", value);
+  };
+  const appendImageUrlLine = () => {
+    const next = imgUrlsDraft && !imgUrlsDraft.endsWith("\n")
+      ? imgUrlsDraft + "\n"
+      : imgUrlsDraft;
+    if (next !== imgUrlsDraft) updateImageUrlsDraft(next);
+    requestAnimationFrame(() => {
+      const input = imageUrlsInputRef.current;
+      if (!input) return;
+      input.focus();
+      input.setSelectionRange(next.length, next.length);
+    });
+  };
   const [failedImageUrls, setFailedImageUrls] = React.useState([]);
   const [activeImageIndex, setActiveImageIndex] = React.useState(0);
   React.useEffect(() => {
@@ -429,17 +453,32 @@ const BaseSection = ({ state, dispatch }) => {
         ),
         React.createElement("div", { className: "piece-image-body" },
           React.createElement("div", { className: "piece-input-group" },
-            React.createElement("label", { htmlFor: "piece-image-urls" }, "立ち絵URL（1行に1枚、1行目が基本画像）"),
+            React.createElement("label", { htmlFor: "piece-image-urls" }, "立ち絵URL・表情差分（1行に1枚）"),
             React.createElement("textarea", {
               id: "piece-image-urls",
+              ref: imageUrlsInputRef,
               className: "piece-textarea",
               rows: 4,
-              placeholder: "https://...\nhttps://...",
-              value: imgUrlsText,
-              onChange: (event) => setF("imgUrls", event.target.value)
+              placeholder: "基本画像のURL\n表情差分のURL\n追加の差分URL…",
+              value: imgUrlsDraft,
+              "aria-describedby": "piece-image-urls-help",
+              onChange: (event) => updateImageUrlsDraft(event.target.value)
             }),
-            React.createElement("div", { className: "piece-hint" },
-              "画像URLを1行に1枚入力します。1行目が基本画像、2行目以降は表情・差分です。実際のココフォリア画像は、ルームへアップロードしたうえでキャラクター編集画面から選択してください。クリップボード出力だけでは外部画像を登録できません。"
+            React.createElement("div", { className: "piece-url-editor-actions" },
+              React.createElement("button", {
+                type: "button",
+                className: "secondary piece-url-add-line",
+                onClick: appendImageUrlLine,
+                "aria-controls": "piece-image-urls"
+              }, "＋ 次のURL欄を追加"),
+              React.createElement("span", { className: "piece-url-count", "aria-live": "polite" },
+                imgList.length
+                  ? `登録 ${imgList.length}件（基本画像1・差分${Math.max(0, imgList.length - 1)}）`
+                  : "URL未登録"
+              )
+            ),
+            React.createElement("div", { className: "piece-hint", id: "piece-image-urls-help" },
+              "Enterで次の行へ進み、1行目が基本画像、2行目以降が表情・差分になります。「次のURL欄を追加」でも入力行を作れます。複数URLの貼り付けも改行区切りで使えます。実際のココフォリア画像は、ルームへアップロードしたうえでキャラクター編集画面から選択してください。クリップボード出力だけでは外部画像を登録できません。"
             ),
 
           ),

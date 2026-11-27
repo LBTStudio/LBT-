@@ -1,0 +1,45 @@
+name: Pawn image URL editor interaction
+
+on:
+  pull_request:
+    paths:
+      - "js/OtherSections.js"
+      - "js/generator.js"
+      - "assets/b-type-ui-parity.css"
+      - "tools/ui/verify-pawn-image-url-editor.mjs"
+      - "tools/ui/harness.mjs"
+      - ".github/workflows/pawn-image-url-editor.yml"
+      - "index.html"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pawn-image-url-editor:
+    name: Verify portrait URL entry on desktop and mobile
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
+        with:
+          node-version: "24"
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --prefix .browser-deps --no-save playwright@1.64.0
+          npx --prefix .browser-deps playwright install --with-deps chromium
+      - name: Verify Enter and add-line flows at desktop and mobile widths
+        run: |
+          node tools/ui/serve.mjs 8101 > /tmp/lbt-pawn-url-serve.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in {1..30}; do
+            if curl --silent --fail http://127.0.0.1:8101/ > /dev/null; then
+              BASE_URL=http://127.0.0.1:8101/ node tools/ui/verify-pawn-image-url-editor.mjs
+              exit $?
+            fi
+            sleep 1
+          done
+          cat /tmp/lbt-pawn-url-serve.log
+          exit 1
