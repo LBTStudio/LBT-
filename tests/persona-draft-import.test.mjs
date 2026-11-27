@@ -741,7 +741,7 @@ test("LBTの共有リンクは人格本体だけを草案形式へ変換し、�
   const state = sharedPersonaState();
   const shareLink = {
     tokenFromLocation: (location) => {
-      assert.match(location.hash, /lbt=z\\.direct-token/);
+      assert.equal(location.hash, "#lbt=z.direct-token");
       return "z.direct-token";
     },
     decodeToken: async (token) => {
