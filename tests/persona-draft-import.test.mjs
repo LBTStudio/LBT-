@@ -5,6 +5,8 @@ import vm from "node:vm";
 
 const parserSource = readFileSync(new URL("../js/persona-draft-import.js", import.meta.url), "utf8");
 const stateSource = readFileSync(new URL("../js/state.js", import.meta.url), "utf8");
+const shareLinkSource = readFileSync(new URL("../js/share-link.js", import.meta.url), "utf8");
+const personaDb = JSON.parse(readFileSync(new URL("../data/db.json", import.meta.url), "utf8"));
 
 /* 注意：このファイルの全フィクスチャは同期データである。
  * 実在の硝子窓ドキュメントや草案テキストの写しではなく、
@@ -153,6 +155,69 @@ function loadParserApi() {
   vm.createContext(context);
   vm.runInContext(parserSource, context);
   return context.window;
+}
+
+
+function loadRealSharePersonaImporter(db = personaDb) {
+  const window = { DB: db, setTimeout, clearTimeout };
+  const context = {
+    window, console, TextEncoder, TextDecoder, Blob, Response, URL, URLSearchParams,
+    btoa, atob, AbortController, CompressionStream, DecompressionStream, setTimeout, clearTimeout
+  };
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(shareLinkSource, context);
+  vm.runInContext(parserSource, context);
+  return window;
+}
+
+function sharedStateForOfficialPersona(persona, mode = "n") {
+  return {
+    charName: "共有往復検証PC",
+    plName: "共有往復検証PL",
+    personaMode: mode,
+    personaNo: persona.no,
+    personaSrc: JSON.parse(JSON.stringify(persona)),
+    hp: String(persona.hp),
+    san: String(persona.san),
+    speed: persona.speed,
+    bullets: persona.bullets,
+    resS: persona.res_slash,
+    resP: persona.res_pierce,
+    resB: persona.res_blunt,
+    pas: {
+      name: persona.passive_name || "",
+      cond: persona.passive_cond || "",
+      always: persona.passive_always || "",
+      effect: persona.passive_effect || ""
+    },
+    extraPassives: [
+      { id: "extra-1", name: "共有追加パッシブ", cond: "傲慢×2", always: "R開始時", effect: "速度+1" },
+      { id: "extra-2", name: "共有追加パッシブ2", cond: "嫉妬×3", always: "", effect: "ダメージ量+2" }
+    ],
+    pas2Enabled: false,
+    skills: JSON.parse(JSON.stringify(persona.skills || [])),
+    uniqueBuffs: JSON.parse(JSON.stringify(persona.unique_buffs || [])),
+    supports: [{ name: "除外対象サポート" }],
+    deathSupport: { name: "除外対象死亡後サポート" },
+    egoSlots: { ZAYIN: { name: "除外対象E.G.O" } },
+    spirit: "除外対象精神",
+    enhancements: [{ name: "除外対象強化" }],
+    inventory: [{ itemId: "excluded-item", quantity: 1 }],
+    customItems: [{ id: "excluded-custom-item", name: "除外対象アイテム" }],
+    customStatuses: [{ label: "除外対象カスタム状態" }],
+    roster: {
+      personas: [{ uid: "owned-share-source", no: persona.no, mode, syncRank: "00", syncMax: true, equipped: true }]
+    }
+  };
+}
+
+async function roundTripPersonaShare(state, db = personaDb) {
+  const window = loadRealSharePersonaImporter(db);
+  const token = await window.LBT_shareLink.encodeState(state, { includeOgpImage: false });
+  const url = "https://lbtstudio.github.io/LIMBUS_BUILD_TERMINAL/share.html#lbt=" + token;
+  const result = await window.LBT_fetchPersonaShareUrl(url);
+  return { result, token, url, window };
 }
 
 function loadStateReducer(db = {}) {
@@ -850,4 +915,213 @@ test("人格草案反映は共有リンクから渡された3件以上の通常�
     JSON.parse(JSON.stringify(imported.build.extraPassives.map((entry) => entry.name))),
     ["副パッシブ", "第三パッシブ"]
   );
+});
+
+function loadRealSharePersonaImporter(db = personaDb) {
+  const window = { DB: db, setTimeout, clearTimeout };
+  const context = {
+    window, console, TextEncoder, TextDecoder, Blob, Response, URL, URLSearchParams,
+    btoa, atob, AbortController, CompressionStream, DecompressionStream, setTimeout, clearTimeout
+  };
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(shareLinkSource, context);
+  vm.runInContext(parserSource, context);
+  return window;
+}
+
+function sharedStateForOfficialPersona(persona, mode = "n") {
+  return {
+    charName: "共有往復検証PC",
+    plName: "共有往復検証PL",
+    personaMode: mode,
+    personaNo: persona.no,
+    personaSrc: JSON.parse(JSON.stringify(persona)),
+    hp: String(persona.hp),
+    san: String(persona.san),
+    speed: persona.speed,
+    bullets: persona.bullets,
+    resS: persona.res_slash,
+    resP: persona.res_pierce,
+    resB: persona.res_blunt,
+    pas: {
+      name: persona.passive_name || "",
+      cond: persona.passive_cond || "",
+      always: persona.passive_always || "",
+      effect: persona.passive_effect || ""
+    },
+    extraPassives: [
+      { id: "extra-1", name: "共有追加パッシブ", cond: "傲慢×2", always: "R開始時", effect: "速度+1" },
+      { id: "extra-2", name: "共有追加パッシブ2", cond: "嫉妬×3", always: "", effect: "ダメージ量+2" }
+    ],
+    pas2Enabled: false,
+    skills: JSON.parse(JSON.stringify(persona.skills || [])),
+    uniqueBuffs: JSON.parse(JSON.stringify(persona.unique_buffs || [])),
+    supports: [{ name: "除外対象サポート" }],
+    deathSupport: { name: "除外対象死亡後サポート" },
+    egoSlots: { ZAYIN: { name: "除外対象E.G.O" } },
+    spirit: "除外対象精神",
+    enhancements: [{ name: "除外対象強化" }],
+    inventory: [{ itemId: "excluded-item", quantity: 1 }],
+    customItems: [{ id: "excluded-custom-item", name: "除外対象アイテム" }],
+    customStatuses: [{ label: "除外対象カスタム状態" }],
+    roster: {
+      personas: [{ uid: "owned-share-source", no: persona.no, mode, syncRank: "00", syncMax: true, equipped: true }]
+    }
+  };
+}
+
+async function roundTripPersonaShare(state, db = personaDb) {
+  const window = loadRealSharePersonaImporter(db);
+  const token = await window.LBT_shareLink.encodeState(state, { includeOgpImage: false });
+  const url = "https://lbtstudio.github.io/LIMBUS_BUILD_TERMINAL/share.html#lbt=" + token;
+  const result = await window.LBT_fetchPersonaShareUrl(url);
+  return { result, token, url, window };
+}
+
+
+test("実DBの公式人格を実共有tokenで往復し、派生スキル・通常パッシブ・基本メタデータを保持する", async () => {
+  const persona = personaDb.normal_personas.find((entry) => entry.no === 79);
+  assert.ok(persona, "検証対象の実在DB人格がある");
+  const sourceDerived = persona.skills.find((skill) => skill.derived_from || skill.derived_index !== undefined || skill.derived_condition);
+  assert.ok(sourceDerived, "検証対象には派生スキルがある");
+  const state = sharedStateForOfficialPersona(persona);
+  const { result, token } = await roundTripPersonaShare(state);
+
+  assert.match(token, /^(?:j|z)\\./);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.persona.name, persona.name);
+  assert.equal(result.persona.hp, Number(persona.hp));
+  assert.equal(result.persona.san, Number(persona.san));
+  assert.equal(result.persona.speed, persona.speed);
+  assert.equal(result.persona.bullets, persona.bullets);
+  assert.equal(result.persona.res_slash, persona.res_slash);
+  assert.equal(result.persona.res_pierce, persona.res_pierce);
+  assert.equal(result.persona.res_blunt, persona.res_blunt);
+  assert.equal(result.persona.passive_name, persona.passive_name);
+  assert.equal(result.persona.passive_cond, persona.passive_cond);
+  assert.equal(result.persona.passive_always, persona.passive_always);
+  assert.equal(result.persona.passive_effect, persona.passive_effect);
+  assert.equal(result.persona.affiliation, persona.affiliation);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.persona.self_status || [])), persona.self_status || []);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.persona.keywords || [])), persona.keywords || []);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(result.persona.skills)),
+    JSON.parse(JSON.stringify(persona.skills))
+  );
+  assert.equal(result.extraPassives.length, 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.extraPassives.map((entry) => entry.name))), ["共有追加パッシブ", "共有追加パッシブ2"]);
+  assert.equal(result.syncRank, "00");
+  assert.equal(result.suggestSyncMax, true);
+
+  const { reducer, initState } = loadStateReducer(personaDb);
+  const importedState = reducer(initState, {
+    type: "IMPORT_PERSONA_DRAFT",
+    persona: result.persona,
+    secondaryPassive: result.secondaryPassive,
+    extraPassives: result.extraPassives,
+    provided: result.provided,
+    syncRank: result.syncRank,
+    syncMax: result.suggestSyncMax,
+    affiliation: { mode: "n", no: persona.no }
+  });
+  const owned = importedState.roster.personas.find((entry) => entry.mode === "n" && String(entry.no) === String(persona.no));
+  assert.ok(owned, "既存人格として同期登録される");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(owned.build.skills.map((skill) => ({
+      rank: skill.rank,
+      derived_from: skill.derived_from,
+      derived_index: skill.derived_index,
+      derived_condition: skill.derived_condition,
+      type: skill.type,
+      sin: skill.sin,
+      aoe: skill.aoe,
+      name: skill.name,
+      effect: skill.effect,
+      dice: skill.dice.map((die) => ({ roll: die.roll, effect: die.effect }))
+    })))),
+    JSON.parse(JSON.stringify(persona.skills.map((skill) => ({
+      rank: skill.rank,
+      derived_from: skill.derived_from || "",
+      derived_index: skill.derived_index,
+      derived_condition: skill.derived_condition || "",
+      type: skill.type,
+      sin: skill.sin,
+      aoe: skill.aoe,
+      name: skill.name,
+      effect: skill.effect,
+      dice: skill.dice.map((die) => ({ roll: die.roll, effect: die.effect }))
+    }))))
+  );
+  assert.deepEqual(JSON.parse(JSON.stringify(owned.build.extraPassives.map((entry) => entry.name))), ["共有追加パッシブ", "共有追加パッシブ2"]);
+});
+
+test("実DBのnoST固有バフは共有リンク経由でもnoSTを失わない", async () => {
+  const persona = personaDb.normal_personas.find((entry) => entry.no === 7);
+  assert.ok(persona?.unique_buffs?.some((buff) => buff.noST === true));
+  const state = sharedStateForOfficialPersona(persona);
+  const { result, window } = await roundTripPersonaShare(state);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  const importedNoST = result.persona.unique_buffs.find((buff) => buff.name === "指令対象");
+  assert.equal(importedNoST?.noST, true);
+
+  const snapshot = window.LBT_shareLink.snapshotState(state, { includeOgpImage: false });
+  assert.equal(snapshot.uniqueBuffs.find((buff) => buff.name === "指令対象")?.noST, true,
+    "新規生成される共有tokenにはnoSTを明示保持する");
+});
+
+test("カスタム共有人格の空スキル・空固有は原典personaSrcから勝手に復元しない", async () => {
+  const state = {
+    charName: "空内容テストPC",
+    personaMode: "custom",
+    personaNo: "custom-empty",
+    personaSrc: {
+      name: "空内容テスト人格",
+      hp: 120,
+      san: 50,
+      speed: "2d4",
+      bullets: "×",
+      res_slash: "普通",
+      res_pierce: "普通",
+      res_blunt: "普通",
+      passive_name: "原典にはあるが共有状態では空にした主パッシブ",
+      passive_cond: "傲慢×1",
+      passive_always: "",
+      passive_effect: "復元してはいけない",
+      skills: [{ rank: "スキル0", name: "共有状態から削除済み", dice: [{ roll: "2d9", effect: "" }] }],
+      unique_buffs: [{ name: "共有状態から削除済み固有", type: "バフ", max: 5, desc: "復元してはいけない" }]
+    },
+    hp: "120",
+    san: "50",
+    speed: "2d4",
+    bullets: "×",
+    resS: "普通",
+    resP: "普通",
+    resB: "普通",
+    pas: { name: "", cond: "", always: "", effect: "" },
+    skills: [],
+    uniqueBuffs: [],
+    roster: { personas: [{ uid: "custom-empty", no: "custom-empty", mode: "custom", equipped: true }] }
+  };
+  const { result } = await roundTripPersonaShare(state);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.deepEqual(JSON.parse(JSON.stringify(result.persona.skills)), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.persona.unique_buffs)), []);
+  assert.equal(result.persona.passive_name, "");
+  assert.equal(result.provided.skills, true);
+  assert.equal(result.provided.uniques, true);
+
+  const { reducer, initState } = loadStateReducer();
+  const next = reducer(initState, {
+    type: "IMPORT_PERSONA_DRAFT",
+    persona: result.persona,
+    secondaryPassive: result.secondaryPassive,
+    extraPassives: result.extraPassives,
+    provided: result.provided
+  });
+  const imported = next.roster.personas.find((entry) => entry.mode === "custom" && entry.src?.name === state.personaSrc.name);
+  assert.ok(imported);
+  assert.deepEqual(JSON.parse(JSON.stringify(imported.build.skills)), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(imported.build.uniqueBuffs)), []);
+  assert.equal(imported.build.pas.name, "");
 });
