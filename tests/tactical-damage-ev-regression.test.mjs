@@ -782,3 +782,34 @@ test("full-width percent damage change is excluded", () => {
   assert.deepEqual(arr(flatDamage(record(["対象が振幅変換状態ならこのダイスのダメージ量+50％"])).flatDice), [0]);
   assert.deepEqual(arr(flatDamage(record(["このダイスのダメージ量+50%"])).flatDice), [0]);
 });
+
+
+test("match-win quoted fixed damage grant is not added to HP damage EV", () => {
+  const r = record([""]);
+  r.persona.unique_buffs = [{ name: "貫く剣", max: 1, desc: "[1R]マッチ勝利時、全ダイスに「的中時、固定HPダメージ2を与える」を付与" }];
+  assert.deepEqual(arr(flatDamage(r).flatDice), [0]);
+});
+
+
+test("conditional skill usage exposes that skill's damage EV", () => {
+  const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {}, add() {}, remove() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document };
+  vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records};", ctx);
+  const row = ctx.api.records.find(r => r.persona.name.includes("涙で研ぎ澄まされた剣") && r.skill.name === "アルカナ・ピアース" && r.conditionalSkill);
+  assert.ok(row, "条件成立時に使用するスキルが検出される");
+  assert.equal(row.conditionalSkill.name, "アルカナ・ティアー・アンド・ピアース");
+  assert.equal(row.conditionalSkill.damageEV, 66);
+  assert.ok(row.effectReasons.some(x => x.includes("のダメージEV +66")), "そのスキルの期待値が内訳に明示される");
+});
