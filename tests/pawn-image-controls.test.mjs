@@ -88,7 +88,7 @@ test("立ち絵URL編集欄の開閉はReactで制御し、入力時にdetails�
   assert.match(details, /open: editOpen/);
   assert.doesNotMatch(details, /onToggle:/);
   assert.match(details, /onClick: \(event\) => \{\s*event\.preventDefault\(\);\s*setEditOpen\(\(open\) => !open\);/);
-  assert.match(details, /const \[editOpen, setEditOpen\] = React\.useState\(false\)/);
+  assert.match(other, /const \[editOpen, setEditOpen\] = React\.useState\(false\)/);
 });
 
 test("立ち絵URL入力は生テキストの改行を保持し、編集中は部分URLをプレビュー読込しない", () => {
