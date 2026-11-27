@@ -692,3 +692,126 @@ test("硝子窓の括弧付きダイス式（10d2(1d26)）は人格ごと落と�
   assert.equal(result.persona.skills[0].dice[0].roll, "10d2(1d26)");
   assert.equal(result.persona.skills[1].dice[0].effect, "的中時、対象が味方なら[満腹]1を得る。");
 });
+
+
+function loadPersonaShareParserApi(shareLink, db = {}) {
+  const context = { window: { LBT_shareLink: shareLink, DB: db }, console, URL };
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(parserSource, context);
+  return context.window;
+}
+
+const sharedPersonaState = () => ({
+  charName: "取り込まないPC名",
+  plName: "取り込まないPL名",
+  personaMode: "custom",
+  personaNo: 999,
+  personaSrc: { name: "共有元の人格", passive_name: "DB側パッシブ" },
+  hp: "160",
+  san: "55",
+  speed: "3-7",
+  bullets: "12",
+  resS: "普通",
+  resP: "抵抗",
+  resB: "弱点",
+  pas: { name: "主パッシブ", cond: "憤怒×3", always: "R開始時に保護1", effect: "マッチ威力+1" },
+  extraPassives: [
+    { name: "副パッシブ", cond: "嫉妬×2", always: "", effect: "ダメージ量+1" },
+    { name: "第三パッシブ", cond: "傲慢×1", always: "戦闘開始時", effect: "速度+1" }
+  ],
+  pas2Enabled: true,
+  pas2: { name: "副パッシブ", cond: "嫉妬×2", always: "", effect: "ダメージ量+1" },
+  skills: [
+    { rank: "スキル0-1", name: "共有スキル", type: "斬撃", sin: "憤怒", dice: [{ roll: "2d9+1", effect: "的中時、火傷1" }] }
+  ],
+  uniqueBuffs: [{ name: "共有固有", type: "バフ", max: 3, desc: "固有効果" }],
+  supports: [{ name: "除外するサポートパッシブ" }],
+  deathSupport: { name: "除外する死亡後パッシブ" },
+  egoSlots: { ZAYIN: { name: "除外するE.G.O" } },
+  spirit: "除外する精神",
+  enhancements: [{ name: "除外する強化" }],
+  inventory: [{ itemId: "exclude-item" }],
+  customItems: [{ name: "除外するアイテム" }],
+  customStatuses: [{ label: "除外する状態" }],
+  roster: { personas: [{ mode: "custom", no: 999, syncRank: "00", syncMax: true, equipped: true }] }
+});
+
+test("LBTの共有リンクは人格本体だけを草案形式へ変換し、通常パッシブをすべて保持する", async () => {
+  const state = sharedPersonaState();
+  const shareLink = {
+    tokenFromLocation: (location) => {
+      assert.match(location.hash, /lbt=z\\.direct-token/);
+      return "z.direct-token";
+    },
+    decodeToken: async (token) => {
+      assert.equal(token, "z.direct-token");
+      return state;
+    },
+    hydratePersonaReference: (decoded) => decoded
+  };
+  const api = loadPersonaShareParserApi(shareLink);
+  const result = await api.LBT_fetchPersonaShareUrl("https://lbtstudio.github.io/LIMBUS_BUILD_TERMINAL/share.html#lbt=z.direct-token");
+
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.persona.name, "共有元の人格");
+  assert.equal(result.persona.hp, 160);
+  assert.equal(result.persona.san, 55);
+  assert.equal(result.persona.speed, "3-7");
+  assert.equal(result.persona.res_pierce, "抵抗");
+  assert.equal(result.persona.passive_name, "主パッシブ");
+  assert.equal(result.secondaryPassive.name, "副パッシブ");
+  assert.deepEqual(JSON.parse(JSON.stringify(result.extraPassives.map((entry) => entry.name))), ["副パッシブ", "第三パッシブ"]);
+  assert.equal(result.persona.skills[0].name, "共有スキル");
+  assert.equal(result.persona.unique_buffs[0].name, "共有固有");
+  assert.equal(result.syncRank, "00");
+  assert.equal(result.suggestSyncMax, true);
+  assert.equal(result.summary.passiveCount, 3);
+
+  for (const forbidden of [
+    "charName", "plName", "supports", "deathSupport", "egoSlots", "spirit",
+    "enhancements", "inventory", "customItems", "customStatuses", "extraData"
+  ]) {
+    assert.equal(Object.hasOwn(result.persona, forbidden), false, forbidden + " is not part of the imported persona");
+  }
+  assert.equal(result.source.kind, "lbt-share");
+  assert.match(result.warnings.join(" "), /サポートパッシブ.*E.G.O.*アイテム/);
+});
+
+test("LBT公開短縮リンクは既存の外部トークン復元経路を使う", async () => {
+  const state = sharedPersonaState();
+  const shareLink = {
+    tokenFromLocation: (location) => {
+      assert.equal(location.hash, "");
+      return "";
+    },
+    tokenFromExternalSource: async (location) => {
+      assert.match(location.search, /s=t%3Ashare-id/);
+      return "j.published-token";
+    },
+    decodeToken: async (token) => {
+      assert.equal(token, "j.published-token");
+      return state;
+    },
+    hydratePersonaReference: (decoded) => decoded
+  };
+  const api = loadPersonaShareParserApi(shareLink);
+  const result = await api.LBT_fetchPersonaShareUrl("https://lbtstudio.github.io/LIMBUS_BUILD_TERMINAL/share.html?s=t%3Ashare-id");
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.persona.name, "共有元の人格");
+});
+
+test("LBT人格取り込みは別ドメインや別ページを通信前に拒否する", async () => {
+  let fetchCount = 0;
+  const shareLink = {
+    tokenFromLocation: () => "",
+    tokenFromExternalSource: async () => { fetchCount += 1; return ""; },
+    decodeToken: async () => { throw new Error("must not be called"); },
+    hydratePersonaReference: (decoded) => decoded
+  };
+  const api = loadPersonaShareParserApi(shareLink);
+  const result = await api.LBT_fetchPersonaShareUrl("https://example.com/share.html?s=r%3Aexternal");
+  assert.equal(result.ok, false);
+  assert.match(result.errors[0], /LIMBUS BUILD TERMINAL/);
+  assert.equal(fetchCount, 0);
+});
