@@ -51,6 +51,7 @@ try {
 
       // Enter must preserve the trailing blank line, allowing the next URL to be typed.
       await input.fill(baseUrl);
+      if (!(await input.isVisible())) throw new Error(profile.name + ": 最初のURLを入力しても編集欄を開いたままにする");
       await input.focus();
       await page.keyboard.press("End");
       await page.keyboard.press("Enter");
@@ -69,6 +70,7 @@ try {
       const addLine = page.locator(".piece-url-add-line");
       await activate(page, addLine, profile.width);
       await page.waitForFunction(() => document.activeElement?.id === "piece-image-urls", null, { timeout: 3000 });
+      if (!(await input.isVisible())) throw new Error(profile.name + ": 追加ボタンでも編集欄を開いたままにする");
       await page.keyboard.type(faceUrl);
       assert.equal(await input.inputValue(), expected, profile.name + ": 追加ボタンから2件目を入力できる");
       assert.deepEqual(
