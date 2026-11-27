@@ -81,3 +81,12 @@ test("preview drag regression scrolls the portrait into view and confirms a real
   assert.match(regression, /if \(!dragStart\.hitFrame\)/);
   assert.match(regression, /attemptedDirections: panDirections, dragStart/);
 });
+
+test("立ち絵URL入力は正規化済み一覧とは別に生テキストを保持し、Enter後の空行を維持する", () => {
+  assert.match(other, /const \[imgUrlsDraft, setImgUrlsDraft\] = React\.useState\(imgUrlsText\)/);
+  assert.match(other, /setImgUrlsDraft\(imgUrlsText\);\s*\}, \[imgUrlsText\]\)/);
+  assert.match(other, /value: imgUrlsDraft/);
+  assert.match(other, /onChange: \(event\) => updateImageUrlsDraft\(event\.target\.value\)/);
+  assert.match(other, /className: "secondary piece-url-add-line"/);
+  assert.match(other, /input\.setSelectionRange\(next\.length, next\.length\)/);
+});
