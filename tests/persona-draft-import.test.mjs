@@ -987,18 +987,21 @@ test("実DBの公式人格を実共有tokenで往復し、派生スキル・通�
       effect: skill.effect,
       dice: skill.dice.map((die) => ({ roll: die.roll, effect: die.effect }))
     })))),
-    JSON.parse(JSON.stringify(persona.skills.map((skill) => ({
-      rank: skill.rank,
-      derived_from: skill.derived_from || "",
-      derived_index: skill.derived_index,
-      derived_condition: skill.derived_condition || "",
-      type: skill.type,
-      sin: skill.sin,
-      aoe: skill.aoe,
-      name: skill.name,
-      effect: skill.effect,
-      dice: skill.dice.map((die) => ({ roll: die.roll, effect: die.effect }))
-    }))))
+    JSON.parse(JSON.stringify(persona.skills.map((skill) => {
+      const legacyDerived = String(skill.rank || "").match(/^(スキル\d+)-(\d+)$/);
+      return {
+        rank: skill.rank,
+        derived_from: skill.derived_from || legacyDerived?.[1] || "",
+        derived_index: skill.derived_index ?? (legacyDerived ? Number(legacyDerived[2]) : undefined),
+        derived_condition: skill.derived_condition || "",
+        type: skill.type,
+        sin: skill.sin,
+        aoe: skill.aoe,
+        name: skill.name,
+        effect: skill.effect,
+        dice: skill.dice.map((die) => ({ roll: die.roll, effect: die.effect }))
+      };
+    })))
   );
   assert.deepEqual(JSON.parse(JSON.stringify(owned.build.extraPassives.map((entry) => entry.name))), ["共有追加パッシブ", "共有追加パッシブ2"]);
 });
