@@ -21,7 +21,7 @@
 "use strict";
 
 /* ==== GENERATED (tools/sync-asset-versions.mjs) ==== */
-const CACHE_NAME = "lbt-72afd278";
+const CACHE_NAME = "lbt-0ccc55b9";
 const PRECACHE_URLS = [
   "index.html",
   "share.html",
@@ -56,7 +56,7 @@ const PRECACHE_URLS = [
   "assets/v75-ledger-classification.css?v=662f1a50",
   "assets/v76-interaction-audit.css?v=21b36194",
   "assets/workspace.css?v=6661210a",
-  "data/db.json?v=9172c714",
+  "data/db.json?v=eee5dbe7",
   "data/gacha-theme-packs.json?v=8d4dced2",
   "data/items.json?v=b185394a",
   "data/special-items.json?v=aaa21cfb",
@@ -65,7 +65,7 @@ const PRECACHE_URLS = [
   "js/InlineEffectGlossary.js?v=b6e306c8",
   "js/ItemCodex.js?v=3c394422",
   "js/LivePreview.js?v=69b4d6d2",
-  "js/OtherSections.js?v=76713600",
+  "js/OtherSections.js?v=abd52cbb",
   "js/PersonaCodex.js?v=a5ab43e5",
   "js/SkillDeck.js?v=f01e2426",
   "js/accounts-ui.js?v=e5adf26e",
@@ -92,7 +92,7 @@ const PRECACHE_URLS = [
   "js/result-text-import.js?v=dc80c16c",
   "js/roster-resolver.js?v=bb84f9f2",
   "js/share-link.js?v=89193221",
-  "js/share-viewer.js?v=dd2eec38",
+  "js/share-viewer.js?v=99b30279",
   "js/state.js?v=bcc0c981",
   "js/ui.js?v=e66a7ae3",
   "vendor/react-dom.min.js?v=35f4f974",
