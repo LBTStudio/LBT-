@@ -410,6 +410,161 @@
       return garasumadoError("硝子窓の公開人格データを取得できませんでした。ネットワーク接続を確認して再度お試しください。", source);
     }
   };
+  const parsePersonaShareUrl = (value) => {
+    try {
+      const url = new URL(clean(value));
+      const allowedPath = url.pathname.replace(/\\/+$/, "").toLowerCase() === "/limbus_build_terminal/share.html";
+      if (url.protocol !== "https:" || url.hostname.toLowerCase() !== "lbtstudio.github.io"
+        || url.port || url.username || url.password || !allowedPath) {
+        return { ok: false, errors: ["LIMBUS BUILD TERMINAL の共有ページURLを貼り付けてください。対応先は lbtstudio.github.io/LIMBUS_BUILD_TERMINAL/share.html です。"] };
+      }
+      return { ok: true, url: url.href, location: { hash: url.hash, search: url.search } };
+    } catch (_) {
+      return { ok: false, errors: ["共有リンクのURLを確認できません。URL全体を貼り付けてください。"] };
+    }
+  };
+
+  const sharePersonaError = (message, source) => ({
+    ok: false, errors: [message], warnings: [], persona: null, source: source || null
+  });
+
+  const sharePassive = (value) => ({
+    name: clean(value?.name),
+    cond: clean(value?.cond),
+    always: clean(value?.always),
+    effect: clean(value?.effect)
+  });
+  const hasSharePassive = (value) => !!(value.name || value.cond || value.always || value.effect);
+  const sameSharePassive = (left, right) => ["name", "cond", "always", "effect"]
+    .every((key) => clean(left?.[key]) === clean(right?.[key]));
+
+  const composePersonaShareDraft = (state, source) => {
+    if (!isGarasumadoRecord(state)) return sharePersonaError("共有リンクに人格データを確認できません。", source);
+    const base = isGarasumadoRecord(state.personaSrc) ? state.personaSrc : {};
+    const name = clean(base.name || state.personaName);
+    if (!name || /^（旧バージョンの共有データ）$/.test(name)) {
+      return sharePersonaError("共有リンクに人格名がありません。人格が装備された共有シートを使用してください。", source);
+    }
+
+    const hpRaw = state.hp ?? base.hp;
+    const sanRaw = state.san ?? base.san;
+    const speedRaw = state.speed ?? base.speed;
+    const hp = numeric(hpRaw, 100);
+    const san = numeric(sanRaw, 45);
+    const speed = clean(speedRaw);
+    const speedValid = isDiceFormula(speed) || /^\\d+(?:\\s*-\\s*\\d+)?$/.test(forMatch(speed));
+    const rawSkills = Array.isArray(state.skills) && state.skills.length ? state.skills : (Array.isArray(base.skills) ? base.skills : []);
+    const skills = rawSkills.filter((skill) => isGarasumadoRecord(skill)
+      && (clean(skill.name) || clean(skill.effect) || (Array.isArray(skill.dice) && skill.dice.length)));
+    if (hpRaw === undefined || hpRaw === null || clean(hpRaw) === ""
+      || sanRaw === undefined || sanRaw === null || clean(sanRaw) === "" || !speedValid) {
+      return sharePersonaError("共有リンクのHP・SAN・速度を確認できません。人格タブの基本能力が入力された共有シートを使用してください。", source);
+    }
+    if (!skills.length) return sharePersonaError("共有リンクに戦術スキルがありません。人格が装備された共有シートを使用してください。", source);
+
+    const primaryRaw = hasSharePassive(state.pas) ? state.pas : {
+      name: base.passive_name, cond: base.passive_cond,
+      always: base.passive_always, effect: base.passive_effect
+    };
+    const primary = sharePassive(primaryRaw);
+    const extras = [];
+    const appendExtra = (value) => {
+      const passive = sharePassive(value);
+      if (!hasSharePassive(passive) || sameSharePassive(passive, primary)
+        || extras.some((entry) => sameSharePassive(entry, passive))) return;
+      extras.push(passive);
+    };
+    (Array.isArray(state.extraPassives) ? state.extraPassives : []).forEach(appendExtra);
+    if (state.pas2Enabled === true) appendExtra(state.pas2);
+
+    const rawUniqueBuffs = Array.isArray(state.uniqueBuffs) && state.uniqueBuffs.length
+      ? state.uniqueBuffs : (Array.isArray(base.unique_buffs) ? base.unique_buffs : []);
+    const uniqueBuffs = rawUniqueBuffs.filter((entry) => isGarasumadoRecord(entry)
+      && (clean(entry.name) || clean(entry.desc)));
+    const persona = {
+      name,
+      no: 999,
+      hp,
+      san,
+      speed,
+      bullets: clean(state.bullets ?? base.bullets) || "×",
+      res_slash: clean(state.resS ?? base.res_slash) || "普通",
+      res_pierce: clean(state.resP ?? base.res_pierce) || "普通",
+      res_blunt: clean(state.resB ?? base.res_blunt) || "普通",
+      passive_name: primary.name,
+      passive_cond: primary.cond,
+      passive_always: primary.always,
+      passive_effect: primary.effect,
+      skills: JSON.parse(JSON.stringify(skills)),
+      unique_buffs: JSON.parse(JSON.stringify(uniqueBuffs)),
+      keywords: [],
+      __custom: true,
+      __draftImported: true
+    };
+    persona.keywords = window.LBT_inferPersonaKeywords?.(persona, extras[0] || null) || [];
+
+    const rosterRows = Array.isArray(state.roster?.personas) ? state.roster.personas : [];
+    const selected = rosterRows.find((entry) => entry?.equipped === true)
+      || rosterRows.find((entry) => String(entry?.mode ?? "") === String(state.personaMode ?? "")
+        && String(entry?.no ?? "") === String(state.personaNo ?? ""))
+      || rosterRows[0] || null;
+    const rank = clean(selected?.syncRank);
+    const syncRank = ["0", "00", "000"].includes(rank) ? rank : null;
+    const provided = {
+      name: true,
+      hp: hpRaw !== undefined && hpRaw !== null && clean(hpRaw) !== "",
+      san: sanRaw !== undefined && sanRaw !== null && clean(sanRaw) !== "",
+      speed: !!speed,
+      bullets: state.bullets !== undefined && state.bullets !== null && clean(state.bullets) !== "",
+      resistances: ["resS", "resP", "resB"].some((key) => state[key] !== undefined && state[key] !== null && clean(state[key]) !== ""),
+      passives: hasSharePassive(primary) || extras.length > 0,
+      skills: skills.length > 0,
+      uniques: uniqueBuffs.length > 0
+    };
+    return {
+      ok: true,
+      errors: [],
+      warnings: ["LBT共有シートから人格の基本能力・通常パッシブ・戦術スキル・固有のみを取り込みます。サポートパッシブ、E.G.O、精神、強化、アイテム、所持情報、PC/PL情報は対象外です。"],
+      persona,
+      secondaryPassive: extras[0] || null,
+      extraPassives: extras,
+      provided,
+      syncRank,
+      suggestSyncMax: selected?.syncMax === true,
+      source: { kind: "lbt-share", id: "", url: source?.url || "", label: name },
+      summary: { skillCount: skills.length, buffCount: uniqueBuffs.length, passiveCount: (hasSharePassive(primary) ? 1 : 0) + extras.length }
+    };
+  };
+
+  const fetchPersonaShareUrl = async (sourceUrl, fetchImpl) => {
+    const source = parsePersonaShareUrl(sourceUrl);
+    if (!source.ok) return sharePersonaError(source.errors[0]);
+    const share = window.LBT_shareLink;
+    if (!share || typeof share.decodeToken !== "function" || typeof share.hydratePersonaReference !== "function") {
+      return sharePersonaError("共有リンクの読み込み機能を利用できません。ページを再読み込みしてください。", source);
+    }
+    try {
+      let token = share.tokenFromLocation?.(source.location) || "";
+      if (!token) {
+        try {
+          token = await share.tokenFromExternalSource?.(source.location, fetchImpl) || "";
+        } catch (_) {
+          token = "";
+        }
+      }
+      if (!token && typeof share.tokenFromOgpGateway === "function") {
+        try { token = await share.tokenFromOgpGateway(source.location, fetchImpl) || ""; }
+        catch (_) { token = ""; }
+      }
+      if (!token) return sharePersonaError("共有データを取得できませんでした。リンクが有効か、共有ページを開けるか確認してください。", source);
+      const decoded = await share.decodeToken(token);
+      const restored = share.hydratePersonaReference(decoded, window.DB || {});
+      return composePersonaShareDraft(restored, source);
+    } catch (_) {
+      return sharePersonaError("共有リンクを解析できませんでした。リンクの破損、または対応外の共有形式の可能性があります。", source);
+    }
+  };
+
   const parsePersonaDraft = (rawText, options) => {
     const allowPartial = !!options?.allowPartial;
     const original = String(rawText || "").replace(/\r/g, "").trim();
@@ -504,4 +659,6 @@
   window.LBT_parseGarasumadoPersonaDocument = parseGarasumadoPersonaDocument;
   window.LBT_firestoreFields = firestoreFields;
 window.LBT_fetchGarasumadoPersona = fetchGarasumadoPersona;
+  window.LBT_parsePersonaShareUrl = parsePersonaShareUrl;
+  window.LBT_fetchPersonaShareUrl = fetchPersonaShareUrl;
 })();
