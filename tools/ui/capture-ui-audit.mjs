@@ -55,7 +55,7 @@ async function collapsePreviewIfOpen() {
   return true;
 }
 async function click(loc) {
-  if (!(await visible(loc))) throw new Error("target is not visible");
+  if (!(await visible(loc))) throw new Error("target is not visible: " + String(loc));
   const target = loc.first();
   /* 固定ボトムナビがある端末では、要素の一部が見えていても中心点がナビの
      下へ残ることがある。nearest ではなく中央へ寄せ、実際に押せる位置で検証する。 */
@@ -1797,7 +1797,7 @@ async function captureProfile(browser, mode) {
         await dragHandle.dragTo(originalDestination);
       } else {
         /* Phone: use the explicit select -> search -> tap route instead of native HTML D&D. */
-        await click(unclassifiedEntry.getByRole("button",{name:"包帯 の移動先を選択",exact:true}));
+        await click(unclassifiedEntry.getByRole("button",{name:"移動先：包帯",exact:true}));
         const reassignmentSearch=destinationDrawer.locator('.ledger-classification-targets-pane [aria-label="移動先のリザルトを検索"]');
         await reassignmentSearch.waitFor({state:"visible",timeout:5000});
         await reassignmentSearch.fill("UI監査用セッション");
@@ -1832,7 +1832,7 @@ async function captureProfile(browser, mode) {
       await initialPersonaOption.waitFor({state:"visible",timeout:5000});
       await click(initialPersonaOption);
       await snap("ledger-initial-persona-selected","初期人格を選択した状態。保存前の確認");
-      await click(initialEditorCard.getByRole("button",{name:"初期作成 の変更を保存",exact:true}));
+      await click(initialEditorCard.getByRole("button",{name:"保存：初期作成",exact:true}));
       await page.waitForTimeout(450);
       const initialCheck=await page.evaluate((candidate)=>{
         const saved=window.LBT_accounts?.loadActive?.()||{};
@@ -1886,7 +1886,7 @@ async function captureProfile(browser, mode) {
       await historicalPersonaOption.waitFor({state:"visible",timeout:5000});
       await click(historicalPersonaOption);
       await snap("ledger-historical-persona-draft","過去リザルトへ複数取得人格を追加した編集状態");
-      await click(historicalEditorCard.getByRole("button",{name:"UI監査用セッション の変更を保存",exact:true}));
+      await click(historicalEditorCard.getByRole("button",{name:"保存：UI監査用セッション",exact:true}));
       await page.waitForTimeout(450);
       const historicalCheck=await page.evaluate(({candidate,egoCandidate})=>{
         const saved=window.LBT_accounts?.loadActive?.()||{};
@@ -2182,7 +2182,7 @@ async function captureProfile(browser, mode) {
       await rewardEditorCard.locator('[aria-label="編集する報酬アイテム数量"]').fill("1");
       await click(rewardEditorCard.locator(".ledger-reward-item-controls").getByRole("button",{name:"追加",exact:true}));
       await snap("ledger-reward-item-edit-draft","既存リザルトへ標準カタログ品を追加する編集画面");
-      await click(rewardEditorCard.getByRole("button",{name:name+" の変更を保存",exact:true}));
+      await click(rewardEditorCard.getByRole("button",{name:"保存："+name,exact:true}));
       await page.waitForTimeout(450);
       const editCheck=await page.evaluate(({name,prosthesisId})=>{
         const saved=window.LBT_accounts?.loadActive?.()||{};
