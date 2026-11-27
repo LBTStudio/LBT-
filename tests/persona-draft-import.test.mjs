@@ -815,3 +815,39 @@ test("LBT人格取り込みは別ドメインや別ページを通信前に拒�
   assert.match(result.errors[0], /LIMBUS BUILD TERMINAL/);
   assert.equal(fetchCount, 0);
 });
+
+
+test("人格草案反映は共有リンクから渡された3件以上の通常パッシブを所持ビルドへ保持する", () => {
+  const { reducer, initState } = loadStateReducer();
+  const persona = {
+    name: "多重パッシブ共有人格",
+    hp: 160,
+    san: 55,
+    speed: "3-7",
+    passive_name: "主パッシブ",
+    passive_cond: "憤怒×3",
+    passive_always: "",
+    passive_effect: "威力+1",
+    skills: [{ rank: "スキル0-1", name: "共有スキル", type: "斬撃", sin: "憤怒", dice: [{ roll: "2d9", effect: "" }] }],
+    unique_buffs: [],
+    __custom: true,
+    __draftImported: true
+  };
+  const extras = [
+    { name: "副パッシブ", cond: "嫉妬×2", always: "", effect: "ダメージ量+1" },
+    { name: "第三パッシブ", cond: "傲慢×1", always: "戦闘開始時", effect: "速度+1" }
+  ];
+  const next = reducer(initState, {
+    type: "IMPORT_PERSONA_DRAFT",
+    persona,
+    secondaryPassive: extras[0],
+    extraPassives: extras,
+    provided: { name: true, hp: true, san: true, speed: true, skills: true, passives: true, bullets: false, resistances: false, uniques: false }
+  });
+  const imported = next.roster.personas.find((entry) => entry.mode === "custom" && entry.src?.name === persona.name);
+  assert.ok(imported, "草案人格が所持一覧へ登録される");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(imported.build.extraPassives.map((entry) => entry.name))),
+    ["副パッシブ", "第三パッシブ"]
+  );
+});
