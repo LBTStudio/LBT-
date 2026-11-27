@@ -146,6 +146,12 @@ async function createDisposableAccount(page,profile) {
   const imageField = page.locator("#piece-image-urls");
   const imageUrl = "http://" + HOST + ":" + PORT + "/tests/fixtures/ccfolia-preview-sample.svg";
   await imageField.fill(imageUrl);
+  /* 編集中は部分URLの読み込みを止める仕様なので、編集を閉じてから
+     確定済みURLのプレビューとズーム操作を検査する。 */
+  if (await imageDetails.evaluate((node) => node.parentElement?.open === true)) {
+    await imageDetails.click();
+    await page.waitForFunction(() => document.querySelector(".piece-image-details")?.open === false);
+  }
   const toggle = page.locator(profile.mobile ? ".preview-mobile-toggle" : "#lbt-preview-edge-toggle");
   await toggle.waitFor({state:"visible",timeout:10000});
   const closedState = {
