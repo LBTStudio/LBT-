@@ -37,3 +37,12 @@ test("リザルトページャーのアクセシブル名は表示ラベルと�
   }
   assert.doesNotMatch(sections, /"aria-label": "前のページ"|"aria-label": "次のページ"/);
 });
+
+
+test("通帳の明細移動ボタンは表示文字列をアクセシブル名の先頭に含める", () => {
+  assert.ok(!sections.includes('\"aria-label\": (result.name || \"名称未設定\") + \" へ選択明細を移動\"'));
+  assert.ok(sections.includes('\"aria-label\": \"移動先：\" + entry.name'));
+  assert.ok(sections.includes('(movingEntryId === entry.id ? \"選択中：\" : \"移動：\") + entry.name'));
+  assert.ok(sections.includes('\"aria-label\": \"解除：\" + entry.name'));
+  assert.ok(sections.includes('? `ここが現在地：${result.name}` : `ここへ移動：${movingEntry.name}、${result.name}`'));
+});
