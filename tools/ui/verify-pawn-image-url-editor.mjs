@@ -46,6 +46,8 @@ try {
       const input = await openBaseEditor(page, profile.width);
       const baseUrl = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='48'%3E%3Crect width='32' height='48' fill='%23875cbd'/%3E%3C/svg%3E";
       const faceUrl = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='48'%3E%3Crect width='32' height='48' fill='%235c9bbd'/%3E%3C/svg%3E";
+      const previewSourcesBeforeEdit = await page.locator(".piece-url-preview-item img")
+        .evaluateAll((images) => images.map((image) => image.getAttribute("src")));
 
       // Enter must preserve the trailing blank line, allowing the next URL to be typed.
       await input.fill(baseUrl);
@@ -73,10 +75,11 @@ try {
         await page.evaluate((value) => window.LBT_gen.normalizeImageUrls(value), await input.inputValue()),
         [baseUrl, faceUrl]
       );
-      assert.equal(
-        await page.locator(".piece-url-preview-featured-frame > img").count(),
-        0,
-        profile.name + ": 編集中は未完成・部分URLをプレビュー画像として読み込まない"
+      assert.deepEqual(
+        await page.locator(".piece-url-preview-item img")
+          .evaluateAll((images) => images.map((image) => image.getAttribute("src"))),
+        previewSourcesBeforeEdit,
+        profile.name + ": 編集中はプレビューを既存URLのまま維持し、部分URLを読み込まない"
       );
       await activate(page, page.locator(".piece-image-details > summary").first(), profile.width);
       const featured = page.locator(".piece-url-preview-featured-frame > img");
