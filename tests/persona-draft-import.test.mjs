@@ -917,69 +917,6 @@ test("人格草案反映は共有リンクから渡された3件以上の通常�
   );
 });
 
-function loadRealSharePersonaImporter(db = personaDb) {
-  const window = { DB: db, setTimeout, clearTimeout };
-  const context = {
-    window, console, TextEncoder, TextDecoder, Blob, Response, URL, URLSearchParams,
-    btoa, atob, AbortController, CompressionStream, DecompressionStream, setTimeout, clearTimeout
-  };
-  context.globalThis = context;
-  vm.createContext(context);
-  vm.runInContext(shareLinkSource, context);
-  vm.runInContext(parserSource, context);
-  return window;
-}
-
-function sharedStateForOfficialPersona(persona, mode = "n") {
-  return {
-    charName: "共有往復検証PC",
-    plName: "共有往復検証PL",
-    personaMode: mode,
-    personaNo: persona.no,
-    personaSrc: JSON.parse(JSON.stringify(persona)),
-    hp: String(persona.hp),
-    san: String(persona.san),
-    speed: persona.speed,
-    bullets: persona.bullets,
-    resS: persona.res_slash,
-    resP: persona.res_pierce,
-    resB: persona.res_blunt,
-    pas: {
-      name: persona.passive_name || "",
-      cond: persona.passive_cond || "",
-      always: persona.passive_always || "",
-      effect: persona.passive_effect || ""
-    },
-    extraPassives: [
-      { id: "extra-1", name: "共有追加パッシブ", cond: "傲慢×2", always: "R開始時", effect: "速度+1" },
-      { id: "extra-2", name: "共有追加パッシブ2", cond: "嫉妬×3", always: "", effect: "ダメージ量+2" }
-    ],
-    pas2Enabled: false,
-    skills: JSON.parse(JSON.stringify(persona.skills || [])),
-    uniqueBuffs: JSON.parse(JSON.stringify(persona.unique_buffs || [])),
-    supports: [{ name: "除外対象サポート" }],
-    deathSupport: { name: "除外対象死亡後サポート" },
-    egoSlots: { ZAYIN: { name: "除外対象E.G.O" } },
-    spirit: "除外対象精神",
-    enhancements: [{ name: "除外対象強化" }],
-    inventory: [{ itemId: "excluded-item", quantity: 1 }],
-    customItems: [{ id: "excluded-custom-item", name: "除外対象アイテム" }],
-    customStatuses: [{ label: "除外対象カスタム状態" }],
-    roster: {
-      personas: [{ uid: "owned-share-source", no: persona.no, mode, syncRank: "00", syncMax: true, equipped: true }]
-    }
-  };
-}
-
-async function roundTripPersonaShare(state, db = personaDb) {
-  const window = loadRealSharePersonaImporter(db);
-  const token = await window.LBT_shareLink.encodeState(state, { includeOgpImage: false });
-  const url = "https://lbtstudio.github.io/LIMBUS_BUILD_TERMINAL/share.html#lbt=" + token;
-  const result = await window.LBT_fetchPersonaShareUrl(url);
-  return { result, token, url, window };
-}
-
-
 test("実DBの公式人格を実共有tokenで往復し、派生スキル・通常パッシブ・基本メタデータを保持する", async () => {
   const persona = personaDb.normal_personas.find((entry) => entry.no === 79);
   assert.ok(persona, "検証対象の実在DB人格がある");
