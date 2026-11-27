@@ -481,6 +481,27 @@ async function handleShareImage(request, env, id = "", ctx = null) {
   return fallbackImageResponse(env);
 }
 
+async function handleShareDownload(request, env, id, ctx) {
+  const key = "s/" + id;
+  const unavailable = (status) => new Response("LBT share token unavailable", { status, headers: {
+    "Content-Type": "text/plain; charset=utf-8", "Access-Control-Allow-Origin": "*",
+    "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+  } });
+  if (!env.SHARES || typeof env.SHARES.getWithMetadata !== "function") return unavailable(503);
+  let stored;
+  try { stored = await env.SHARES.getWithMetadata(key, "text"); } catch (_) { return unavailable(503); }
+  if (typeof stored?.value !== "string" || !stored.value) return unavailable(404);
+  const touch = scheduleIdleExpiryRefresh(env, key, stored.value, stored.metadata, ctx);
+  if (touch) await touch;
+  const token = extractTokenFromShell(stored.value);
+  if (!/^(z|j)\.[A-Za-z0-9_-]+$/.test(token)) return unavailable(404);
+  try { await decodeShareToken(token); } catch (_) { return unavailable(404); }
+  return new Response(token, { headers: {
+    "Content-Type": "text/plain; charset=utf-8", "Access-Control-Allow-Origin": "*",
+    "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+  } });
+}
+
 async function getShare(request, env, id, ctx) {
   const url = new URL(request.url);
   const queryFallbacks = parseSourceList(url.searchParams.get("b") || "");
@@ -565,6 +586,8 @@ export default {
       return jsonResponse({ ok: true, shareStore: configured ? "kv" : "none", configured }, 200);
     }
     if (url.pathname === "/d" && request.method === "GET") return handleLegacyDownload(request, env);
+    const downloadMatch = /^\/d\/([A-Za-z0-9_-]{16})$/.exec(url.pathname);
+    if (downloadMatch && request.method === "GET") return handleShareDownload(request, env, downloadMatch[1], ctx);
     if (url.pathname === "/s" && request.method === "GET") return handleLegacyOgp(request, env);
     if (url.pathname === "/i" && (request.method === "GET" || request.method === "HEAD")) return handleShareImage(request, env, "", ctx);
     const imageMatch = /^\/i\/([A-Za-z0-9_-]{16})$/.exec(url.pathname);

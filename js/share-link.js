@@ -1388,6 +1388,23 @@
     return token;
   }
 
+  async function tokenFromCloudflareShareId(id, fetchImpl = window.fetch?.bind(window)) {
+    const shareId = String(id || "");
+    if (!/^[A-Za-z0-9_-]{16}$/.test(shareId)) throw new Error("Cloudflare共有IDの形式が不正です");
+    const origin = ogpGatewayOrigin();
+    if (!origin || typeof fetchImpl !== "function") throw new Error("Cloudflare共有データの読み込み機能を利用できません");
+    const token = await withExternalReadTimeout(async (signal) => {
+      const options = { headers: { Accept: "text/plain" }, ...(signal ? { signal } : {}) };
+      const response = await fetchImpl(`${origin}/d/${shareId}`, options);
+      if (response.status === 404) throw new Error("共有リンクの保存期限が切れているか、共有IDが無効です。共有元で再発行してください。");
+      if (!response.ok) throw new Error(`Cloudflare共有データを取得できませんでした（HTTP ${response.status || "?"}）`);
+      return String(await response.text()).trim();
+    });
+    if (!/^(z|j)\.[A-Za-z0-9_-]+$/.test(token)) throw new Error("Cloudflare共有データの形式が不正です");
+    try { await decodeToken(token); } catch (_) { throw new Error("Cloudflare共有トークンが破損しています"); }
+    return token;
+  }
+
   function tokenFromLocation(locationLike) {
     const hash = String(locationLike?.hash || "").replace(/^#/, "");
     return new URLSearchParams(hash).get("lbt") || "";
@@ -1408,7 +1425,7 @@
   window.LBT_shareLink = {
     snapshotState, encodeState, decodeToken, hydratePersonaReference, createUrl, createPublishedUrl,
     createTinyUrl, publishExternalTokens, externalViewerUrl, shortViewerUrl, ogpGatewayUrl, externalSourceFromLocation, shortSourcesFromLocation, externalSourcesFromLocation,
-    tokenFromLocation, tokenFromExternalSource, tokenFromOgpGateway, previewFromLocation, sharePreview, createDefaultOgpImageData, PRACTICAL_DISCORD_URL_LENGTH,
+    tokenFromLocation, tokenFromExternalSource, tokenFromOgpGateway, tokenFromCloudflareShareId, previewFromLocation, sharePreview, createDefaultOgpImageData, PRACTICAL_DISCORD_URL_LENGTH,
     SHARE_IMAGE_TARGET_BYTES, shareImageBytes, validateShareImageForPublish
   };
 })();

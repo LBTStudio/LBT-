@@ -21,7 +21,7 @@
 "use strict";
 
 /* ==== GENERATED (tools/sync-asset-versions.mjs) ==== */
-const CACHE_NAME = "lbt-4667a804";
+const CACHE_NAME = "lbt-f92ca9f8";
 const PRECACHE_URLS = [
   "index.html",
   "share.html",
@@ -86,12 +86,12 @@ const PRECACHE_URLS = [
   "js/ledger-import-reconcile.js?v=cd2638b5",
   "js/ledger-provenance.js?v=564bc607",
   "js/name-fuzzy.js?v=d3eb29a1",
-  "js/persona-draft-import.js?v=23d4ea8d",
+  "js/persona-draft-import.js?v=9159065c",
   "js/persona-inventory-audit.js?v=4e2ed017",
   "js/result-log-parser.js?v=e1bc2df5",
   "js/result-text-import.js?v=dc80c16c",
   "js/roster-resolver.js?v=bb84f9f2",
-  "js/share-link.js?v=7033a47e",
+  "js/share-link.js?v=89193221",
   "js/share-viewer.js?v=dd2eec38",
   "js/state.js?v=f6c6e9c7",
   "js/ui.js?v=e66a7ae3",
