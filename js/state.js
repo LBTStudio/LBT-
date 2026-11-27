@@ -7075,6 +7075,7 @@ case "ADD_ENTRY":
     case "IMPORT_PERSONA_DRAFT": {
       const src = action.persona;
       if (!src || !src.__custom) return state;
+      const readOnlyShareImport = action.importSourceKind === "lbt-share";
       // Individual legacy imports may start from a roster row without a stable UID.
       // Normalize before resolving affiliation so the new build and sync charge share one exact target.
       if (typeof normalizeCustomPersonaRosterIdentity === "function") {
@@ -7166,9 +7167,14 @@ case "ADD_ENTRY":
       }));
       const draftSyncRank = ["0", "00", "000"].includes(action.syncRank) ? action.syncRank : null;
       const draftSyncMax = !!action.syncMax;
-      const importedSource = isAffiliated
+      const importedSourceBase = isAffiliated
         ? { ...effectiveSrc, __custom: false, __draftImported: true, __affiliation: { mode: affiliatedMode, no: affiliatedSource.no } }
         : effectiveSrc;
+      // 共有リンクは完成済みの参照データ。編集は利用者が明示的に開始する。
+      // 未保存カスタム人格の既定編集扱いを上書きできるよう、人格ソースにも識別子を保持する。
+      const importedSource = readOnlyShareImport
+        ? { ...importedSourceBase, __shareImportViewOnly: true }
+        : importedSourceBase;
       const emptyEgoSlots = { ZAYIN: null, TETH: null, HE: null, WAW: null, ALEPH: null };
       const targetCustomStatuses = targetBuildValue("customStatuses", "customStatuses", []);
       const baseStatuses = targetBuildValue("defaultStatuses", "defaultStatuses", getFactoryDefaultStatuses()) || getFactoryDefaultStatuses();
@@ -7215,7 +7221,7 @@ case "ADD_ENTRY":
         skills: cloneJSON(skills),
         uniqueBuffs: cloneJSON(uniqueBuffs),
         personaSrc: cloneJSON(importedSource),
-        syncedManual: true,
+        syncedManual: !readOnlyShareImport,
         defaultStatuses: importedDefaultStatuses,
         selfStatusCandidates: importedSelfStatusCandidates
       };
@@ -7273,7 +7279,7 @@ case "ADD_ENTRY":
         personaMode: isAffiliated ? affiliatedMode : "custom",
         personaNo: isAffiliated ? affiliatedSource.no : uid,
         personaSrc: importedSource,
-        syncedManual: true,
+        syncedManual: !readOnlyShareImport,
         spirit: importedBuild.spirit,
         spiritMorale: importedBuild.spiritMorale,
         spiritConfuse: importedBuild.spiritConfuse,

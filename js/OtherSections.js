@@ -4,7 +4,7 @@ function canEditPersonaState(state) {
   const src = state.personaSrc || {};
   const isCustom = state.personaMode === "custom" || src.__custom;
   const isSavedCustom = !!(isCustom && src.__saved);
-  return !!(state.syncedManual || isCustom && !isSavedCustom);
+  return !!(state.syncedManual || (isCustom && !isSavedCustom && src.__shareImportViewOnly !== true));
 }
 const EGO_RESOURCE_NAMES = ["憤怒", "色欲", "怠惰", "暴食", "憂鬱", "傲慢", "嫉妬"];
 const EGO_RESOURCE_RE = new RegExp(`(${EGO_RESOURCE_NAMES.join("|")})\\s*[x×]\\s*(\\d+)`, "g");
