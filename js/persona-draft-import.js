@@ -413,7 +413,7 @@
   const parsePersonaShareUrl = (value) => {
     try {
       const url = new URL(clean(value));
-      const allowedPath = url.pathname.replace(/\\/+$/, "").toLowerCase() === "/limbus_build_terminal/share.html";
+      const allowedPath = url.pathname.replace(/\/+$/, "").toLowerCase() === "/limbus_build_terminal/share.html";
       if (url.protocol !== "https:" || url.hostname.toLowerCase() !== "lbtstudio.github.io"
         || url.port || url.username || url.password || !allowedPath) {
         return { ok: false, errors: ["LIMBUS BUILD TERMINAL の共有ページURLを貼り付けてください。対応先は lbtstudio.github.io/LIMBUS_BUILD_TERMINAL/share.html です。"] };
@@ -452,7 +452,7 @@
     const hp = numeric(hpRaw, 100);
     const san = numeric(sanRaw, 45);
     const speed = clean(speedRaw);
-    const speedValid = isDiceFormula(speed) || /^\\d+(?:\\s*-\\s*\\d+)?$/.test(forMatch(speed));
+    const speedValid = isDiceFormula(speed) || /^\d+(?:\s*-\s*\d+)?$/.test(forMatch(speed));
     const rawSkills = Array.isArray(state.skills) && state.skills.length ? state.skills : (Array.isArray(base.skills) ? base.skills : []);
     const skills = rawSkills.filter((skill) => isGarasumadoRecord(skill)
       && (clean(skill.name) || clean(skill.effect) || (Array.isArray(skill.dice) && skill.dice.length)));
