@@ -122,12 +122,21 @@ dice.forEach((d,i)=>{const t=scopeSlot(d.effect||"",r.skill);const fv=flatFrom(t
  const lca=String(d.effect||"").match(/ダメージ量\+（消費した弾丸x(\d+)）/),lcam=String(d.effect||"").match(/弾丸を最大(\d+)消費/);
  if(lca&&lcam)flat[i]+=Number(lca[1])*Number(lcam[1]);
  const wbw=(r.persona.unique_buffs||[]).find(b=>b.name==="武器");
- if(wbw&&/武器は鎌に固定/.test(String(d.effect||""))){const wd=String(wbw.desc);const dm=wd.match(/鎌[\s\S]{0,200}?該当ダイスのダメージ量\+(\d+)/);const cm=wd.match(/鎌[\s\S]{0,200}?クリティカルダメージ量\+(\d+)/);if(dm){flat[i]+=Number(dm[1]);if(/スキルに明記されている攻撃属性と同じ攻撃属性の武器はダメージ量\+/.test(String(r.persona.passive_effect||"")))flat[i]+=1;}if(cm)crit[i]+=Number(cm[1]);}
+ if(wbw&&/武器は鎌に固定/.test(String(d.effect||""))){const wd=String(wbw.desc);const dm=wd.match(/鎌[\s\S]{0,200}?該当ダイスのダメージ量\+(\d+)/);const cm=wd.match(/鎌[\s\S]{0,200}?クリティカルダメージ量\+(\d+)/);if(dm){
+   const ap=String(r.persona.passive_effect||"").match(/同じ攻撃属性の武器はダメージ量\+(\d+)。それ以外の場合ダメージ量-(\d+)/);
+   const plus=ap?Number(ap[1]):0,minus=ap?Number(ap[2]):0;
+   const attr=/斬撃/.test(String(r.skill.type||""))?"斬撃":/貫通/.test(String(r.skill.type||""))?"貫通":/打撃/.test(String(r.skill.type||""))?"打撃":/銃撃/.test(String(r.skill.type||""))?"銃撃":"";
+   const opts=String(wbw.desc||"").split(/(?=・)/).filter(x=>x.includes("└"));
+   const score=e=>Number(String(e).match(/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/)?.[1]||0)+(attr&&e.includes(attr)?plus:-minus);
+   const wAvg=opts.length?Math.round(opts.reduce((a,e)=>a+score(e),0)/opts.length):0;
+   const fixedOpt=opts.find(x=>x.includes("鎌"));
+   if(fixedOpt)flat[i]+=score(fixedOpt)-wAvg;
+  }
+  if(cm)crit[i]+=Number(cm[1]);}
  const sn=(r.persona.unique_buffs||[]).find(b=>b.name==="狙撃姿勢");
  if(sn&&/目標照準1ごとにダメージ量/.test(String(r.skill.effect||""))){const sm=String(sn.desc).match(/S4：スキル威力\+4。ダメージ量\+(\d+)/);if(sm)for(let k=0;k<n;k++)flat[k]+=Number(sm[1]);}if(/最後の(?:再使用)?ダイス|最終のダイス/.test(t)){flat[n-1]+=fv;crit[n-1]+=cv;}else if(/最初のダイス/.test(t)){flat[0]+=fv;crit[0]+=cv;}else{flat[i]+=fv;crit[i]+=cv;}});
   const kg=String(r.persona.passive_effect||"").match(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/);
   if(kg&&!/回避|防御/.test(String(r.skill.type||""))){const kb=buffs.find(b=>b.name===kg[1]);if(kb){const v=Math.floor(((Number(kb.max)||0)-1)/Number(kg[2]));for(let i=0;i<n;i++)flat[i]+=v;}}
-  const eff=String(r.skill.effect||"").replace(/\n/g,"");if(/クリティカル発動率/.test(eff)){const ac=eff.match(/味方のクリティカルダメージ量\+(\d+)/);if(ac){const v=Number(ac[1]);for(let k=0;k<n;k++)crit[k]+=v;}}
  return {flat,crit};
 }
 const bad=[];
