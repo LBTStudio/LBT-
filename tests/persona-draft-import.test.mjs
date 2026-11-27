@@ -159,7 +159,7 @@ function loadParserApi() {
 
 
 function loadRealSharePersonaImporter(db = personaDb) {
-  const window = { DB: db, setTimeout, clearTimeout };
+  const window = { DB: db, setTimeout, clearTimeout, LBT_OGP_GATEWAY_ORIGIN: "https://lbt-ogp.lbtstudio-share.workers.dev" };
   const context = {
     window, console, TextEncoder, TextDecoder, Blob, Response, URL, URLSearchParams,
     btoa, atob, AbortController, CompressionStream, DecompressionStream, setTimeout, clearTimeout
@@ -841,6 +841,32 @@ test("LBTの共有リンクは人格本体だけを草案形式へ変換し、�
   }
   assert.equal(result.source.kind, "lbt-share");
   assert.match(result.warnings.join(" "), /サポートパッシブ.*E.G.O.*アイテム/);
+});
+
+test("LBTのCloudflare KV短縮URLを貼り付けると共有tokenから人格草案を復元できる", async () => {
+  const api = loadRealSharePersonaImporter(), state = sharedPersonaState();
+  const token = await api.LBT_shareLink.encodeState(state, { includeOgpImage: false }), requests = [];
+  const result = await api.LBT_fetchPersonaShareUrl("https://lbt-ogp.lbtstudio-share.workers.dev/s/ABCDEFGHIJKLMNOP", async (url, options) => {
+    requests.push({ url, options });
+    return new Response(token, { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.persona.name, "共有元の人格");
+  assert.equal(result.persona.hp, 160);
+  assert.equal(result.persona.san, 55);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, "https://lbt-ogp.lbtstudio-share.workers.dev/d/ABCDEFGHIJKLMNOP");
+  assert.equal(requests[0].options.headers.Accept, "text/plain");
+});
+
+test("人格取り込みは正規のCloudflare短縮リンク以外を通信前に拒否する", () => {
+  const api = loadParserApi();
+  for (const url of [
+    "https://example.workers.dev/s/ABCDEFGHIJKLMNOP",
+    "https://lbt-ogp.lbtstudio-share.workers.dev/s/ABCDEFGHIJKLMNO",
+    "https://lbt-ogp.lbtstudio-share.workers.dev/s/ABCDEFGHIJKLMNOP?other=1",
+    "http://lbt-ogp.lbtstudio-share.workers.dev/s/ABCDEFGHIJKLMNOP"
+  ]) assert.equal(api.LBT_parsePersonaShareUrl(url).ok, false, url);
 });
 
 test("LBT公開短縮リンクは既存の外部トークン復元経路を使う", async () => {

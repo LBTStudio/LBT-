@@ -413,12 +413,16 @@
   const parsePersonaShareUrl = (value) => {
     try {
       const url = new URL(clean(value));
-      const allowedPath = url.pathname.replace(/\/+$/, "").toLowerCase() === "/limbus_build_terminal/share.html";
-      if (url.protocol !== "https:" || url.hostname.toLowerCase() !== "lbtstudio.github.io"
-        || url.port || url.username || url.password || !allowedPath) {
-        return { ok: false, errors: ["LIMBUS BUILD TERMINAL の共有ページURLを貼り付けてください。対応先は lbtstudio.github.io/LIMBUS_BUILD_TERMINAL/share.html です。"] };
+      const isSharePage = url.protocol === "https:" && url.hostname.toLowerCase() === "lbtstudio.github.io"
+        && !url.port && !url.username && !url.password
+        && url.pathname.replace(/\/+$/, "").toLowerCase() === "/limbus_build_terminal/share.html";
+      const cloudflareMatch = /^\/s\/([A-Za-z0-9_-]{16})$/.exec(url.pathname);
+      const isCloudflareShare = url.protocol === "https:" && url.origin === "https://lbt-ogp.lbtstudio-share.workers.dev"
+        && !url.username && !url.password && !url.port && !url.search && !url.hash && !!cloudflareMatch;
+      if (!isSharePage && !isCloudflareShare) {
+        return { ok: false, errors: ["LIMBUS BUILD TERMINAL の共有ページURL、または Cloudflare短縮URL（lbt-ogp.lbtstudio-share.workers.dev/s/ID）を貼り付けてください。"] };
       }
-      return { ok: true, url: url.href, location: { hash: url.hash, search: url.search } };
+      return { ok: true, url: url.href, kind: isCloudflareShare ? "cloudflare-kv" : "share-page", shareId: cloudflareMatch?.[1] || "", location: { hash: url.hash, search: url.search } };
     } catch (_) {
       return { ok: false, errors: ["共有リンクのURLを確認できません。URL全体を貼り付けてください。"] };
     }
@@ -585,25 +589,30 @@
       return sharePersonaError("共有リンクの読み込み機能を利用できません。ページを再読み込みしてください。", source);
     }
     try {
-      let token = share.tokenFromLocation?.(source.location) || "";
-      if (!token) {
-        try {
-          token = await share.tokenFromExternalSource?.(source.location, fetchImpl) || "";
-        } catch (_) {
-          token = "";
+      let token = "";
+      if (source.shareId) {
+        if (typeof share.tokenFromCloudflareShareId !== "function") {
+          return sharePersonaError("Cloudflare短縮リンクの読み込み機能がありません。ページを再読み込みしてください。", source);
         }
-      }
-      if (!token && typeof share.tokenFromOgpGateway === "function") {
-        try { token = await share.tokenFromOgpGateway(source.location, fetchImpl) || ""; }
-        catch (_) { token = ""; }
+        token = await share.tokenFromCloudflareShareId(source.shareId, fetchImpl);
+      } else {
+        token = share.tokenFromLocation?.(source.location) || "";
+        if (!token) {
+          try { token = await share.tokenFromExternalSource?.(source.location, fetchImpl) || ""; }
+          catch (_) { token = ""; }
+        }
+        if (!token && typeof share.tokenFromOgpGateway === "function") {
+          try { token = await share.tokenFromOgpGateway(source.location, fetchImpl) || ""; }
+          catch (_) { token = ""; }
+        }
       }
       if (!token) return sharePersonaError("共有データを取得できませんでした。リンクが有効か、共有ページを開けるか確認してください。", source);
       const decoded = await share.decodeToken(token);
       const personaSource = findSharePersonaSource(decoded, window.DB || {});
       const restored = share.hydratePersonaReference(decoded, window.DB || {});
       return composePersonaShareDraft(restored, source, personaSource);
-    } catch (_) {
-      return sharePersonaError("共有リンクを解析できませんでした。リンクの破損、または対応外の共有形式の可能性があります。", source);
+    } catch (error) {
+      return sharePersonaError(error?.message || "共有リンクを解析できませんでした。リンクの破損、または対応外の共有形式の可能性があります。", source);
     }
   };
 

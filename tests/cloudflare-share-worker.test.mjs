@@ -118,6 +118,35 @@ test("公開APIは不正origin・不正token・レート超過を拒否する", 
   assert.equal(limited.status, 429);
 });
 
+test("短縮共有の /d/<ID> は検証済みtokenをCORS付きで返し、アイドル期限を延長する", async () => {
+  const env = makeEnv();
+  const snapshot = { _lbtShare: 1, charName: "取り込みテスト人格", personaSrc: { name: "取り込みテスト人格" }, hp: "120", san: "45", speed: "2-5" };
+  const token = "j." + Buffer.from(JSON.stringify(snapshot), "utf8").toString("base64url");
+  const created = await worker.fetch(publishRequest({ token, preview: { personaName: snapshot.charName }, fallbacks: [] }), env);
+  assert.equal(created.status, 201);
+  const { id } = await created.json();
+  const key = "s/" + id, stored = env.SHARES.objects.get(key);
+  const old = new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString();
+  await env.SHARES.put(key, stored.value, { ...stored.options, metadata: { ...stored.options.metadata, lastAccessRefreshAt: old } });
+  const writesBeforeRead = env.SHARES.putCalls.length;
+  const response = await worker.fetch(new Request("https://lbt-ogp.lbtstudio-share.workers.dev/d/" + id), env);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), token);
+  assert.equal(response.headers.get("Content-Type"), "text/plain; charset=utf-8");
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(env.SHARES.putCalls.length, writesBeforeRead + 1);
+  assert.ok(Date.parse(env.SHARES.objects.get(key).options.metadata.lastAccessRefreshAt) > Date.parse(old));
+});
+
+test("短縮共有の /d/<ID> は存在しない共有IDを404で返す", async () => {
+  const response = await worker.fetch(new Request("https://lbt-ogp.lbtstudio-share.workers.dev/d/ABCDEFGHIJKLMNOP"), makeEnv());
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+});
+
 test("以前のKV共有も静的画像から人物別OGP画像URLへ切り替える", async () => {
   const env = makeEnv();
   const snapshot = { _lbtShare: 1, charName: "旧共有", ogpImageData: "data:image/webp;base64,QUJDRA==" };
