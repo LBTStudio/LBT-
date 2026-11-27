@@ -6228,9 +6228,9 @@ const importHeldPersonas = () => {
                   ),
                   h("div", { className: "ledger-queue-item-actions" },
                     h("button", { type: "button", className: "ledger-queue-item-move",
-                      "aria-label": entry.name + " の移動先を選択", onClick: () => startMoveEntry(entry) }, "移動先"),
+                      "aria-label": "移動先：" + entry.name, onClick: () => startMoveEntry(entry) }, "移動先"),
                     h("button", { type: "button", className: "ledger-queue-item-delete",
-                      "aria-label": entry.name + " を削除",
+                      "aria-label": "削除：" + entry.name,
                       onClick: () => {
                         if (movingEntryId === entry.id) cancelMoveEntry();
                         setSelectedQueueIds((current) => current.filter((id) => id !== entry.id));
@@ -6285,8 +6285,7 @@ const importHeldPersonas = () => {
                 return h("button", {
                   key: result.id, type: "button",
                   className: "ledger-classification-target" + (overId === result.id ? " is-over" : ""),
-                  "aria-label": (result.name || "名称未設定") + " へ選択明細を移動",
-                  title: "ここへドロップ、またはクリックして選択中の明細を移動",
+                                    title: "ここへドロップ、またはクリックして選択中の明細を移動",
                   ...dropTargetProps(result.id), onClick: () => moveSelectionToResult(result)
                 },
                   h("span", { className: "ledger-classification-target-title" }, result.name || "名称未設定"),
@@ -6691,18 +6690,18 @@ h(Card, { className: "ledger-card" },
           ? [
               h("button", {
                 key: "save", type: "button", className: "ledger-card-edit-save",
-                title: "変更を保存", "aria-label": `${result.name} の変更を保存`,
+                title: "変更を保存", "aria-label": `保存：${result.name}`,
                 onClick: (event) => { event.preventDefault(); event.stopPropagation(); saveResultEditor(result); }
               }, "保存"),
               h("button", {
                 key: "cancel", type: "button", className: "ledger-card-edit-cancel",
-                title: "変更を破棄", "aria-label": `${result.name} の編集をキャンセル`,
+                title: "変更を破棄", "aria-label": `取消：${result.name}`,
                 onClick: (event) => { event.preventDefault(); event.stopPropagation(); cancelResultEditor(); }
               }, "取消"),
               h("button", {
                 key: "delete", type: "button", className: "ledger-card-edit-delete",
                 title: "このリザルトと紐づく明細を削除（Ctrl+Z で取り消せます）",
-                "aria-label": `${result.name} を削除（明細も削除されます）`,
+                "aria-label": `削除：${result.name}（明細も削除されます）`,
                 onClick: (event) => { event.preventDefault(); event.stopPropagation(); deleteResult(result); }
               }, "削除")
             ]
@@ -6711,14 +6710,16 @@ h(Card, { className: "ledger-card" },
                 type: "button", className: "ledger-card-move-target",
                 disabled: movingEntry.resultId === result.id,
                 title: movingEntry.resultId === result.id ? "この明細はすでにこのリザルトにあります" : "選択中の明細をこのリザルトへ移動",
-                "aria-label": `${movingEntry.name} を「${result.name}」へ移動`,
+                "aria-label": movingEntry.resultId === result.id
+                  ? `ここが現在地：${result.name}`
+                  : `ここへ移動：${movingEntry.name}、${result.name}`,
                 onClick: () => moveEntry(movingEntry.id, result.id)
               }, movingEntry.resultId === result.id ? "ここが現在地" : "ここへ移動")
             : h("button", {
                 type: "button",
                 className: "ledger-card-edit-btn",
                 title: "このリザルトの登録情報（LP・欠片・抽出チケット）を編集します。別のリザルトを開くと未保存の変更は破棄されます",
-                "aria-label": `${result.name} の登録情報を編集`,
+                "aria-label": `編集：${result.name} の登録情報`,
                 "aria-expanded": false,
                 "aria-pressed": false,
                 onClick: (event) => {
@@ -7238,23 +7239,23 @@ h(Card, { className: "ledger-card" },
                             h("span", { className: "ledger-row-cost" },
                               entry.cost?.lp ? entry.cost.lp + "LP" : entry.cost?.shards ? entry.cost.shards + "欠片" : "—"),
                             h("details", { className: "ledger-result-object-actions" },
-                              h("summary", { "aria-label": entry.name + " の操作", title: "この明細の操作" }, "操作"),
+                              h("summary", { "aria-label": "操作：" + entry.name, title: "この明細の操作" }, "操作"),
                               h("div", { className: "ledger-result-object-action-menu" },
                                 h("button", {
                                   type: "button", className: "ledger-row-move-action",
                                   "aria-pressed": movingEntryId === entry.id,
-                                  "aria-label": entry.name + " の移動先を選択",
+                                  "aria-label": (movingEntryId === entry.id ? "選択中：" : "移動：") + entry.name,
                                   title: "ドラッグできない場合は、移動先カードを選べます",
                                   onClick: () => startMoveEntry(entry)
                                 }, movingEntryId === entry.id ? "選択中" : "移動"),
                                 h("button", {
                                   type: "button", className: "ledger-row-release",
-                                  title: "帰属を外して未分類へ戻す", "aria-label": entry.name + " の帰属を外す",
+                                  title: "帰属を外して未分類へ戻す", "aria-label": "解除：" + entry.name,
                                   onClick: () => moveEntry(entry.id, null)
                                 }, "解除"),
                                 h("button", {
                                   type: "button", className: "ledger-row-trash",
-                                  title: "削除する（Ctrl+Z で取り消せます）", "aria-label": entry.name + " を削除する",
+                                  title: "削除する（Ctrl+Z で取り消せます）", "aria-label": "削除：" + entry.name,
                                   onClick: () => { if (movingEntryId === entry.id) setMovingEntryId(null); dispatch({ type: "PURGE_ENTRY", id: entry.id }); }
                                 }, "削除")
                               )
