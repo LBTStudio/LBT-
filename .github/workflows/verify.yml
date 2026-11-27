@@ -75,6 +75,11 @@ jobs:
         env:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
+          generated_snapshot="$(mktemp)"
+          cp data/provenance/three-book-audit.json "$generated_snapshot"
+          git fetch origin "+refs/heads/${HEAD_REF}:refs/remotes/origin/${HEAD_REF}"
+          git checkout -B "${HEAD_REF}" "refs/remotes/origin/${HEAD_REF}"
+          cp "$generated_snapshot" data/provenance/three-book-audit.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/provenance/three-book-audit.json
