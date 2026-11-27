@@ -13,6 +13,8 @@ const byName=new Map();for(const p of PERSONAS)if(p.name)byName.set(p.name,p);
 const BAD=/被ダメージ量|受けるダメージ量|自分が受ける|与えたダメージ量|ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[%％]/;
 const BAD_CAP=/被ダメージ|受ける|与えたダメージ|付与|回復|SAN|[%％]|得る/;
 const TIMING="攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|クリティカル成功時|クリティカル失敗時";
+// doc 69 (句節単位) + 162 (数字の後の改行は結合しない): 数字+\n+得る は句節境界
+// 生JSON: アラキ「崩壊刀：刺突」 ダメージ量増加1\nを得る（最大4）
 function clauses(text){
  const t=String(text||"").replace(/(ダメージ量\s*(?:\+|＋|増加)\s*\d)\n(?=を?得る)/g,"$1。").replace(/\n/g,"").replace(/[（(]\s*最大\s*\n\s*(\d+)\s*[）)]/g,"（最大$1）").replace(/[（(]\s*最大\s*(\d+)\s*[）)]/g,"（最大$1）");
  const re=new RegExp("(?=(?:"+TIMING+")[:：])|[。\\u000A]");
@@ -29,6 +31,7 @@ function scopeSlot(text,skill){
 function flatClause(c){
  if(/(?:味方|人格\d+名)[^。]{0,40}ダメージ量[^。]{0,30}を付与/.test(String(c))||/味方に[^。]{0,20}ダメージ量/.test(String(c))||/味方のダメージ量/.test(String(c)))return 0; // doc 35 他者付与
  const origClause=String(c);
+ // doc 162 + 81 (N以上ならは条件): 生JSON 三光斬「ダメージ量+1\n3以上なら」を +1 と 3以上なら に分離
  c=String(c).replace(/(ダメージ量\s*\+\s*\d)(\d)(?=以上)/g,"$1 $2");
  c=String(c).replace(/マッチ勝利時[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+/g,"").replace(/クリティカル成功時[^。]{0,40}味方[^。]{0,20}ダメージ量\s*(?:\+|＋)\s*\d+/g,"").replace(/次のR[にで][^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,16}を得る/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[%％]/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,15}を付与/g,"").replace(/(?=\d+(?:以上)?[～~〜]?[：:])/g,"　").replace(/被ダメージ量\s*(?:\+|＋|増加|-|−)\s*\d+/g,"").replace(/(?:受ける|から受ける)\s*ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/次のRに[^。]{0,40}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,"").replace(/次のR[のに][^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,"").replace(/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/クリティカルダメージ(?:量)?[^。]{0,40}?増加[^。]{0,12}?[（(]\s*最大\s*\d+\s*[）)]/g,""); // doc 25
  
@@ -67,7 +70,7 @@ function flatClause(c){
   if(/被ダメージ|与ダメージ|味方に攻撃|クリティカル失敗|マッチ敗北|複製品|サブターゲット|受ける|同じ攻撃属性の武器|それ以外の場合/.test(near))continue;
   v-=Number(m[1]);
  }
- // doc 31-32: non-numeric capped increase (no explicit self-exclusion markers)
+ // doc 31-32 + 69: 上限付き増加。SAN/被ダメージ/次R/付与は句節単位で除外（生JSON: エドガー SAN、LCE 四色次元、ジャーマ 次R）
  if(!/被ダメージ量/.test(origClause)&&(!BAD_CAP.test(c)&&!/SAN/.test(c)||(/ダメージ量[^。]{0,40}?増加[^。]{0,12}?[（(]\s*最大\s*\d+\s*[）)]/.test(c)&&!/SAN/.test(c)&&!/次のR|次R/.test(c))))for(const m of c.matchAll(/ダメージ量[^。]{0,40}?増加[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);
  return v;
 }
@@ -79,7 +82,9 @@ function critClause(c,allowAlly){
  for(const m of c.matchAll(/クリティカルダメージ(?:量)?\s*(?:\+|＋)\s*(\d+)\s*[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Math.max(0,Number(m[2])-Number(m[1]));
  for(const m of c.matchAll(/クリティカルダメージ(?:量)?[^。]{0,40}?増加[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);
  for(const m of c.matchAll(/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g))v+=Number(m[1]);
+ // doc 25: 生JSON シュン「+（自分の呼吸+対象の火傷）（最大10）」の式＋上限
  const f=c.match(/クリティカルダメージ(?:量)?\s*(?:\+|＋)?\s*[（(][^）)]{0,40}[）)]\s*[（(]\s*最大\s*(\d+)\s*[）)]/);if(f)v+=Number(f[1]);
+ // doc 29: LCD ドッケビの火 max20・15超過 → +5（ダイス効果にもバフ最大値を供給）
  if(/数値が\d+を超過したなら|数値が\d+を超えたなら/.test(c)){const m=c.match(/数値が(\d+)/);if(m&&allowAlly)v+=Math.max(0,allowAlly.max-Number(m[1]));}
  return v;
 }
@@ -104,6 +109,7 @@ function oracleFlat(r){
   for(const c of clauses(t)){
    const far=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitAlly;
    const cc=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");const fv=flatClause(c),cv=critClause(cc,far?null:(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
+   // doc 21: first/last 指定はスキル効果・ダイス効果のみ。バフ文中の他スキル指定はスコープしない
    const last=ti===0&&/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=ti===0&&/最初のダイス/.test(c);
    const targets=last?[n-1]:first?[0]:Array.from({length:n},(_,i)=>i);
    for(const i of targets){flat[i]+=fv;crit[i]+=cv;}
@@ -149,6 +155,7 @@ function oracleFlat(r){
   const wAvg=opts.length?Math.round(opts.reduce((a,e)=>a+score(e),0)/opts.length):0;
   const wCritAvg=opts.length?Math.round(opts.reduce((a,e)=>a+Number(String(e).match(/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/)?.[1]||0),0)/opts.length):0;
   for(let k=0;k<n;k++){flat[k]+=wAvg;crit[k]+=wCritAvg;}
+  // doc 199-202: 属性一致+2 は武器スコアの成分。先に capping 側で数えた分を差し引いて二重計上を防ぐ
   if(ap&&opts.length)for(let k=0;k<n;k++)flat[k]-=plus;
   for(let i=0;i<n;i++){
    const e=String(sk.dice[i].effect||"");
@@ -161,7 +168,7 @@ function oracleFlat(r){
  if(sn&&/目標照準1ごとにダメージ量/.test(String(sk.effect||""))){const m=String(sn.desc).match(/S4：スキル威力\+4。ダメージ量\+(\d+)/);if(m)for(let i=0;i<n;i++)flat[i]+=Number(m[1]);}
  // bullet consumption x2 for fixed dice
  for(let i=0;i<n;i++){const e=String(sk.dice[i].effect||"");const a=e.match(/ダメージ量\+（消費した弾丸x(\d+)）/),b=e.match(/弾丸を最大(\d+)消費/);if(a&&b)flat[i]+=Number(a[1])*Number(b[1]);}
-  // doc 72: consumption cap × per-unit die damage
+  // doc 73: consumption cap × per-unit die damage (スピノ 万歳突撃: 最大5 / 1ごとに+3 → +15)
   for(let i=0;i<n;i++){const e=String(sk.dice[i].effect||"");const cm=e.match(/最大(\d+)まで消費/),mm=e.match(/の数\d+ごとにこのダイスのダメージ量が(\d+)増加/);if(cm&&mm){const v=Number(cm[1])*Number(mm[1]);flat[i]+=v;}}
  return {flat,crit};
 }
