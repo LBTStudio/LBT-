@@ -455,10 +455,17 @@ const BaseSection = ({ state, dispatch }) => {
       ),
       React.createElement("details", {
         className: "piece-image-details pc-edit",
-        open: editOpen || undefined,
-        onToggle: (event) => setEditOpen(event.currentTarget.open)
+        open: editOpen
       },
-        React.createElement("summary", null,
+        /* summary のネイティブ開閉と React state を併用すると、最初の入力で
+           state 更新が遅れた場合に再描画が open=false を書き戻し、
+           モバイルで編集欄が閉じる。開閉を controlled state に一本化する。 */
+        React.createElement("summary", {
+          onClick: (event) => {
+            event.preventDefault();
+            setEditOpen((open) => !open);
+          }
+        },
           "立ち絵URL・差分 / 共有シート画像",
           React.createElement("span", null, "必要なときだけ開く")
         ),
