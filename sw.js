@@ -21,7 +21,7 @@
 "use strict";
 
 /* ==== GENERATED (tools/sync-asset-versions.mjs) ==== */
-const CACHE_NAME = "lbt-c5a07113";
+const CACHE_NAME = "lbt-ae20d7fd";
 const PRECACHE_URLS = [
   "index.html",
   "share.html",
@@ -65,7 +65,7 @@ const PRECACHE_URLS = [
   "js/InlineEffectGlossary.js?v=b6e306c8",
   "js/ItemCodex.js?v=3c394422",
   "js/LivePreview.js?v=69b4d6d2",
-  "js/OtherSections.js?v=abd52cbb",
+  "js/OtherSections.js?v=fd3e0ef5",
   "js/PersonaCodex.js?v=a5ab43e5",
   "js/SkillDeck.js?v=f01e2426",
   "js/accounts-ui.js?v=e5adf26e",

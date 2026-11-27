@@ -31,15 +31,27 @@ const BaseSection = ({ state, dispatch }) => {
     : (Array.isArray(state.imgUrls) ? state.imgUrls : String(state.imgUrls || "").split(/\r\n|\r|\n/))
       .map((entry) => typeof entry === "string" ? entry.trim() : String(entry?.iconUrl || entry?.url || entry?.src || "").trim())
       .filter(Boolean);
-  const imgUrlsText = imgList.join("\n");
-  /* URL一覧の正規化結果だけを textarea に戻すと、末尾の空行まで消えて
-     Enter で次のURLを入力できなくなる。入力中の生テキストは別に保持し、
-     プレビュー・出力側だけ normalizeImageUrls を使う。 */
-  const [imgUrlsDraft, setImgUrlsDraft] = React.useState(imgUrlsText);
+  /* 編集欄は入力中の空行も含む生テキストを保つ。imgList はURLの正規化で
+     空行・重複・Markdown記法を落とすため、textarea の同期元には使わない。 */
+  const imgUrlsDraftSource = typeof state.imgUrls === "string"
+    ? state.imgUrls
+    : (Array.isArray(state.imgUrls)
+      ? state.imgUrls.map((entry) => typeof entry === "string" ? entry : String(entry?.iconUrl || entry?.url || entry?.src || "")).join("\n")
+      : imgList.join("\n"));
+  const [editOpen, setEditOpen] = React.useState(false);
+  const [imgUrlsDraft, setImgUrlsDraft] = React.useState(imgUrlsDraftSource);
   const imageUrlsInputRef = React.useRef(null);
   React.useEffect(() => {
-    setImgUrlsDraft(imgUrlsText);
-  }, [imgUrlsText]);
+    setImgUrlsDraft(imgUrlsDraftSource);
+  }, [imgUrlsDraftSource]);
+  /* URL入力中は部分文字列を画像として読み込まない。編集欄を閉じた時点で
+     正規化済みの一覧をプレビューへ反映し、入力中の404連打と画像エラーの
+     誤記録を防ぐ。 */
+  const [previewImgList, setPreviewImgList] = React.useState(imgList);
+  React.useEffect(() => {
+    if (!editOpen) setPreviewImgList(imgList);
+  }, [imgUrlsDraftSource, editOpen]);
+  const previewImgUrlsKey = previewImgList.join("\n");
   const updateImageUrlsDraft = (value) => {
     setImgUrlsDraft(value);
     setF("imgUrls", value);
@@ -61,7 +73,7 @@ const BaseSection = ({ state, dispatch }) => {
   React.useEffect(() => {
     setFailedImageUrls([]);
     setActiveImageIndex(0);
-  }, [state.imgUrls]);
+  }, [previewImgUrlsKey]);
   const safeImagePreviewUrl = (value) => {
     let raw = String(value ?? "").trim();
     if (!raw) return "";
@@ -77,8 +89,8 @@ const BaseSection = ({ state, dispatch }) => {
       return "";
     }
   };
-  const selectedImageIndex = imgList.length ? Math.min(activeImageIndex, imgList.length - 1) : 0;
-  const selectedImageUrl = imgList[selectedImageIndex] || "";
+  const selectedImageIndex = previewImgList.length ? Math.min(activeImageIndex, previewImgList.length - 1) : 0;
+  const selectedImageUrl = previewImgList[selectedImageIndex] || "";
   const selectedImagePreviewUrl = safeImagePreviewUrl(selectedImageUrl);
   const selectedImageFailed = !selectedImagePreviewUrl || failedImageUrls.includes(selectedImageUrl);
   const [imageZoom, setImageZoom] = React.useState(1);
@@ -266,7 +278,6 @@ const BaseSection = ({ state, dispatch }) => {
   }, [selectedImagePreviewUrl, selectedImageFailed, imageZoom, imageZoomOrigin, imagePan]);
   const [shareImageBusy, setShareImageBusy] = React.useState(false);
   const [shareImageError, setShareImageError] = React.useState("");
-  const [editOpen, setEditOpen] = React.useState(false);
   const SHARE_IMAGE_TARGET_BYTES = window.LBT_shareLink?.SHARE_IMAGE_TARGET_BYTES || 32 * 1024;
   const shareImageBytes = window.LBT_shareLink?.shareImageBytes || ((value) => {
     const match = /^data:image\/(webp|jpeg);base64,([A-Za-z0-9+/]+=*)$/i.exec(String(value || ""));
@@ -332,8 +343,8 @@ const BaseSection = ({ state, dispatch }) => {
         ),
         React.createElement("div", { id: "piece-art-preview-live", className: "piece-art-preview-live", hidden: !imagePreviewOpen },
             React.createElement("div", { className: "piece-url-preview" },
-              imgList.length === 0
-                ? React.createElement("div", { className: "piece-url-preview-empty" }, "画像URLを登録すると、ここに基本画像と差分が表示されます。")
+              previewImgList.length === 0
+                ? React.createElement("div", { className: "piece-url-preview-empty" }, "画像URLを登録して編集欄を閉じると、ここに基本画像と差分が表示されます。")
                 : React.createElement(React.Fragment, null,
                     React.createElement("figure", { className: "piece-url-preview-featured" },
                       React.createElement("div", {
@@ -405,7 +416,7 @@ const BaseSection = ({ state, dispatch }) => {
                       role: "group",
                       "aria-label": "表示する基本画像・差分を選択"
                     },
-                      imgList.map((src, index) => {
+                      previewImgList.map((src, index) => {
                         const safeSrc = safeImagePreviewUrl(src);
                         const failed = !safeSrc || failedImageUrls.includes(src);
                         const label = index === 0 ? "基本画像" : "差分 " + index;
@@ -478,7 +489,7 @@ const BaseSection = ({ state, dispatch }) => {
               )
             ),
             React.createElement("div", { className: "piece-hint", id: "piece-image-urls-help" },
-              "Enterで次の行へ進み、1行目が基本画像、2行目以降が表情・差分になります。「次のURL欄を追加」でも入力行を作れます。複数URLの貼り付けも改行区切りで使えます。実際のココフォリア画像は、ルームへアップロードしたうえでキャラクター編集画面から選択してください。クリップボード出力だけでは外部画像を登録できません。"
+              "Enterで次の行へ進み、1行目が基本画像、2行目以降が表情・差分になります。「次のURL欄を追加」でも入力行を作れます。複数URLの貼り付けも改行区切りで使えます。プレビューは編集欄を閉じると更新されます。実際のココフォリア画像は、ルームへアップロードしたうえでキャラクター編集画面から選択してください。クリップボード出力だけでは外部画像を登録できません。"
             ),
 
           ),

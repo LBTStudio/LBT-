@@ -82,11 +82,17 @@ test("preview drag regression scrolls the portrait into view and confirms a real
   assert.match(regression, /attemptedDirections: panDirections, dragStart/);
 });
 
-test("立ち絵URL入力は正規化済み一覧とは別に生テキストを保持し、Enter後の空行を維持する", () => {
-  assert.match(other, /const \[imgUrlsDraft, setImgUrlsDraft\] = React\.useState\(imgUrlsText\)/);
-  assert.match(other, /setImgUrlsDraft\(imgUrlsText\);\s*\}, \[imgUrlsText\]\)/);
+test("立ち絵URL入力は生テキストの改行を保持し、編集中は部分URLをプレビュー読込しない", () => {
+  assert.match(other, /const imgUrlsDraftSource = typeof state\.imgUrls === "string"\s*\? state\.imgUrls/);
+  assert.match(other, /React\.useState\(imgUrlsDraftSource\)/);
+  assert.match(other, /setImgUrlsDraft\(imgUrlsDraftSource\);\s*\}, \[imgUrlsDraftSource\]\)/);
   assert.match(other, /value: imgUrlsDraft/);
   assert.match(other, /onChange: \(event\) => updateImageUrlsDraft\(event\.target\.value\)/);
+  assert.match(other, /const \[previewImgList, setPreviewImgList\] = React\.useState\(imgList\)/);
+  assert.match(other, /if \(!editOpen\) setPreviewImgList\(imgList\);\s*\}, \[imgUrlsDraftSource, editOpen\]\)/);
+  assert.match(other, /const selectedImageIndex = previewImgList\.length/);
+  assert.match(other, /previewImgList\.map\(\(src, index\) =>/);
+  assert.match(other, /\}, \[previewImgUrlsKey\]\)/, "入力中の文字単位で画像エラー状態をリセットしない");
   assert.match(other, /className: "secondary piece-url-add-line"/);
   assert.match(other, /input\.setSelectionRange\(next\.length, next\.length\)/);
 });

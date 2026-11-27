@@ -73,8 +73,23 @@ try {
         await page.evaluate((value) => window.LBT_gen.normalizeImageUrls(value), await input.inputValue()),
         [baseUrl, faceUrl]
       );
+      assert.equal(
+        await page.locator(".piece-url-preview-featured-frame > img").count(),
+        0,
+        profile.name + ": 編集中は未完成・部分URLをプレビュー画像として読み込まない"
+      );
+      await activate(page, page.locator(".piece-image-details > summary").first(), profile.width);
+      const featured = page.locator(".piece-url-preview-featured-frame > img");
+      await featured.waitFor({ state: "visible", timeout: 5000 });
+      await page.waitForFunction(() => {
+        const featuredImage = document.querySelector(".piece-url-preview-featured-frame > img");
+        const thumbnails = [...document.querySelectorAll(".piece-url-preview-item img")];
+        return featuredImage?.complete && featuredImage.naturalWidth > 0
+          && thumbnails.length === 2
+          && thumbnails.every((image) => image.complete && image.naturalWidth > 0);
+      }, null, { timeout: 5000 });
 
-      console.log("[pawn-url-editor] " + profile.name + ": Enter / 追加ボタン / 2件正規化 OK");
+      console.log("[pawn-url-editor] " + profile.name + ": Enter / 追加ボタン / 2件正規化 / 編集終了後のプレビュー反映 OK");
     } finally {
       await context.close();
     }
