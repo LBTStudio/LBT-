@@ -925,7 +925,7 @@ test("実DBの公式人格を実共有tokenで往復し、派生スキル・通�
   const state = sharedStateForOfficialPersona(persona);
   const { result, token } = await roundTripPersonaShare(state);
 
-  assert.match(token, /^(?:j|z)\\./);
+  assert.match(token, /^(?:j|z)\./);
   assert.equal(result.ok, true, JSON.stringify(result.errors));
   assert.equal(result.persona.name, persona.name);
   assert.equal(result.persona.hp, Number(persona.hp));
@@ -1003,8 +1003,13 @@ test("実DBのnoST固有バフは共有リンク経由でもnoSTを失わない"
   assert.equal(importedNoST?.noST, true);
 
   const snapshot = window.LBT_shareLink.snapshotState(state, { includeOgpImage: false });
-  assert.equal(snapshot.uniqueBuffs.find((buff) => buff.name === "指令対象")?.noST, true,
-    "新規生成される共有tokenにはnoSTを明示保持する");
+  if (snapshot.uniqueBuffs) {
+    assert.equal(snapshot.uniqueBuffs.find((buff) => buff.name === "指令対象")?.noST, true,
+      "共有tokenへ固有を格納する場合はnoSTを保持する");
+  } else {
+    assert.equal(result.persona.unique_buffs.find((buff) => buff.name === "指令対象")?.noST, true,
+      "公式DB参照に圧縮された場合は復元後もnoSTを保持する");
+  }
 });
 
 test("カスタム共有人格の空スキル・空固有は原典personaSrcから勝手に復元しない", async () => {
