@@ -461,7 +461,7 @@ test("リザルト編集の削除は保存・取消と同じヘッダ行に置�
   assert.match(sections, /cancelResultEditor\(\);[\s\S]{0,120}?type: "REMOVE_RESULT"/);
   assert.match(sections, /document\.querySelector\("\.ledger-card-edit-btn"\)\?\.focus\(\{ preventScroll: true \}\)/);
   assert.match(sections, /}, "削除"\)/);
-  assert.match(sections, /aria-label": `\$\{result\.name\} を削除（明細も削除されます）`/);
+  assert.match(sections, /aria-label": `削除：\$\{result\.name\}（明細も削除されます）`/);
   assert.match(reducer, /case "REMOVE_RESULT"[\s\S]{0,600}?entries: \(state\.entries \|\| \[\]\)\.filter\(\(e\) => e\.resultId !== action\.id\)/);
   const css = readFileSync(new URL("../assets/sections.css", import.meta.url), "utf8");
   assert.doesNotMatch(css, /\.ledger-card-edit-danger\s*\{/);
