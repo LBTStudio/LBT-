@@ -46,9 +46,12 @@ try {
       const input = await openBaseEditor(page, profile.width);
       const baseUrl = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='48'%3E%3Crect width='32' height='48' fill='%23875cbd'/%3E%3C/svg%3E";
       const faceUrl = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='48'%3E%3Crect width='32' height='48' fill='%235c9bbd'/%3E%3C/svg%3E";
+      const previewSourcesBeforeEdit = await page.locator(".piece-url-preview-item img")
+        .evaluateAll((images) => images.map((image) => image.getAttribute("src")));
 
       // Enter must preserve the trailing blank line, allowing the next URL to be typed.
       await input.fill(baseUrl);
+      if (!(await input.isVisible())) throw new Error(profile.name + ": 最初のURLを入力しても編集欄を開いたままにする");
       await input.focus();
       await page.keyboard.press("End");
       await page.keyboard.press("Enter");
@@ -67,14 +70,31 @@ try {
       const addLine = page.locator(".piece-url-add-line");
       await activate(page, addLine, profile.width);
       await page.waitForFunction(() => document.activeElement?.id === "piece-image-urls", null, { timeout: 3000 });
+      if (!(await input.isVisible())) throw new Error(profile.name + ": 追加ボタンでも編集欄を開いたままにする");
       await page.keyboard.type(faceUrl);
       assert.equal(await input.inputValue(), expected, profile.name + ": 追加ボタンから2件目を入力できる");
       assert.deepEqual(
         await page.evaluate((value) => window.LBT_gen.normalizeImageUrls(value), await input.inputValue()),
         [baseUrl, faceUrl]
       );
+      assert.deepEqual(
+        await page.locator(".piece-url-preview-item img")
+          .evaluateAll((images) => images.map((image) => image.getAttribute("src"))),
+        previewSourcesBeforeEdit,
+        profile.name + ": 編集中はプレビューを既存URLのまま維持し、部分URLを読み込まない"
+      );
+      await activate(page, page.locator(".piece-image-details > summary").first(), profile.width);
+      const featured = page.locator(".piece-url-preview-featured-frame > img");
+      await featured.waitFor({ state: "visible", timeout: 5000 });
+      await page.waitForFunction(() => {
+        const featuredImage = document.querySelector(".piece-url-preview-featured-frame > img");
+        const thumbnails = [...document.querySelectorAll(".piece-url-preview-item img")];
+        return featuredImage?.complete && featuredImage.naturalWidth > 0
+          && thumbnails.length === 2
+          && thumbnails.every((image) => image.complete && image.naturalWidth > 0);
+      }, null, { timeout: 5000 });
 
-      console.log("[pawn-url-editor] " + profile.name + ": Enter / 追加ボタン / 2件正規化 OK");
+      console.log("[pawn-url-editor] " + profile.name + ": Enter / 追加ボタン / 2件正規化 / 編集終了後のプレビュー反映 OK");
     } finally {
       await context.close();
     }
