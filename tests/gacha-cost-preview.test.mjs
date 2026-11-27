@@ -104,3 +104,14 @@ test("抽選確認UIはエンジンの合計費用見積もりを使う", () => 
   assert.doesNotMatch(source, /Math\.max\(0, times - 1\) \* \(\(Number\(perDraw\.lp\) \|\| 0\)\)/);
   assert.match(source, /G\?\.paymentShortfall\?\.\(balance, totalCost\)/);
 });
+
+
+test("テーマパックへ切り替えるとLP払いを初期選択し、専用チケットが無い別パックではLPへ戻す", () => {
+  const source = readFileSync(new URL("../js/OtherSections.js", import.meta.url), "utf8");
+  assert.match(source, /if \(r\.id === "pack"\) setPay\("paid"\)/,
+    "人格／E.G.Oのチケット選択をテーマパックへ引き継がない");
+  assert.match(source, /if \(pay === "ticket" && !\(Number\(ticketBalanceAll\.pack\?\.\[nextPack\]\) > 0\)\) setPay\("paid"\)/,
+    "パック変更後に専用チケットが無ければLP払いへ戻す");
+  assert.match(source, /\["paid", route === "pack" \? "LPで抽出" : "通貨で払う"\]/,
+    "テーマパックの通貨払いをLPと明示する");
+});
