@@ -235,6 +235,9 @@
   function sheetSkill(skill, index) {
     return compactValue({
       rank: skill?.rank || `スキル${index}`,
+      derived_from: skill?.derived_from || "",
+      derived_index: skill?.derived_index,
+      derived_condition: skill?.derived_condition || "",
       type: skill?.type || "",
       sin: skill?.sin || "",
       aoe: skill?.aoe || "",
@@ -252,6 +255,7 @@
       initial: buff?.initial ?? 0,
       max: buff?.max || 20,
       desc: buff?.desc || "",
+      noST: buff?.noST === true,
       place: buff?.place || "status"
     });
   }

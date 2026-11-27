@@ -7200,14 +7200,16 @@ case "ADD_ENTRY":
         customStatuses: cloneJSON(targetCustomStatuses || []),
         equipmentRefs: targetEquipmentRefs,
         pas: { name: effectiveSrc.passive_name || "", cond: effectiveSrc.passive_cond || "", always: effectiveSrc.passive_always || "", effect: effectiveSrc.passive_effect || "", quick: "" },
-        extraPassives: action.secondaryPassive?.name ? [{
-          id: "pas-import-1",
-          name: action.secondaryPassive?.name || "",
-          cond: action.secondaryPassive?.cond || "",
-          always: action.secondaryPassive?.always || "",
-          effect: action.secondaryPassive?.effect || "",
-          quick: ""
-        }] : [],
+        extraPassives: (Array.isArray(action.extraPassives) ? action.extraPassives : (action.secondaryPassive?.name ? [action.secondaryPassive] : []))
+          .filter((passive) => passive && typeof passive === "object" && (passive.name || passive.effect || passive.cond || passive.always))
+          .map((passive, index) => ({
+            id: `pas-import-${index + 1}`,
+            name: passive.name || "",
+            cond: passive.cond || "",
+            always: passive.always || "",
+            effect: passive.effect || "",
+            quick: passive.quick || ""
+          })),
         pas2Enabled: false,
         pas2: { name: "", cond: "", always: "", effect: "" },
         skills: cloneJSON(skills),

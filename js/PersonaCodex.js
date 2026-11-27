@@ -734,7 +734,8 @@ const PersonaDraftImportDialog = ({ draftText, draftSections, draftInputMode, dr
       h("div", { className: "persona-draft-input-mode", role: "tablist", "aria-label": "人格データの入力形式" },
         h("button", { className: `btn ${draftInputMode === "sections" ? "btn--primary" : "btn--secondary"}`, type: "button", role: "tab", "aria-selected": draftInputMode === "sections", onClick: () => onInputModeChange("sections") }, "完成データを分けて入力"),
         h("button", { className: `btn ${draftInputMode === "raw" ? "btn--primary" : "btn--secondary"}`, type: "button", role: "tab", "aria-selected": draftInputMode === "raw", onClick: () => onInputModeChange("raw") }, "一括テキストを貼り付け"),
-        h("button", { className: `btn ${draftInputMode === "garasumado" ? "btn--primary" : "btn--secondary"}`, type: "button", role: "tab", "aria-selected": draftInputMode === "garasumado", onClick: () => onInputModeChange("garasumado") }, "硝子窓URLから移行")),
+        h("button", { className: `btn ${draftInputMode === "garasumado" ? "btn--primary" : "btn--secondary"}`, type: "button", role: "tab", "aria-selected": draftInputMode === "garasumado", onClick: () => onInputModeChange("garasumado") }, "硝子窓URLから移行"),
+        h("button", { className: `btn ${draftInputMode === "lbt-share" ? "btn--primary" : "btn--secondary"}`, type: "button", role: "tab", "aria-selected": draftInputMode === "lbt-share", onClick: () => onInputModeChange("lbt-share") }, "LBT共有リンクから移行")),
       draftInputMode === "sections" ? h("div", { className: "persona-draft-sections" },
         section("name", "人格名（任意）", "空欄でも反映可。既存人格へ同期帰属する場合は、下部で手動選択できます。", "黒雲会組員 または 人格名：「黒雲会組員」"),
         section("status", "ステータス・パッシブ（任意）", "HP・SAN・速度・耐性・弾丸と、パッシブ名・発動条件・常時効果・効果をまとめて入力。", "HP:160　SAN：55　速度:1d5＋2\n斬撃：普通 貫通：抵抗 打撃：弱点\nパッシブ名：固有パッシブ\n発動条件：傲慢x3保有\n効果：..."),
@@ -745,9 +746,14 @@ const PersonaDraftImportDialog = ({ draftText, draftSections, draftInputMode, dr
           h("label", { className: "persona-draft-garasumado-label", htmlFor: "persona-draft-garasumado-url" }, "硝子窓の公開人格URL"),
           h("textarea", { id: "persona-draft-garasumado-url", className: "persona-draft-import-text persona-draft-garasumado-url", value: draftText, onChange: (event) => onChange(event.target.value), placeholder: "https://lbt-garasumado.vercel.app/persona/view/7bLdY187iD7AteytkyYe", autoFocus: true }),
           h("p", { className: "persona-draft-garasumado-help" }, "解析後は内容を確認し、必要に応じて同期元を検索してから反映します。非公開URL・別サイトのURLは反映しません。")) :
+        draftInputMode === "lbt-share" ? h("div", { className: "persona-draft-garasumado" },
+          h("p", { className: "persona-draft-garasumado-lead" }, "LIMBUS BUILD TERMINAL の共有シートから人格本体だけを取り込みます。基本能力・通常パッシブ・戦術スキル・固有が対象です。サポートパッシブ、E.G.O、精神、強化、アイテム、所持情報、PC/PL情報は取り込みません。"),
+          h("label", { className: "persona-draft-garasumado-label", htmlFor: "persona-draft-lbt-share-url" }, "LBTの共有リンク"),
+          h("textarea", { id: "persona-draft-lbt-share-url", className: "persona-draft-import-text persona-draft-garasumado-url", value: draftText, onChange: (event) => onChange(event.target.value), placeholder: "https://lbtstudio.github.io/LIMBUS_BUILD_TERMINAL/share.html#lbt=…", autoFocus: true }),
+          h("p", { className: "persona-draft-garasumado-help" }, "共有リンク内の人格データだけを抽出します。読み込み後に内容を確認し、同期元を選んで反映してください。")) :
         h("textarea", { className: "persona-draft-import-text", value: draftText, onChange: (event) => onChange(event.target.value), placeholder: "表記は多少異なっても読み込みます\n人格 名：「完成人格」\nHP:160　SAN：55　速度:1d5＋2\nパッシブ名：...\n０－２：スキル名\n斬撃:傲慢\n2d9：的中時、...\n\n【戦術スキル１】・0：・0-2：も対応\n※必須項目の不足や文章型速度は修正が必要です", autoFocus: true }),
       h("div", { className: "persona-draft-import-actions" },
-        h("button", { className: "btn btn--secondary", type: "button", onClick: onAnalyze, disabled: !hasInput }, draftInputMode === "garasumado" ? "公開人格を解析" : "解析する"),
+        h("button", { className: "btn btn--secondary", type: "button", onClick: onAnalyze, disabled: !hasInput }, draftInputMode === "garasumado" ? "公開人格を解析" : (draftInputMode === "lbt-share" ? "共有リンクを解析" : "解析する")),
         draftResult?.ok && h("label", { className: `persona-draft-max-option${draftSyncMaxLocked ? " is-locked" : ""}`, title: draftSyncMaxLocked ? "この人格は既に同期MAXです。解除は人格詳細の同期MAXトグルから行えます。" : void 0 },
           h("input", { type: "checkbox", checked: draftSyncMax, disabled: draftSyncMaxLocked, onChange: (event) => onSyncMaxChange(event.target.checked) }),
           draftSyncMaxLocked ? "同期MAX（解除は人格詳細から）" : "同期MAXとして作成"),
@@ -1156,7 +1162,12 @@ const addRoster = (p) => {
     setDraftSyncMax(existing?.syncMax === true || !!draftResult?.suggestSyncMax);
   };
   const analyzeDraft = async () => {
-    const result = (draftInputMode === "garasumado" ? await window.LBT_fetchGarasumadoPersona?.(draftText) : (draftInputMode === "sections" ? window.LBT_parsePersonaDraftSections?.(draftSections) : window.LBT_parsePersonaDraft?.(draftText))) || { ok: false, errors: ["草案解析器を読み込めませんでした。ページを再読み込みしてください。"], warnings: [] };
+    const result = (draftInputMode === "garasumado"
+      ? await window.LBT_fetchGarasumadoPersona?.(draftText)
+      : (draftInputMode === "lbt-share"
+        ? await window.LBT_fetchPersonaShareUrl?.(draftText)
+        : (draftInputMode === "sections" ? window.LBT_parsePersonaDraftSections?.(draftSections) : window.LBT_parsePersonaDraft?.(draftText))))
+      || { ok: false, errors: ["草案解析器を読み込めませんでした。ページを再読み込みしてください。"], warnings: [] };
     const candidates = result.ok ? findDraftAffiliationCandidates(result.persona?.name, draftAffiliationOptions) : [];
     const candidate = candidates.length === 1 ? candidates[0] : null;
     const existing = candidate ? (roster.personas || []).find((entry) => entry.mode === candidate.mode && String(entry.no) === String(candidate.no)) : null;
@@ -1186,6 +1197,7 @@ const addRoster = (p) => {
       type: "IMPORT_PERSONA_DRAFT",
       persona: draftResult.persona,
       secondaryPassive: draftResult.secondaryPassive,
+      extraPassives: draftResult.extraPassives,
       provided: draftResult.provided,
       syncRank: short ? existingRank : draftResult.syncRank,
       syncMax: short ? existing?.syncMax === true : draftSyncMax,
