@@ -21,7 +21,7 @@
 "use strict";
 
 /* ==== GENERATED (tools/sync-asset-versions.mjs) ==== */
-const CACHE_NAME = "lbt-f92ca9f8";
+const CACHE_NAME = "lbt-c5a07113";
 const PRECACHE_URLS = [
   "index.html",
   "share.html",
@@ -65,9 +65,9 @@ const PRECACHE_URLS = [
   "js/InlineEffectGlossary.js?v=b6e306c8",
   "js/ItemCodex.js?v=3c394422",
   "js/LivePreview.js?v=69b4d6d2",
-  "js/OtherSections.js?v=c69a9b73",
-  "js/PersonaCodex.js?v=b3ebfea2",
-  "js/SkillDeck.js?v=f176d667",
+  "js/OtherSections.js?v=abd52cbb",
+  "js/PersonaCodex.js?v=a5ab43e5",
+  "js/SkillDeck.js?v=f01e2426",
   "js/accounts-ui.js?v=e5adf26e",
   "js/cloud-backup.js?v=32acbafe",
   "js/core.js?v=65eedf57",
@@ -93,7 +93,7 @@ const PRECACHE_URLS = [
   "js/roster-resolver.js?v=bb84f9f2",
   "js/share-link.js?v=89193221",
   "js/share-viewer.js?v=dd2eec38",
-  "js/state.js?v=f6c6e9c7",
+  "js/state.js?v=bcc0c981",
   "js/ui.js?v=e66a7ae3",
   "vendor/react-dom.min.js?v=35f4f974",
   "vendor/react.min.js?v=d949f1c3",

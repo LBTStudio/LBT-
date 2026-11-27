@@ -366,7 +366,8 @@ const EquippedSummary = ({ state, dispatch, onExpand, onShowDetail, detailShown,
   const isCustom = state.personaMode === "custom" || p.__custom;
   const isSynced = state.syncedManual;
   const isSavedCustom = isCustom && p.__saved;
-  const editable = isSynced || isCustom && !isSavedCustom;
+  const editable = isSynced || (isCustom && !isSavedCustom && p.__shareImportViewOnly !== true);
+  const canManageImportedBuild = !p.__shareImportViewOnly || isSynced;
   const patchMeta = (patch) => dispatch({ type: "PATCH_PERSONA_META", patch });
   const rosterEntry = findCurrentRosterPersona(state);
   const displayPersonaName = rosterEntry?.syncMax && !/\s*\[MAX\]\s*$/i.test(p.name || "") ? `${p.name || ""} [MAX]` : p.name;
@@ -467,7 +468,7 @@ const EquippedSummary = ({ state, dispatch, onExpand, onShowDetail, detailShown,
         title: detailShown ? "簡易まとめを閉じる" : "装備中の効果を簡易まとめで表示する（Codexを開かなくても見られる）"
       },
       detailShown ? "簡易まとめを閉じる" : "簡易まとめを表示"
-    ), isCustom && /* @__PURE__ */ React.createElement(
+    ), isCustom && canManageImportedBuild && /* @__PURE__ */ React.createElement(
       Button,
       {
         size: "md",
@@ -511,7 +512,7 @@ const EquippedSummary = ({ state, dispatch, onExpand, onShowDetail, detailShown,
         title: "装備を解除"
       },
       "装備解除"
-    ), hasSavedBuild && /* @__PURE__ */ React.createElement(
+    ), hasSavedBuild && canManageImportedBuild && /* @__PURE__ */ React.createElement(
       Button,
       {
         size: "sm",
@@ -750,7 +751,7 @@ const PersonaDraftImportDialog = ({ draftText, draftSections, draftInputMode, dr
           h("p", { className: "persona-draft-garasumado-lead" }, "LIMBUS BUILD TERMINAL の共有シートから人格本体だけを取り込みます。基本能力・通常パッシブ・戦術スキル・固有が対象です。サポートパッシブ、E.G.O、精神、強化、アイテム、所持情報、PC/PL情報は取り込みません。"),
           h("label", { className: "persona-draft-garasumado-label", htmlFor: "persona-draft-lbt-share-url" }, "LBTの共有リンク"),
           h("textarea", { id: "persona-draft-lbt-share-url", className: "persona-draft-import-text persona-draft-garasumado-url", value: draftText, onChange: (event) => onChange(event.target.value), placeholder: "https://lbtstudio.github.io/LIMBUS_BUILD_TERMINAL/share.html#lbt=…", autoFocus: true }),
-          h("p", { className: "persona-draft-garasumado-help" }, "共有リンク内の人格データだけを抽出します。読み込み後に内容を確認し、同期元を選んで反映してください。")) :
+          h("p", { className: "persona-draft-garasumado-help" }, "共有リンク内の人格データだけを抽出します。読み込み後に内容を確認し、同期元を選んで反映してください。取り込んだ人格は閲覧状態で装備されます。編集する場合は、反映後に人格タブの「◈ 同期化して手動編集」を押してください。")) :
         h("textarea", { className: "persona-draft-import-text", value: draftText, onChange: (event) => onChange(event.target.value), placeholder: "表記は多少異なっても読み込みます\n人格 名：「完成人格」\nHP:160　SAN：55　速度:1d5＋2\nパッシブ名：...\n０－２：スキル名\n斬撃:傲慢\n2d9：的中時、...\n\n【戦術スキル１】・0：・0-2：も対応\n※必須項目の不足や文章型速度は修正が必要です", autoFocus: true }),
       h("div", { className: "persona-draft-import-actions" },
         h("button", { className: "btn btn--secondary", type: "button", onClick: onAnalyze, disabled: !hasInput }, draftInputMode === "garasumado" ? "公開人格を解析" : (draftInputMode === "lbt-share" ? "共有リンクを解析" : "解析する")),
@@ -1201,7 +1202,8 @@ const addRoster = (p) => {
       provided: draftResult.provided,
       syncRank: short ? existingRank : draftResult.syncRank,
       syncMax: short ? existing?.syncMax === true : draftSyncMax,
-      affiliation: affiliation ? { mode: affiliation.mode, no: affiliation.no } : null
+      affiliation: affiliation ? { mode: affiliation.mode, no: affiliation.no } : null,
+      importSourceKind: draftResult.source?.kind || null
     });
     dispatch({ type: "SET_UI", ui: { codexExpanded: false } });
     setShowEquippedDetail(false);
@@ -1213,7 +1215,9 @@ const addRoster = (p) => {
     setDraftAffiliationQuery("");
     toast(short
       ? "草案を反映しました（自我の欠片が足りないため同期は未設定）"
-      : (affiliation ? `草案を『${affiliation.name}』の同期人格として反映` : `草案人格『${draftResult.persona.name}』を編集中として装備`), short ? "assertive" : void 0);
+      : (draftResult.source?.kind === "lbt-share"
+        ? (affiliation ? `共有人格を『${affiliation.name}』へ閲覧状態で反映` : `共有人格『${draftResult.persona.name}』を閲覧状態で装備`)
+        : (affiliation ? `草案を『${affiliation.name}』の同期人格として反映` : `草案人格『${draftResult.persona.name}』を編集中として装備`)), short ? "assertive" : void 0);
     setTimeout(() => document.querySelector("main.focus")?.scrollTo({ top: 0, behavior: scrollBehavior() }), 20);
   };
   const hasActiveFilters = ui.filterSins.length || ui.filterKws.length || ui.filterAffs.length || ui.searchQuery || ui.filterResS || ui.filterResP || ui.filterResB || ui.filterOwnedOnly || (mode === "roster" && ui.rosterBuildFilter && ui.rosterBuildFilter !== "all");

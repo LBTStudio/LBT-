@@ -24,7 +24,7 @@ function canEditSkillState(state) {
   const src = state.personaSrc || {};
   const isCustom = state.personaMode === "custom" || src.__custom;
   const isSavedCustom = !!(isCustom && src.__saved);
-  return !!(state.syncedManual || isCustom && !isSavedCustom);
+  return !!(state.syncedManual || (isCustom && !isSavedCustom && src.__shareImportViewOnly !== true));
 }
 const AutoTextarea = ({ value, onChange, minRows = 1, style = {}, className = "", ...rest }) => {
   const ref = React.useRef(null);

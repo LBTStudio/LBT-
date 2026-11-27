@@ -1106,3 +1106,46 @@ test("カスタム共有人格の空スキル・空固有は原典personaSrcか�
   assert.deepEqual(JSON.parse(JSON.stringify(imported.build.uniqueBuffs)), []);
   assert.equal(imported.build.pas.name, "");
 });
+
+
+test("LBT共有リンク人格は閲覧状態で取り込まれ、編集終了・再装備後も編集UIへ戻らない", () => {
+  const { reducer, initState } = loadStateReducer();
+  const sharedPersona = {
+    name: "共有リンク人格", no: 999, hp: 120, san: 55, speed: "2d4", bullets: "×",
+    res_slash: "普通", res_pierce: "抵抗", res_blunt: "弱点",
+    passive_name: "共有パッシブ", passive_cond: "傲慢×2", passive_always: "", passive_effect: "威力+1",
+    skills: [{ rank: "スキル0", name: "共有スキル", type: "斬撃", sin: "傲慢", dice: [{ roll: "2d9", effect: "確認" }] }],
+    unique_buffs: [{ name: "共有固有", type: "バフ", max: 3, desc: "確認" }],
+    keywords: [], __custom: true, __draftImported: true
+  };
+  const imported = reducer(initState, {
+    type: "IMPORT_PERSONA_DRAFT", persona: sharedPersona, importSourceKind: "lbt-share",
+    provided: { name: true, hp: true, san: true, speed: true, bullets: true, resistances: true, passives: true, skills: true, uniques: true }
+  });
+  assert.equal(imported.syncedManual, false, "共有リンクの反映直後は閲覧状態");
+  assert.equal(imported.personaSrc.__shareImportViewOnly, true, "未保存カスタム人格の暗黙編集条件を抑止する");
+  const importedEntry = imported.roster.personas.find((entry) => entry.uid === imported.personaNo);
+  assert.ok(importedEntry, "共有人格は所持一覧へ登録される");
+  assert.equal(importedEntry.build.syncedManual, false, "保存ビルドも閲覧状態を初期値にする");
+  assert.equal(importedEntry.build.personaSrc.__shareImportViewOnly, true, "再装備用スナップショットにも識別子を保持する");
+  const editing = reducer(imported, { type: "SET_SYNCED_MANUAL", value: true });
+  assert.equal(editing.syncedManual, true, "明示的な編集開始は従来どおり機能する");
+  const finished = reducer(editing, { type: "SET_SYNCED_MANUAL", value: false });
+  assert.equal(finished.syncedManual, false, "編集終了で閲覧状態へ戻る");
+  assert.equal(finished.personaSrc.__shareImportViewOnly, true);
+  const reequipped = reducer(finished, { type: "EQUIP_PERSONA", mode: "custom", no: finished.personaNo, src: finished.personaSrc });
+  assert.equal(reequipped.syncedManual, false, "再装備しても保存ビルドから編集状態へ戻らない");
+  assert.equal(reequipped.personaSrc.__shareImportViewOnly, true);
+});
+
+test("共有リンク由来の閲覧状態は人格・スキル・その他の編集UIすべてで尊重される", () => {
+  const personaCodex = readFileSync(new URL("../js/PersonaCodex.js", import.meta.url), "utf8");
+  const otherSections = readFileSync(new URL("../js/OtherSections.js", import.meta.url), "utf8");
+  const skillDeck = readFileSync(new URL("../js/SkillDeck.js", import.meta.url), "utf8");
+  assert.match(personaCodex, /const editable = isSynced \|\| \(isCustom && !isSavedCustom && p\.__shareImportViewOnly !== true\)/);
+  assert.match(otherSections, /state\.syncedManual \|\| \(isCustom && !isSavedCustom && src\.__shareImportViewOnly !== true\)/);
+  assert.match(skillDeck, /state\.syncedManual \|\| \(isCustom && !isSavedCustom && src\.__shareImportViewOnly !== true\)/);
+  assert.match(personaCodex, /isCustom && canManageImportedBuild/);
+  assert.match(personaCodex, /hasSavedBuild && canManageImportedBuild/);
+  assert.match(personaCodex, /importSourceKind: draftResult\.source\?\.kind \|\| null/);
+});
