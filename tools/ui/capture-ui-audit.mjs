@@ -1270,10 +1270,14 @@ async function captureProfile(browser, mode) {
       const imageUrls=page.locator("#piece-image-urls");
       const keyboardFaceUrl=artUrl+"?face=keyboard-enter";
       await imageUrls.fill(artUrl);
-      await imageUrls.focus();
-      await page.keyboard.press("End");
-      await page.keyboard.press("Enter");
-      await page.keyboard.type(keyboardFaceUrl);
+      const caretReady = await imageUrls.evaluate((el) => {
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+        return document.activeElement === el && el.selectionStart === el.value.length && el.selectionEnd === el.value.length;
+      });
+      if (!caretReady) throw new Error("立ち絵URL欄の入力カーソルを末尾へ移動できません");
+      await imageUrls.press("Enter");
+      await imageUrls.type(keyboardFaceUrl);
       const keyboardMultilineValue=artUrl+"\n"+keyboardFaceUrl;
       if(await imageUrls.inputValue()!==keyboardMultilineValue) {
         throw new Error("Enterで作った次の行が保持されません: "+JSON.stringify(await imageUrls.inputValue()));
