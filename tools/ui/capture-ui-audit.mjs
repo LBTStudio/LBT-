@@ -1268,8 +1268,26 @@ async function captureProfile(browser, mode) {
       const artUrl="http://"+HOST+":"+PORT+"/tests/fixtures/ccfolia-preview-sample.svg";
       const faceImageUrls=[artUrl,...Array.from({length:4},(_,index)=>artUrl+"?face="+(index+1))];
       const imageUrls=page.locator("#piece-image-urls");
+      const keyboardFaceUrl=artUrl+"?face=keyboard-enter";
+      await imageUrls.fill(artUrl);
+      await imageUrls.focus();
+      await page.keyboard.press("End");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type(keyboardFaceUrl);
+      const keyboardMultilineValue=artUrl+"\n"+keyboardFaceUrl;
+      if(await imageUrls.inputValue()!==keyboardMultilineValue) {
+        throw new Error("Enterで作った次の行が保持されません: "+JSON.stringify(await imageUrls.inputValue()));
+      }
+      await imageUrls.fill(artUrl);
+      const addUrlLine=page.locator(".piece-url-add-line");
+      await click(addUrlLine);
+      await page.keyboard.type(keyboardFaceUrl);
+      if(await imageUrls.inputValue()!==keyboardMultilineValue) {
+        throw new Error("「次のURL欄を追加」から2件目を入力できません: "+JSON.stringify(await imageUrls.inputValue()));
+      }
       await imageUrls.fill(faceImageUrls.join("\n"));
       if(await imageUrls.inputValue()!==faceImageUrls.join("\n")) throw new Error("立ち絵URL・差分の登録値が保持されません");
+      await snap("basic-image-url-multiline-editor","立ち絵URL編集：Enterと追加ボタンで2件目以降を登録");
       const imagePreviewItems=page.locator(".piece-url-preview-item");
       const imagePreviewStrip=page.locator(".piece-url-preview-list");
       const featuredImage=page.locator(".piece-url-preview-featured-frame > img");
