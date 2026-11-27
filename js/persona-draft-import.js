@@ -438,35 +438,58 @@
   const sameSharePassive = (left, right) => ["name", "cond", "always", "effect"]
     .every((key) => clean(left?.[key]) === clean(right?.[key]));
 
-  const composePersonaShareDraft = (state, source) => {
+  const findSharePersonaSource = (state, db) => {
+    const ref = state?.personaRef || {};
+    const mode = String(ref.mode || state?.personaMode || "");
+    const no = ref.no ?? state?.personaNo;
+    if ((mode === "n" || mode === "t") && no !== undefined && no !== null) {
+      const rows = mode === "n" ? db?.normal_personas : db?.tokui_personas;
+      const official = (Array.isArray(rows) ? rows : []).find((entry) => String(entry?.no) === String(no));
+      if (official) return official;
+    }
+    return isGarasumadoRecord(state?.personaSrc) ? state.personaSrc : {};
+  };
+
+  const composePersonaShareDraft = (state, source, personaSource) => {
     if (!isGarasumadoRecord(state)) return sharePersonaError("共有リンクに人格データを確認できません。", source);
-    const base = isGarasumadoRecord(state.personaSrc) ? state.personaSrc : {};
-    const name = clean(base.name || state.personaName);
+    const base = isGarasumadoRecord(personaSource)
+      ? personaSource
+      : (isGarasumadoRecord(state.personaSrc) ? state.personaSrc : {});
+    const name = clean(state.personaSrc?.name || base.name || state.personaName);
     if (!name || /^（旧バージョンの共有データ）$/.test(name)) {
       return sharePersonaError("共有リンクに人格名がありません。人格が装備された共有シートを使用してください。", source);
     }
 
-    const hpRaw = state.hp ?? base.hp;
-    const sanRaw = state.san ?? base.san;
-    const speedRaw = state.speed ?? base.speed;
-    const hp = numeric(hpRaw, 100);
-    const san = numeric(sanRaw, 45);
-    const speed = clean(speedRaw);
+    // HP/SANは共有ページと同じく、編集値が空欄ならカスタム人格の基礎値へ戻す。
+    // SPDは共有ページがstate.speedのみを表示するため、空欄を原典値で埋めない。
+    const hpRaw = state.hp !== undefined && state.hp !== null && clean(state.hp) !== "" ? state.hp : base.hp;
+    const sanRaw = state.san !== undefined && state.san !== null && clean(state.san) !== "" ? state.san : base.san;
+    const speed = clean(state.speed);
+    const hp = numeric(hpRaw, 0);
+    const san = numeric(sanRaw, 0);
     const speedValid = isDiceFormula(speed) || /^\d+(?:\s*-\s*\d+)?$/.test(forMatch(speed));
-    const rawSkills = Array.isArray(state.skills) && state.skills.length ? state.skills : (Array.isArray(base.skills) ? base.skills : []);
-    const skills = rawSkills.filter((skill) => isGarasumadoRecord(skill)
-      && (clean(skill.name) || clean(skill.effect) || (Array.isArray(skill.dice) && skill.dice.length)));
-    if (hpRaw === undefined || hpRaw === null || clean(hpRaw) === ""
-      || sanRaw === undefined || sanRaw === null || clean(sanRaw) === "" || !speedValid) {
+    if (hpRaw === undefined || hpRaw === null || clean(hpRaw) === "" || hp <= 0
+      || sanRaw === undefined || sanRaw === null || clean(sanRaw) === "" || san < 0 || !speedValid) {
       return sharePersonaError("共有リンクのHP・SAN・速度を確認できません。人格タブの基本能力が入力された共有シートを使用してください。", source);
     }
-    if (!skills.length) return sharePersonaError("共有リンクに戦術スキルがありません。人格が装備された共有シートを使用してください。", source);
 
-    const primaryRaw = hasSharePassive(state.pas) ? state.pas : {
-      name: base.passive_name, cond: base.passive_cond,
-      always: base.passive_always, effect: base.passive_effect
-    };
-    const primary = sharePassive(primaryRaw);
+    // decodeToken/hydratePersonaReferenceが返すstate.skills/uniqueBuffsは共有ページの表示内容そのもの。
+    // 空配列も「空に編集された結果」として扱い、personaSrcの原典一覧で勝手に復元しない。
+    const rawSkills = Array.isArray(state.skills) ? state.skills : [];
+    const sourceSkills = Array.isArray(base.skills) ? base.skills : [];
+    const skills = rawSkills.filter((skill) => isGarasumadoRecord(skill)
+      && (clean(skill.name) || clean(skill.effect) || (Array.isArray(skill.dice) && skill.dice.length)))
+      .map((skill) => {
+        const sourceSkill = sourceSkills.find((entry) => String(entry?.rank || "") === String(skill?.rank || ""));
+        const next = JSON.parse(JSON.stringify(skill));
+        for (const key of ["derived_from", "derived_index", "derived_condition"]) {
+          if (next[key] === undefined && sourceSkill?.[key] !== undefined) next[key] = sourceSkill[key];
+        }
+        return next;
+      });
+
+    // 主パッシブは共有build側のpasが正。共有復元時に公式DBから補完される場合もここへ入る。
+    const primary = sharePassive(state.pas);
     const extras = [];
     const appendExtra = (value) => {
       const passive = sharePassive(value);
@@ -477,31 +500,47 @@
     (Array.isArray(state.extraPassives) ? state.extraPassives : []).forEach(appendExtra);
     if (state.pas2Enabled === true) appendExtra(state.pas2);
 
-    const rawUniqueBuffs = Array.isArray(state.uniqueBuffs) && state.uniqueBuffs.length
-      ? state.uniqueBuffs : (Array.isArray(base.unique_buffs) ? base.unique_buffs : []);
+    const rawUniqueBuffs = Array.isArray(state.uniqueBuffs) ? state.uniqueBuffs : [];
+    const sourceUniqueBuffs = Array.isArray(base.unique_buffs) ? base.unique_buffs : [];
     const uniqueBuffs = rawUniqueBuffs.filter((entry) => isGarasumadoRecord(entry)
-      && (clean(entry.name) || clean(entry.desc)));
+      && (clean(entry.name) || clean(entry.desc)))
+      .map((entry) => {
+        const sourceBuff = sourceUniqueBuffs.find((candidate) => candidate?.name === entry?.name);
+        const next = JSON.parse(JSON.stringify(entry));
+        // 旧共有リンクではnoSTがシート表示用の圧縮時に省略されていた。原典で明示trueなら復元する。
+        if (next.noST === undefined && sourceBuff?.noST === true) next.noST = true;
+        return next;
+      });
+
     const persona = {
       name,
       no: 999,
       hp,
       san,
       speed,
-      bullets: clean(state.bullets ?? base.bullets) || "×",
-      res_slash: clean(state.resS ?? base.res_slash) || "普通",
-      res_pierce: clean(state.resP ?? base.res_pierce) || "普通",
-      res_blunt: clean(state.resB ?? base.res_blunt) || "普通",
+      bullets: clean(state.bullets) || clean(base.bullets) || "×",
+      res_slash: clean(state.resS) || clean(base.res_slash) || "普通",
+      res_pierce: clean(state.resP) || clean(base.res_pierce) || "普通",
+      res_blunt: clean(state.resB) || clean(base.res_blunt) || "普通",
       passive_name: primary.name,
       passive_cond: primary.cond,
       passive_always: primary.always,
       passive_effect: primary.effect,
-      skills: JSON.parse(JSON.stringify(skills)),
-      unique_buffs: JSON.parse(JSON.stringify(uniqueBuffs)),
-      keywords: [],
+      skills,
+      unique_buffs: uniqueBuffs,
+      keywords: Array.isArray(base.keywords) ? JSON.parse(JSON.stringify(base.keywords)) : [],
       __custom: true,
       __draftImported: true
     };
-    persona.keywords = window.LBT_inferPersonaKeywords?.(persona, extras[0] || null) || [];
+    for (const key of ["affiliation", "effect", "self_status"]) {
+      if (base[key] !== undefined) persona[key] = JSON.parse(JSON.stringify(base[key]));
+    }
+    persona.keywords = [...new Set([
+      ...persona.keywords,
+      ...(extras.length
+        ? extras.reduce((all, passive) => [...all, ...(window.LBT_inferPersonaKeywords?.(persona, passive) || [])], [])
+        : (window.LBT_inferPersonaKeywords?.(persona, null) || []))
+    ])];
 
     const rosterRows = Array.isArray(state.roster?.personas) ? state.roster.personas : [];
     const selected = rosterRows.find((entry) => entry?.equipped === true)
@@ -510,21 +549,23 @@
       || rosterRows[0] || null;
     const rank = clean(selected?.syncRank);
     const syncRank = ["0", "00", "000"].includes(rank) ? rank : null;
+    // 共有リンクは完成状態なので、空配列・空文字も含めて全人格項目を確定値として渡す。
+    // これにより、同期先DBのスキルや固有を空の共有内容へ勝手に差し戻さない。
     const provided = {
       name: true,
-      hp: hpRaw !== undefined && hpRaw !== null && clean(hpRaw) !== "",
-      san: sanRaw !== undefined && sanRaw !== null && clean(sanRaw) !== "",
-      speed: !!speed,
-      bullets: state.bullets !== undefined && state.bullets !== null && clean(state.bullets) !== "",
-      resistances: ["resS", "resP", "resB"].some((key) => state[key] !== undefined && state[key] !== null && clean(state[key]) !== ""),
-      passives: hasSharePassive(primary) || extras.length > 0,
-      skills: skills.length > 0,
-      uniques: uniqueBuffs.length > 0
+      hp: true,
+      san: true,
+      speed: true,
+      bullets: true,
+      resistances: true,
+      passives: true,
+      skills: true,
+      uniques: true
     };
     return {
       ok: true,
       errors: [],
-      warnings: ["LBT共有シートから人格の基本能力・通常パッシブ・戦術スキル・固有のみを取り込みます。サポートパッシブ、E.G.O、精神、強化、アイテム、所持情報、PC/PL情報は対象外です。"],
+      warnings: ["LBT共有シートから人格本体を取り込みます。サポートパッシブ、E.G.O、精神、強化、アイテム、所持情報、PC/PL情報は対象外です。"],
       persona,
       secondaryPassive: extras[0] || null,
       extraPassives: extras,
@@ -558,8 +599,9 @@
       }
       if (!token) return sharePersonaError("共有データを取得できませんでした。リンクが有効か、共有ページを開けるか確認してください。", source);
       const decoded = await share.decodeToken(token);
+      const personaSource = findSharePersonaSource(decoded, window.DB || {});
       const restored = share.hydratePersonaReference(decoded, window.DB || {});
-      return composePersonaShareDraft(restored, source);
+      return composePersonaShareDraft(restored, source, personaSource);
     } catch (_) {
       return sharePersonaError("共有リンクを解析できませんでした。リンクの破損、または対応外の共有形式の可能性があります。", source);
     }
