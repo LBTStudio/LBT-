@@ -58,15 +58,17 @@ function derive(p,skill){
         const before=clause.slice(0,m.index);
         const after=clause.slice(m.index+m[0].length,m.index+m[0].length+20);
         if(/(?:対象|相手|敵|味方)の$/.test(before)||/\d$/.test(before.slice(-1)))continue; // doc 84: direct recipient only
-        if(/次のR|次R/.test(clause)){globalThis.__skip.push({why:"nextR",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
+        const marks=[...clause.slice(0,m.index).matchAll(/(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R終了時|R開始時|戦闘開始時|次のR|次R|自分の|対象の)[:：、]?/g)].map(x=>x[0]);
+        const localBefore=marks.length?clause.slice(clause.lastIndexOf(marks[marks.length-1]),m.index):before;
+        if(/次のR|次R/.test(localBefore)){globalThis.__skip.push({why:"nextR",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
         const scope=clause.match(/このスキルが([^、。なら]{1,24})/);
         if(scope){
           const other=(p.skills||[]).some(s=>s.name&&s.name!==skill?.name&&scope[1].includes(String(s.name)));
           if(other)continue; // decision 4: only another named skill is out of scope
         }
-        if(RESOURCE.test(clause.slice(0,m.index))){globalThis.__skip.push({why:"resource",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
-        if(RESOURCE.test(before+clause.slice(0,m.index)))continue; // doc 91
-        if(AFTER.test(clause.slice(0,m.index))){globalThis.__skip.push({why:"after",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
+        if(RESOURCE.test(localBefore)){globalThis.__skip.push({why:"resource",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
+        if(RESOURCE.test(before+localBefore))continue; // doc 91
+        if(AFTER.test(localBefore)){globalThis.__skip.push({why:"after",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
         if(/を付与|に付与/.test(after)){globalThis.__skip.push({why:"grant",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
         const afterRound=clause.slice(m.index+m[0].length,m.index+m[0].length+6);
         if(/^\d*R/.test(afterRound)&&m[1]){
