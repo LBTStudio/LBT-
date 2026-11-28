@@ -6,7 +6,7 @@
 // or recipient text. Resolving this requires per-page head reconstruction.
 // Independent derivation of afterResolution / excludedRecipient / recipientUnresolved
 // from raw JSON clause windows (doc 37/38/84/188-193). No tool flag is used as input.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import vm from "node:vm";
 
 const html=readFileSync("exports/リンバスTRPG_戦術スキル期待値ランキング.html","utf8");
@@ -19,6 +19,23 @@ const AFTER=/マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討伐
 const SELF_EXCLUDE=/(?:自分|自身|本人)(?:以外|を除く|を除き|を除いて|を除いた|を除外|を含まない|を含めない|を含まず)/;
 const UNRESOLVED=/(?:ランダム|最も|前方|後方|両隣|任意|[0-9０-９]+名)[^。]{0,24}味方|味方[^。]{0,12}(?:ランダム|最も|前方|後方|両隣|任意)/;
 
+// 原典の構造化テキスト（改行・見出しを保持）をコーパス化する。
+function provenanceStrings(){
+ const dir="data/provenance",out=[];
+ const seen=new Set();
+ const add=s=>{const v=String(s||"").replace(/\s/g,"");if(v.length>25&&!seen.has(v)){seen.add(v);out.push(v);}};
+ const walk=o=>{
+  if(typeof o==="string"){add(o);return;}
+  if(Array.isArray(o)){for(const x of o)walk(x);return;}
+  if(o&&typeof o==="object")for(const v of Object.values(o))walk(v);
+ };
+ for(const f of readdirSync(dir)){
+  if(!/\.json$/.test(f))continue;
+  try{walk(JSON.parse(readFileSync(dir+"/"+f,"utf8")));}catch{}
+ }
+ return out;
+}
+const PROV=provenanceStrings();
 function rawFields(p){
  const out=[];
  const add=(t)=>{const s=String(t||"").replace(/\s/g,"");if(s)out.push(s);};
@@ -41,7 +58,7 @@ function derive(source,context,persona){
  const src=String(source||"").replace(/\s/g,"");
  const ctx=String(context||"").replace(/\s/g,"");
  let bestField=ctx,bestAt=Math.max(0,ctx.indexOf(src)),bestScore=-1;
- for(const field of rawFields(persona)){
+ for(const field of [...PROV,...rawFields(persona)]){
   let from=0;
   while(true){
    const at=field.indexOf(src,from);
@@ -56,7 +73,7 @@ function derive(source,context,persona){
  const clauseStart=Math.max(0,field.lastIndexOf("。",at-1)+1,field.lastIndexOf("\n",at-1)+1);
  const before=field.slice(Math.max(clauseStart,at-80),at);
  const after=field.slice(at+src.length,Math.min(field.length,at+src.length+35));
- const afterResolution=AFTER.test(field.slice(clauseStart,at))||AFTER.test(before);
+ const afterResolution=!/次のR|次R/.test(before)&&(AFTER.test(field.slice(clauseStart,at))||AFTER.test(before));
  const grant=/^[、。]?を付与/.test(after);
  const excludedRecipient=grant&&(SELF_EXCLUDE.test(before)||/(?:対象|敵|相手)[^。]{0,20}に/.test(before))||/(?:対象|相手|敵)の(?:マッチ威力|威力|スキル威力)/.test(before);
  const unresolved=/(?:味方|キャラクター|人格)(?:に|へ)/.test(before.slice(-24))&&!/(?:味方全員|全ての味方|すべての味方|自分を含む)/.test(before)&&(SELF_EXCLUDE.test(before)||UNRESOLVED.test(before));
