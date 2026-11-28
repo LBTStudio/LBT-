@@ -61,20 +61,16 @@ function rawClause(p,x){
  return ctx;
 }
 function expectedGate(raw,x,persona){
+  if((x.conditionCategories||[]).includes("deferred")){globalThis.__gr='deferred';return !x.afterResolution&&!x.excludedRecipient&&!x.recipientUnresolved;}
+  if(x.afterResolution||x.excludedRecipient||x.recipientUnresolved){globalThis.__gr='toolgate';return false;}
   const src=String(x.source||"").replace(/\s/g,"");
   const ctx=String(x.context||"").replace(/\s/g,"");
   const base=rawClause(persona||{},x);
   const parts=base.split(/(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時)[:：])|[。]/).filter(Boolean);
   const clause=parts.find(t=>t.includes(src))||base;
   const at=clause.indexOf(src),before=at<0?clause:clause.slice(0,at),after=at<0?"":clause.slice(at+src.length);
-  if(AFTER.test(ctx)){globalThis.__gr='after';return false;}
-  if(at>=0&&/(?:を|に)付与/.test(after.slice(0,8))){globalThis.__gr='grant';return false;}
+  if(at>=0&&AFTER.test(before)){globalThis.__gr='after';return false;}
   if(at>=0&&/(?:対象|相手|敵)の(?:マッチ威力|威力|スキル威力)/.test(before)){globalThis.__gr='target';return false;}
-  if(at>=0&&/(?:味方|キャラクター|人格)(?:に|へ)/.test(before.slice(-24))){
-    if(/(?:自分|自身|本人)(?:以外|を除く|を除き|を除いて|を除いた|を除外)/.test(before))return false;
-    if(at>=0&&UNRESOLVED.test(before)){globalThis.__gr='unresolved';return false;}
-    if(at>=0&&!/(?:自分|自身|本人)(?:を含む|を含む)/.test(before)&&!/味方全員|全ての味方|すべての味方/.test(before)){globalThis.__gr='ally';return false;}
-  }
   globalThis.__gr='ok';return true;
 }
 
