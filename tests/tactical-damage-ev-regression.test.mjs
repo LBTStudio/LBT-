@@ -330,7 +330,9 @@ test("crit is gated, AoE is per-target, and no unresolved text remains", () => {
   element("critRate").value = "100";
   assert.equal(ctx.api.critRateValue(fur), 1, "explicit 100% input enables critical damage");
   const plain = ctx.api.records.find(r => !/呼吸|クリティカル/.test([r.skill.effect, ...r.skill.dice.map(d => d.effect), r.persona.passive_effect, ...(r.persona.unique_buffs || []).map(b => b.desc)].join(" ")));
-  assert.equal(ctx.api.critRateValue(plain), 0, "no breathing/crit source -> no crit bonus");
+  assert.equal(ctx.api.critRateValue(plain), 1, "the configured global probability applies to every skill regardless of wording");
+  element("critRate").value = "0";
+  assert.equal(ctx.api.critRateValue(plain), 0, "zero global probability disables critical damage");
   assert.equal(ctx.api.targetCountValue(), 1, "AoE is not multiplied by target count");
   assert.ok(ctx.api.records.filter(x => ctx.api.friendFoe(x)).length > 10, "friend/foe effects are detected for annotation");
   for (const r of ctx.api.records) for (const k of ["passCandidates", "effectCandidates"]) for (const x of r[k] || []) {
