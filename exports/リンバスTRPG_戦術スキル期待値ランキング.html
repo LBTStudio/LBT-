@@ -866,6 +866,7 @@ function normalizeDbPersona(p,kind,source){
 function annotateManualStateCandidates(r){
  const name="ロボトミーE.G.O:涙で研ぎ澄まされた剣";
  if(r.persona?.name===name){
+  r.manualStateScenario=r.manualStateScenario||"protect";
   for(const x of [...(r.passCandidates||[]),...(r.effectCandidates||[])]){
    if(r.skill.name==="色褪せた信条"&&x.label==="マッチ威力")x.manualStateChoice="protect";
    if(r.skill.name==="アルカナ・ピアース"&&x.label==="マッチ威力")x.manualStateChoice="protect";
@@ -1077,7 +1078,7 @@ function scopeSlotText(text,skill){
 }
 function flatDamage(r){
  const manualStateSensitive=r.persona?.name==="ロボトミーE.G.O:涙で研ぎ澄まされた剣"&&r.skill?.name==="悲痛の宿る剣";
- const selectedManualState=String($("ryuStateScenario")?.value||"protect");
+ const selectedManualState=String(r.manualStateScenario||"protect");
  const cacheKey=r.skill,cached=manualStateSensitive?null:flatCache.get(cacheKey);if(cached)return cached;
   const norm=t=>String(t||"").replace(/([^\d\s])\n(?=[^\d\s])/g,"$1");
   const skillText=norm(r.skill?.effect),dieTexts=(r.skill?.dice||[]).map(d=>norm(d.effect));
@@ -1292,6 +1293,10 @@ function exportCsv(){
 }
 let inputTimer=null;
 ["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther","critRate","ryuStateScenario"].forEach(id=>$(id).addEventListener("input",()=>{
+  if(id==="ryuStateScenario"){
+   const chosen=String($("ryuStateScenario")?.value||"protect");
+   for(const r of records)if(r.persona?.name==="ロボトミーE.G.O:涙で研ぎ澄まされた剣")r.manualStateScenario=chosen;
+  }
   if(id==="q"||id==="targetConditionFilter"||id==="resourceSupportPassiveNames"){
    if(typeof clearTimeout==="function")clearTimeout(inputTimer);
    inputTimer=setTimeout(()=>{currentPage=1;resultCache=null;render();},120);
