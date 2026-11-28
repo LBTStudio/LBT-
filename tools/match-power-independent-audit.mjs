@@ -19,6 +19,7 @@ const data=JSON.parse(html.match(/<script id="persona-data" type="application\/j
 const appendix=JSON.parse(html.match(/<script id="appendix-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
 const PERSONAS=[...(data.normal_personas||[]),...(data.tokui_personas||[]),...(data.egos||[]),...appendix];
 
+// doc 91: マッチ威力のリソース除外は列挙語のみ（ Petrie の一般リソースでは除外しない）。
 const RESOURCE=/共鳴|呼吸|充電|電圧|弾丸|残弾|煙|血餐|血染|棺|探求した知識|懺悔|刺青|自我の欠片|血闘|高揚|時間貸与|酔い|点穴|狂信/;
 const AFTER=/マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時/;
 const OTHER=/対象の|相手の|敵の|味方の|自分以外|味方全員の|味方1名の/;
@@ -28,7 +29,12 @@ const CONDITION=/なら|ならば|であれば|あれば|の場合|ご\s*とに|
 function norm(t){return String(t||"").replace(/\s/g,"").replace(/マッ\n?チ威力/g,"マッチ威力").replace(/(\d)(\d：)/g,"$1。$2");}
 function sources(p){
   const out=[["passive_effect",norm(p.passive_effect)],["passive_always",norm(p.passive_always)],["passives",norm(p.passives)]];
-  for(const b of [...(p.unique_buffs||[]),...(p.unique||[])])out.push(["unique:"+b.name,norm(b.desc)]);
+  for(const b of [...(p.unique_buffs||[]),...(p.unique||[])]){
+    let d=String(b.desc||"");
+    const boundary=d.search(/[「『][^」』]{1,120}?の[\s\u3000]*人[\s\u3000]*格[」』]|HP\d+SAN\d+/);
+    if(boundary>=0)d=d.slice(0,boundary);
+    out.push(["unique:"+b.name,norm(d)]);
+  }
   for(const s of (p.skills||[])){
     out.push(["skill:"+s.name,norm(s.effect)]);
     for(const [i,d] of (s.dice||[]).entries())out.push(["dice"+(i+1),norm(d.effect)]);
@@ -62,6 +68,11 @@ function derive(p,skill){
         if(RESOURCE.test(before+clause.slice(0,m.index)))continue; // doc 91
         if(AFTER.test(clause.slice(0,m.index))){globalThis.__skip.push({why:"after",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
         if(/を付与|に付与/.test(after)){globalThis.__skip.push({why:"grant",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
+        const afterRound=clause.slice(m.index+m[0].length,m.index+m[0].length+6);
+        if(/^\d*R/.test(afterRound)&&m[1]){
+          const digits=String(m[1]);
+          if(digits.length>1){m[1]=digits[0];m[0]="マッチ威力+"+digits[0];}
+        }
         const plus=Number(m[1]||m[3]||0),minus=Number(m[2]||0);
         const range=Number(m[4]||0),cap=Number(m[5]||0);
         const value=minus?-minus:(cap>plus?cap:(range>plus?Math.floor((plus+range)/2):plus));

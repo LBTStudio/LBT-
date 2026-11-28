@@ -655,8 +655,8 @@ test("every ignored match-power phrase is explained by an upstream rule", () => 
     }
   }
   // 排他与分岐规则の一般化で従来「未検出」だった句が候補化されたため,
-  // 未検出件数は 79 に減少した（detected の増加は改善方向）。
-  assert.ok(ignored >= 79, "the exclusion set should be exercised: " + ignored);
+  // 未検出件数は 73 に減少した（detected の増加は改善方向）。
+  assert.ok(ignored >= 73, "the exclusion set should be exercised: " + ignored);
   assert.equal(unexplained, 0, "every ignored match-power phrase must match a documented upstream rule");
 });
 
