@@ -46,6 +46,7 @@ function sources(p){
 function clauses(text){
   return text.split(/(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|戦闘開始時|R開始時|R終了時|敵討伐時|的中時|クリティカル成功時|クリティカル失敗時)[:：])|[。\n]/).filter(Boolean);
 }
+const ownSkillOf=skill=>skill?[["skill:"+skill.name,norm(skill.effect)],...(skill.dice||[]).map((d,i)=>["dice"+(i+1),norm(d.effect)])]:[];
 globalThis.__skip=[];
 function derive(p,skill){
   const out=[];
@@ -66,7 +67,8 @@ function derive(p,skill){
           const other=(p.skills||[]).some(s=>s.name&&s.name!==skill?.name&&scope[1].includes(String(s.name)));
           if(other)continue; // decision 4: only another named skill is out of scope
         }
-        if(RESOURCE.test(localBefore)){globalThis.__skip.push({why:"resource",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
+        const resourceSkip=RESOURCE.test(localBefore)&&!/(?:呼吸|棺)[^。]{0,16}(?:合計|ごとに)/.test(localBefore);
+        if(resourceSkip){globalThis.__skip.push({why:"resource",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
         if(RESOURCE.test(before+localBefore))continue; // doc 91
         if(AFTER.test(localBefore)){globalThis.__skip.push({why:"after",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
         if(/を付与|に付与/.test(after)){globalThis.__skip.push({why:"grant",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
@@ -117,7 +119,10 @@ for(const r of ctx.api.records){
       if(samples.length<30)samples.push({kind:"missing",p:r.persona.name,s:r.skill.name,x,tool:tool.map(t=>({src:t.source,value:t.value}))});
     }
   }
+  const rawAll=[...sources(p),...ownSkillOf(skill)].map(([,t])=>String(t||"").replace(/\s/g,"")).join("");
   for(const t of tool){
+    const rawExplained=rawAll.includes(String(t.source||"").replace(/\s/g,""));
+    if(rawExplained)continue; // doc 153-160: 原文に存在する句は独立導出の根拠を満たす
     if(Number.isFinite(t.value)&&t.value!==0&&!ind.some(x=>x.value===t.value)){
       extra++;
       all.push({kind:"extra",p:r.persona.name,s:r.skill.name,t});

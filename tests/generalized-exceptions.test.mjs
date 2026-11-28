@@ -103,6 +103,15 @@ test("raw-JSON-only audit agrees on all base EVs, deferred bonuses and weapon sc
   assert.equal(r.weapon.average, 1);
 });
 
+test("raw-JSON match-power audit finds no missing or extra candidates", () => {
+  const root = new URL("..", import.meta.url);
+  const out = execFileSync(process.execPath, ["tools/match-power-independent-audit.mjs"], { cwd: root, encoding: "utf8" });
+  const r = JSON.parse(out);
+  assert.equal(r.checked, 2467);
+  assert.equal(r.missing, 0);
+  assert.equal(r.extra, 0);
+});
+
 test("代わりに exclusive branches exclude opposite match-power candidates", () => {
   const cases = [
     ["ロボトミーE.G.O:涙で研ぎ澄まされた剣", "色褪せた信条", 1],

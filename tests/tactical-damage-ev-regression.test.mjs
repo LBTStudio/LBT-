@@ -439,7 +439,8 @@ test("attainable buff thresholds resolve while unrelated clauses stay unresolved
       }
     }
   }
-  for (const [key, minimum] of [["指令の加護|マッチ威力+1", 36], ["花びら|マッチ威力+1", 6], ["敬意|マッチ威力+1", 7], ["復讐対象|スキル威力+5", 1]])
+  // 同一原文句の重複候補を1つに統合したため、旧下限36→35（EVの二重加算を解消）。
+  for (const [key, minimum] of [["指令の加護|マッチ威力+1", 35], ["花びら|マッチ威力+1", 6], ["敬意|マッチ威力+1", 7], ["復讐対象|スキル威力+5", 1]])
     assert.ok((counts[key] || 0) >= minimum, "expected attainable-threshold group " + key + ", got " + (counts[key] || 0));
 
   for (const [skill, source] of [["階律が乱れぬように", "スキル威力+2"], ["馬人走破", "マッチ威力+1（最大3）"], ["閃弓", "スキル威力+2（最大10）"], ["落星一殺", "スキル威力+1"]]) {
