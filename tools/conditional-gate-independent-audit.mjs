@@ -35,19 +35,15 @@ function expectedGate(raw,x){
   const parts=(raw.includes(ctx)&&ctx.length>8?ctx:raw).split(/(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時)[:：])|[。]/).filter(Boolean);
   const clause=parts.find(t=>t.includes(src))||ctx;
   const at=clause.indexOf(src),before=at<0?clause:clause.slice(0,at),after=at<0?"":clause.slice(at+src.length);
-  if(AFTER.test(ctx.slice(0,Math.max(0,ctx.indexOf(src)))))return false;
-  if(/次のR|次R/.test(before))return true; // 裁定1: 次R効果は独立フィルタの条件付き候補
-  if(AFTER.test(before))return false;
-  if(/(?:を|に)付与/.test(after.slice(0,8)))return false;
-  if(/(?:対象|相手|敵)の(?:マッチ威力|威力|スキル威力)/.test(before))return false;
-  if(/(?:味方|キャラクター|人格)(?:に|へ)/.test(before.slice(-24))){
+  if(AFTER.test(ctx)){globalThis.__gr='after';return false;}
+  if(at>=0&&/(?:を|に)付与/.test(after.slice(0,8))){globalThis.__gr='grant';return false;}
+  if(at>=0&&/(?:対象|相手|敵)の(?:マッチ威力|威力|スキル威力)/.test(before)){globalThis.__gr='target';return false;}
+  if(at>=0&&/(?:味方|キャラクター|人格)(?:に|へ)/.test(before.slice(-24))){
     if(/(?:自分|自身|本人)(?:以外|を除く|を除き|を除いて|を除いた|を除外)/.test(before))return false;
-    if(UNRESOLVED.test(before))return false;
-    if(!/(?:自分|自身|本人)(?:を含む|を含む)/.test(before)&&!/味方全員|全ての味方|すべての味方/.test(before))return false;
+    if(at>=0&&UNRESOLVED.test(before)){globalThis.__gr='unresolved';return false;}
+    if(at>=0&&!/(?:自分|自身|本人)(?:を含む|を含む)/.test(before)&&!/味方全員|全ての味方|すべての味方/.test(before)){globalThis.__gr='ally';return false;}
   }
-  // 他スキル／パッシブの次R威力は deferred 候補として条件付きで残す。
-  if(/次のR|次R/.test(before))return true;
-  return true;
+  globalThis.__gr='ok';return true;
 }
 
 const script=html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
@@ -64,11 +60,11 @@ for(const r of ctx.api.records){
   for(const field of ["passCandidates","effectCandidates"])for(const x of (r[field]||[])){
     if(!x.conditional)continue;
     checked++;
-    const want=expectedGate(raw,x);
+    globalThis.__gr='';const want=expectedGate(raw,x);const reason=globalThis.__gr;
     const got=!!ctx.api.conditionModifierEnabled(x);
     // candidates with non-finite non-positive value are never applied (ref 190/193)
     const valueOk=ctx.api.candidateValue(x)>0;
-    if(valueOk&&want!==got){mismatch++;if(bad.length<500)bad.push({p:r.persona.name,s:r.skill.name,src:x.source,ctx:String(x.context||"").replace(/\s/g,"").slice(0,90),want,got});}
+    if(valueOk&&want!==got){mismatch++;if(bad.length<500)bad.push({p:r.persona.name,s:r.skill.name,src:x.source,ctx:String(x.context||"").replace(/\s/g,"").slice(0,90),want,got,after:!!x.afterResolution,excl:!!x.excludedRecipient,unres:!!x.recipientUnresolved,cats:x.conditionCategories,val:x.value,reason});}
   }
 }
 const result={checked,mismatch,samples:bad};
