@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import test from "node:test";
+
+const html = readFileSync(new URL("../exports/リンバスTRPG_戦術スキル期待値ランキング.html", import.meta.url), "utf8");
+const script = html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
+
+function load() {
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, { id, type: "text", value: "", checked: true, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {}, add() {}, remove() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    return elements.get(id);
+  };
+  const document = {
+    getElementById: id => (id === "persona-data" || id === "appendix-data") ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>'))[1] } : element(id),
+    querySelector: sel => element(sel.replace(/^#/, "")),
+    querySelectorAll: () => [],
+    createElement: () => ({ click() {} })
+  };
+  const ctx = { document };
+  vm.createContext(ctx);
+  vm.runInContext(script + "\nglobalThis.api={records};", ctx);
+  return ctx.api;
+}
+
+const api = load();
+const find = (p, s) => api.records.find(r => r.persona.name === p && r.skill.name === s);
+const candidates = r => [...(r?.effectCandidates || []), ...(r?.passCandidates || [])];
+
+test("hardcoded MANUAL_* exception tables are gone", () => {
+  for (const name of ["MANUAL_DEFERRED", "MANUAL_DICE_CANDIDATES", "MANUAL_STATE_EXCLUSIONS"]) {
+    assert.ok(!html.includes(name), `${name} still hardcodes exceptions`);
+  }
+});
+
+test("cross-skill deferred bonuses are collected by the source attribute", () => {
+  const cases = [
+    ["終止符事務所フィクサー ジェフタ", "次へ", "貫通威力増加2", 2],
+    ["送刃事務所フィクサー二対", "牙を避ける", "斬撃威力増加1", 1],
+    ["N社握らんとする者", "やめ・・・", "打撃威力増加1", 1]
+  ];
+  for (const [p, s, source, value] of cases) {
+    const hits = candidates(find(p, s)).filter(x => x.source === source);
+    assert.equal(hits.length, 1, `${p}/${s}: ${source} missing`);
+    assert.equal(hits[0].value, value);
+    assert.equal(hits[0].afterResolution, false);
+  }
+});
+
+test("d値/d数 最大M increases are collected from raw text, including two previously missed clauses", () => {
+  const cases = [
+    ["南部ディエーチ協会4課フィクサー レヴィ", "探求への狂気", "d数", 2],
+    ["群れたハイエナムジュンべ フロル", "首を掻っ切る", "d数", 3],
+    ["群れたハイエナムジュンべ フロル", "一点突破", "d数", 2],
+    ["ヴィリーブ工房フィクサー ガブナー", "蒸気圧力臨界点", "d数", 2],
+    ["ダンダダダダ工房所属フィクサー ヴェリテ", "集中射撃", "d値", 3],
+    ["ダンダダダダ工房所属フィクサー", "ダダダダダン", "d値", 3],
+    ["LCE E.G.O::AEDD", "とぐろを巻く", "d値", 5]
+  ];
+  for (const [p, s, label, value] of cases) {
+    const hits = candidates(find(p, s)).filter(x => x.label === label && Number.isFinite(x.value) && x.value === value && /最大/.test(x.source || ""));
+    assert.equal(hits.length, 1, `${p}/${s}: ${label}+${value} missing`);
+    assert.equal(!!hits[0].diceCount, label === "d数");
+  }
+});
+
+test("代わりに exclusive branches exclude opposite match-power candidates", () => {
+  const cases = [
+    ["ロボトミーE.G.O:涙で研ぎ澄まされた剣", "色褪せた信条", 1],
+    ["ロボトミーE.G.O:涙で研ぎ澄まされた剣", "アルカナ・ピアース", 2],
+    ["ロボトミーE.G.O::後悔 ハイド", "骸の上でわだかまる悔恨", 3]
+  ];
+  for (const [p, s, offset] of cases) {
+    const r = find(p, s);
+    assert.equal(r.manualMatchOffset, offset, `${p}/${s} offset`);
+    const excluded = candidates(r).filter(x => x.manualExcluded);
+    assert.equal(excluded.length, 1, `${p}/${s} excluded candidate`);
+    assert.match(excluded[0].label, /マッチ威力/);
+  }
+});
