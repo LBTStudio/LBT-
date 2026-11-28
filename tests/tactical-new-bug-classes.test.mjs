@@ -104,7 +104,7 @@ test("core RYU treats Guard and Pierce as mutually exclusive selectable scenario
   assert.equal(A.matchPowerPerDie(s1, 0), 1, "Guard S1 match power only");
   assert.equal(A.matchPowerPerDie(s4, 0), 2, "Guard S4 match power only");
   assert.deepEqual(Array.from(A.flatDamage(s2).flatDice), [0, 0], "Guard does not receive Pierce-only fixed HP damage");
-  assert.deepEqual(Array.from(s4.dieRows, (_, i) => A.dieMetric(s4, i).all), [13, 13, 13], "Guard excludes the subtractive d-count modifier");
+  assert.deepEqual(Array.from(s4.dieRows, (_, i) => A.dieMetric(s4, i).all), [15, 15, 15], "Guard includes +2 match power and target-Sinking power, but excludes the subtractive d-count modifier");
 
   element("ryuStateScenario").value = "pierce";
   assert.equal(A.matchPowerPerDie(s1, 0), 0, "Pierce excludes Guard S1 match power");
