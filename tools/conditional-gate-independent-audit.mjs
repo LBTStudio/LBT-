@@ -27,7 +27,7 @@ function rawTexts(p){
 
 // Derive expected enabled flag from the raw clause (verbatim context from raw JSON).
 // doc 37/38/84/188-193.
-const AFTER=/マッチ勝利時|マッチ敗北時|攻撃後|的中時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時/;
+const AFTER=/マッチ勝利時|マッチ敗北時|攻撃後|的中時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時/; // doc 36: 勝利時は加算可、敗北時は事後
 const UNRESOLVED=/(?:ランダムな|最も[^。]{0,16}|前方の|後方の|両隣の|[^。]{0,8}名に|味方の数だけ)[^。]{0,20}(?:味方|キャラクター|人格)/;
 function expectedGate(raw,x){
   const src=String(x.source||"").replace(/\s/g,"");
