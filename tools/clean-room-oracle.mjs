@@ -106,7 +106,9 @@ function oracleFlat(r){
  const allyText=[sk.effect||"",...(sk.dice||[]).map(d=>d.effect||""),(p.passive_effect||"")].join("\n");
  const explicitAlly=/自分以外|自分を除く|使用させる|味方1名/.test(allyText);
  for(const [ti,t] of all.entries()){
-  for(const c of clauses(t)){
+  // doc 71: 「代わりに」の置換前にある上限付きダメージ句は加算しない
+  const tt=String(t||"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[（(]\s*最大\s*\d+\s*[）)](?=[\s\S]{0,40}?代わりに(?:(?!クリティカル)[\s\S]){0,24}?ダメージ量)/g,"");
+  for(const c of clauses(tt)){
    const far=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitAlly;
    const cc=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");const fv=flatClause(c),cv=critClause(cc,far?null:(buffs.find(b=>/ドッケビの火/.test(b.name))||{max:0}));
    // doc 21: first/last 指定はスキル効果・ダイス効果のみ。バフ文中の他スキル指定はスコープしない

@@ -182,7 +182,9 @@ function damageForSkill(persona,skill){
   const explicitSelfExclusion=/自分以外|自分を除く|使用させる|味方1名/.test(allyText);
   const texts=[String(skill.effect||""),String(persona.passive_effect||""),...buffs.map(b=>scopeSlot(b.desc||"",skill))];
   for(const [ti,text] of texts.entries()){
-    for(const c of clauses(text)){
+   // doc 71: 「代わりに」の置換前にある上限付きダメージ句は加算しない
+   const tt=String(text||"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[（(]\s*最大\s*\d+\s*[）)](?=[\s\S]{0,40}?代わりに(?:(?!クリティカル)[\s\S]){0,24}?ダメージ量)/g,"");
+    for(const c of clauses(tt)){
       const allyCrit=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitSelfExclusion;
       const withoutPerNumeric=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");
       const f=flatFromClause(c);

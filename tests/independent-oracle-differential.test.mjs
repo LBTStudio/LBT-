@@ -15,11 +15,12 @@ const rawDb=JSON.parse(html.match(/<script id="persona-data" type="application\/
 const rawApp=JSON.parse(html.match(/<script id="appendix-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
 const hpMap=new Map();for(const p of [...(rawDb.normal_personas||[]),...(rawDb.tokui_personas||[]),...rawApp])if(p.name&&p.hp)hpMap.set(p.name,Number(p.hp)||0);
 
+const stripReplaced=t=>String(t||"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[（(]\s*最大\s*\d+\s*[）)](?=[\s\S]{0,40}?代わりに(?:(?!クリティカル)[\s\S]){0,24}?ダメージ量)/g,"");
 const TIMING=/攻撃前[:：]|攻撃後[:：]|攻撃時[:：]|使用時[:：]|使用後[:：]|使用前[:：]|マッチ勝利時[:：]|マッチ敗北時[:：]|マッチ開始時[:：]|R開始時[:：]|R終了時[:：]|戦闘開始時[:：]|敵討伐時[:：]|クリティカル成功時[:：]|クリティカル失敗時[:：]/;
 const splitClauses=t=>String(t||"").replace(/\n/g,"").split(new RegExp("(?="+TIMING.source+")|[。]")).map(s=>s.trim()).filter(Boolean);
 const EXCLUDE_CLAUSE=/被ダメージ量|(?:から)?受けるダメージ|与えたダメージ量|ダメージ量減少/;
 const EXCLUDE_PHRASE=[/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*\d+/g,/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[%％]/g,/被ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,/(?:受ける|から受ける)\s*ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,/ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,10}を付与/g,/次のRに[^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,/マッチ勝利時[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+/g];
-function clean(raw){let t=String(raw||"").replace(/\n/g,"").replace(/次のR[にて][^。]{0,50}味方[^。]{0,50}ダメージ量[^。]{0,20}/g,"").replace(/味方の[^。]{0,30}爆発ダメージ量[^。]{0,10}/g,"");for(const re of EXCLUDE_PHRASE)t=t.replace(re,"");return t;}
+function clean(raw){let t=String(raw||"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[（(]\s*最大\s*\d+\s*[）)](?=[\s\S]{0,40}?代わりに(?:(?!クリティカル)[\s\S]){0,24}?ダメージ量)/g,"").replace(/\n/g,"").replace(/次のR[にて][^。]{0,50}味方[^。]{0,50}ダメージ量[^。]{0,20}/g,"").replace(/味方の[^。]{0,30}爆発ダメージ量[^。]{0,10}/g,"");for(const re of EXCLUDE_PHRASE)t=t.replace(re,"");return t;}
 function flatFrom(raw){
  let t=clean(raw).replace(/クリティカルダメージ(?:量)?[^。]{0,30}/g,"").replace(/(?=\d+(?:以上|[～~〜]?[：:]))/g,"　");if(/以下の効果をすべて得る/.test(t))t=t.replace(/基本スキルのダメージ量\s*(?:\+|＋)\s*\d+/g,"");let v=0;
  for(const c of splitClauses(t)){
@@ -99,8 +100,8 @@ function oracleFlat(r){
  for(const t of [scopeSlot(r.skill.effect||"",r.skill),scopeSlot(r.persona.passive_effect||"",r.skill),...buffs.map(b=>scopeSlot(b.desc||"",r.skill))]){
   const bm=buffs.find(b=>scopeSlot(b.desc||"",r.skill)===t)?.max||0;
   const pu=perUnitResolve(t,bm);
-   const fsrc=/下記の効果を追加/.test(t)?pu.stripped.replace(/最後の(?:再使用)?ダイス|最終のダイス/g,""):pu.stripped;
-   for(const c of splitClauses(pu.stripped)){
+   const fsrc=stripReplaced(/下記の効果を追加/.test(t)?pu.stripped.replace(/最後の(?:再使用)?ダイス|最終のダイス/g,""):pu.stripped);
+   for(const c of splitClauses(stripReplaced(pu.stripped))){
     const cv=critFrom(c);if(!cv)continue;
     const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);
     const targets=last?[n-1]:first?[0]:Array.from({length:n},(_,k)=>k);
