@@ -66,12 +66,14 @@ test("対象数1名ごとにダメージ量+4 is counted once, not doubled by ge
   assert.deepEqual(arr(ctx.api.flatDamage(r).flatDice), [4]);
 });
 
-test("d数-1 on a subtractive die adds half the die face directly", () => {
+test("d数-1 on a subtractive die adds half the die face; 守る剣/貫く剣 are exclusive", () => {
   const { ctx } = load();
   const r = find(ctx.api, "ロボトミーE.G.O:涙で研ぎ澄まされた剣", "アルカナ・ピアース");
   assert.ok(r);
   const per = Array.from(r.dieRows, (_, i) => ctx.api.dieMetric(r, i).all);
-  assert.deepEqual(per, [20.5, 20.5, 20.5]);
+  // 目視監査: この人格の平坦ダメージは貫く剣側（悲痛の宿る剣 固定HPダメージ7x2）を採用。
+  // 守る剣側のマッチ威力+2 は排他のため加算しない（従来の 20.5 は両方を数えていた）。
+  assert.deepEqual(per, [18.5, 18.5, 18.5]);
 });
 
 test("conditional skill EV delta is spread over all dice, not just the first", () => {
