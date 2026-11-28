@@ -10,6 +10,7 @@ const defaults = {
   sort: { type: "select-one", value: "selected" },
   critRate: { type: "number", value: "0" },
   ryuStateScenario: { type: "select-one", value: "protect" },
+  mentalStateScenario: { type: "select-one", value: "normal" },
   targetCount: { type: "number", value: "1" },
   includePassive: { type: "checkbox", checked: true },
   includeEffect: { type: "checkbox", checked: true },
@@ -112,6 +113,21 @@ test("core RYU treats Guard and Pierce as mutually exclusive selectable scenario
   assert.equal(A.matchPowerPerDie(s4, 0), 0, "Pierce excludes Guard S4 match power");
   assert.deepEqual(Array.from(A.flatDamage(s2).flatDice), [7, 7], "Pierce applies two conditional fixed HP effects");
   assert.deepEqual(Array.from(s4.dieRows, (_, i) => A.dieMetric(s4, i).all), [18.5, 18.5, 18.5], "Pierce d-count modifier adds 5.5 per die alongside target-Sinking power");
+});
+
+test("Eshka S4 morale and confusion are mutually exclusive damage branches", () => {
+  const { ctx, element } = load();
+  const A = ctx.api;
+  const persona = "ロボトミーE.G.O::提灯 エシュカ";
+  const r = find(A, persona, "強迫性猛襲捕食");
+  assert.ok(r);
+  assert.deepEqual(Array.from(A.flatDamage(r).flatDice), [0, 0, 0, 0], "no mental-state assumption means no conditional +2");
+  element("mentalStateScenario").value = "morale";
+  r.manualMentalStateScenario = "morale";
+  assert.deepEqual(Array.from(A.flatDamage(r).flatDice), [2, 2, 2, 2], "low morale selects only its +2 branch");
+  element("mentalStateScenario").value = "confused";
+  r.manualMentalStateScenario = "confused";
+  assert.deepEqual(Array.from(A.flatDamage(r).flatDice), [2, 2, 2, 2], "confusion selects only its +2 branch, not +4");
 });
 
 test("conditional skill EV delta is spread over all dice, not just the first", () => {
