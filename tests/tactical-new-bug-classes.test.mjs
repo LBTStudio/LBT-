@@ -9,6 +9,8 @@ const arr = value => Array.from(value, n => Math.round(n * 100) / 100);
 const defaults = {
   sort: { type: "select-one", value: "selected" },
   critRate: { type: "number", value: "0" },
+  ryuStateScenario: { type: "select-one", value: "protect" },
+  mentalStateScenario: { type: "select-one", value: "normal" },
   targetCount: { type: "number", value: "1" },
   includePassive: { type: "checkbox", checked: true },
   includeEffect: { type: "checkbox", checked: true },
@@ -40,7 +42,7 @@ function load() {
   };
   const ctx = { document };
   vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,conditionalPerDie,conditionalBonus,dieMetric,candidateValue,conditionModifierEnabled};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,conditionalPerDie,conditionalBonus,dieMetric,candidateValue,conditionModifierEnabled,matchPowerPerDie,damageValue,critRateValue};", ctx);
   return { ctx, element };
 }
 
@@ -66,14 +68,66 @@ test("対象数1名ごとにダメージ量+4 is counted once, not doubled by ge
   assert.deepEqual(arr(ctx.api.flatDamage(r).flatDice), [4]);
 });
 
-test("d数-1 on a subtractive die adds half the die face; 守る剣/貫く剣 are exclusive", () => {
+test("Anis S4 keeps critical failure damage outside match power and classifies +45 as die power", () => {
   const { ctx } = load();
-  const r = find(ctx.api, "ロボトミーE.G.O:涙で研ぎ澄まされた剣", "アルカナ・ピアース");
+  const A = ctx.api;
+  const r = find(A, "南部シ協会4課部長 アニス", "決死の境界線");
   assert.ok(r);
-  const per = Array.from(r.dieRows, (_, i) => ctx.api.dieMetric(r, i).all);
-  // 目視監査: この人格の平坦ダメージは貫く剣側（悲痛の宿る剣 固定HPダメージ7x2）を採用。
-  // 守る剣側のマッチ威力+2 は排他のため加算しない（従来の 20.5 は両方を数えていた）。
-  assert.deepEqual(per, [18.5, 18.5, 18.5]);
+  assert.equal(A.matchPowerPerDie(r, 0), 0, "failure-only -44 is not match power");
+  assert.deepEqual(Array.from(A.flatDamage(r).flatDice), [0], "failure-only -44 is not ordinary damage");
+  assert.equal(A.critRateValue(r), 0, "critical event text is not a 100% critical rate");
+  const diePower = r.effectCandidates.find(x => x.label === "ダイス威力" && x.value === 45);
+  assert.ok(diePower, "conditional +45 remains a die-power modifier");
+  assert.deepEqual(Array.from(diePower.conditionCategories), ["stats"]);
+  assert.ok(!r.effectCandidates.some(x => /-44/.test(String(x.source || ""))));
+  assert.ok(r.passCandidates.find(x => x.manualNotApplied), "unverified Quick supply must be explicitly excluded");
+  assert.equal(A.conditionalPerDie(r, 0, "all"), 45, "only the verified conditional die-power modifier is included");
+});
+
+test("critical damage uses the explicit probability input rather than text mentions", () => {
+  const { ctx, element } = load();
+  const r = find(ctx.api, "南部シ協会4課部長 アニス", "決死の境界線");
+  assert.ok(r);
+  element("critRate").value = "50";
+  assert.equal(ctx.api.critRateValue(r), 0.5);
+});
+
+test("core RYU treats Guard and Pierce as mutually exclusive selectable scenarios", () => {
+  const { ctx, element } = load();
+  const A = ctx.api;
+  const persona = "ロボトミーE.G.O:涙で研ぎ澄まされた剣";
+  const s1 = find(A, persona, "色褪せた信条");
+  const s2 = find(A, persona, "悲痛の宿る剣");
+  const s4 = find(A, persona, "アルカナ・ピアース");
+  assert.ok(s1 && s2 && s4);
+
+  element("ryuStateScenario").value = "protect";
+  assert.equal(A.matchPowerPerDie(s1, 0), 1, "Guard S1 match power only");
+  assert.equal(A.matchPowerPerDie(s4, 0), 2, "Guard S4 match power only");
+  assert.deepEqual(Array.from(A.flatDamage(s2).flatDice), [0, 0], "Guard does not receive Pierce-only fixed HP damage");
+  assert.deepEqual(Array.from(s4.dieRows, (_, i) => A.dieMetric(s4, i).all), [15, 15, 15], "Guard includes +2 match power and target-Sinking power, but excludes the subtractive d-count modifier");
+
+  element("ryuStateScenario").value = "pierce";
+  for (const r of A.records) if (r.persona.name === persona) r.manualStateScenario = "pierce";
+  assert.equal(A.matchPowerPerDie(s1, 0), 0, "Pierce excludes Guard S1 match power");
+  assert.equal(A.matchPowerPerDie(s4, 0), 0, "Pierce excludes Guard S4 match power");
+  assert.deepEqual(Array.from(A.flatDamage(s2).flatDice), [7, 7], "Pierce applies two conditional fixed HP effects");
+  assert.deepEqual(Array.from(s4.dieRows, (_, i) => A.dieMetric(s4, i).all), [18.5, 18.5, 18.5], "Pierce d-count modifier adds 5.5 per die alongside target-Sinking power");
+});
+
+test("Eshka S4 morale and confusion are mutually exclusive damage branches", () => {
+  const { ctx, element } = load();
+  const A = ctx.api;
+  const persona = "ロボトミーE.G.O::提灯 エシュカ";
+  const r = find(A, persona, "強迫性猛襲捕食");
+  assert.ok(r);
+  assert.deepEqual(Array.from(A.flatDamage(r).flatDice), [0, 0, 0, 0], "no mental-state assumption means no conditional +2");
+  element("mentalStateScenario").value = "morale";
+  r.manualMentalStateScenario = "morale";
+  assert.deepEqual(Array.from(A.flatDamage(r).flatDice), [2, 2, 2, 2], "low morale selects only its +2 branch");
+  element("mentalStateScenario").value = "confused";
+  r.manualMentalStateScenario = "confused";
+  assert.deepEqual(Array.from(A.flatDamage(r).flatDice), [2, 2, 2, 2], "confusion selects only its +2 branch, not +4");
 });
 
 test("conditional skill EV delta is spread over all dice, not just the first", () => {

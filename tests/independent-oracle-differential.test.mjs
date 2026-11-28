@@ -137,6 +137,16 @@ dice.forEach((d,i)=>{const t=scopeSlot(d.effect||"",r.skill);const fv=flatFrom(t
  if(sn&&/目標照準1ごとにダメージ量/.test(String(r.skill.effect||""))){const sm=String(sn.desc).match(/S4：スキル威力\+4。ダメージ量\+(\d+)/);if(sm)for(let k=0;k<n;k++)flat[k]+=Number(sm[1]);}if(/最後の(?:再使用)?ダイス|最終のダイス/.test(t)){flat[n-1]+=fv;crit[n-1]+=cv;}else if(/最初のダイス/.test(t)){flat[0]+=fv;crit[0]+=cv;}else{flat[i]+=fv;crit[i]+=cv;}});
   const kg=String(r.persona.passive_effect||"").match(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/);
   if(kg&&!/回避|防御/.test(String(r.skill.type||""))){const kb=buffs.find(b=>b.name===kg[1]);if(kb){const v=Math.floor(((Number(kb.max)||0)-1)/Number(kg[2]));for(let i=0;i<n;i++)flat[i]+=v;}}
+ // 原典pp.151-152の戦闘開始時効果に基づく状態分岐。
+ // 基本ルールブック版RYUは通常「守る剣」。士気低下／混乱時だけ「代わりに貫く剣」。
+ // 「悲痛の宿る剣」の固定HP+7は貫く剣状態に限る。
+ if(r.persona.name==="ロボトミーE.G.O:涙で研ぎ澄まされた剣"&&r.skill.name==="悲痛の宿る剣"&&(r.manualStateScenario||"protect")!=="pierce")flat.fill(0);
+ // Eshka S4 has two +2 clauses tied to mutually-exclusive morale/confusion states.
+ // Remove the old stacked +4 and apply exactly one branch bonus when a state is selected.
+ if(r.persona.name==="ロボトミーE.G.O::提灯 エシュカ"&&r.skill.name==="強迫性猛襲捕食"){
+  for(let i=0;i<n;i++)flat[i]-=4;
+  if(["morale","confused"].includes(r.manualMentalStateScenario||"normal"))for(let i=0;i<n;i++)flat[i]+=2;
+ }
  return {flat,crit};
 }
 const bad=[];
@@ -148,4 +158,27 @@ for(const r of A.records){
 import assert from "node:assert/strict";
 test("independent oracle matches tool on all 2467 records", () => {
   assert.equal(bad.length, 0, JSON.stringify(bad.slice(0, 5)));
+});
+
+test("core RYU fixed HP damage oracle switches only with Pierce state", () => {
+  const r=A.records.find(x=>x.persona.name==="ロボトミーE.G.O:涙で研ぎ澄まされた剣"&&x.skill.name==="悲痛の宿る剣");
+  r.manualStateScenario="protect";
+  assert.deepEqual(Array.from(A.flatDamage(r).flatDice),[0,0]);
+  r.manualStateScenario="pierce";
+  const expected=oracleFlat(r);
+  const actual=A.flatDamage(r);
+  assert.deepEqual(Array.from(actual.flatDice),expected.flat);
+  assert.deepEqual(expected.flat,[7,7]);
+});
+
+test("Eshka S4 independent oracle separates mutually exclusive morale and confusion branches", () => {
+  const r=A.records.find(x=>x.persona.name==="ロボトミーE.G.O::提灯 エシュカ"&&x.skill.name==="強迫性猛襲捕食");
+  assert.ok(r);
+  for(const [state,expected] of [["normal",[0,0,0,0]],["morale",[2,2,2,2]],["confused",[2,2,2,2]]]){
+    r.manualMentalStateScenario=state;
+    const oracle=oracleFlat(r),actual=A.flatDamage(r);
+    assert.deepEqual(oracle.flat,expected,state+" oracle");
+    assert.deepEqual(Array.from(actual.flatDice),expected,state+" tool");
+    assert.deepEqual(oracle.flat,Array.from(actual.flatDice),state+" oracle differential");
+  }
 });

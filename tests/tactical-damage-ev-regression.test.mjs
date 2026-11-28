@@ -326,9 +326,13 @@ test("crit is gated, AoE is per-target, and no unresolved text remains", () => {
   const ctx = { document }; vm.createContext(ctx);
   vm.runInContext(script + "\nglobalThis.api={records,critRateValue,targetCountValue,formatModifierReason,friendFoe,damageValue};", ctx);
   const fur = ctx.api.records.find(r => r.skill.name === "Furioso-Replica");
-  assert.equal(ctx.api.critRateValue(fur), 1, "breathing/crit persona gets 100% crit");
+  assert.equal(ctx.api.critRateValue(fur), 0, "breathing/crit wording does not imply a 100% rate");
+  element("critRate").value = "100";
+  assert.equal(ctx.api.critRateValue(fur), 1, "explicit 100% input enables critical damage");
   const plain = ctx.api.records.find(r => !/呼吸|クリティカル/.test([r.skill.effect, ...r.skill.dice.map(d => d.effect), r.persona.passive_effect, ...(r.persona.unique_buffs || []).map(b => b.desc)].join(" ")));
-  assert.equal(ctx.api.critRateValue(plain), 0, "no breathing/crit source -> no crit bonus");
+  assert.equal(ctx.api.critRateValue(plain), 1, "the configured global probability applies to every skill regardless of wording");
+  element("critRate").value = "0";
+  assert.equal(ctx.api.critRateValue(plain), 0, "zero global probability disables critical damage");
   assert.equal(ctx.api.targetCountValue(), 1, "AoE is not multiplied by target count");
   assert.ok(ctx.api.records.filter(x => ctx.api.friendFoe(x)).length > 10, "friend/foe effects are detected for annotation");
   for (const r of ctx.api.records) for (const k of ["passCandidates", "effectCandidates"]) for (const x of r[k] || []) {
@@ -342,8 +346,8 @@ test("crit is gated, AoE is per-target, and no unresolved text remains", () => {
   assert.ok((evCell.match(/class="dierow"/g) || []).length === 2, "EV cells render one dierow per die in both modes");
 });
 
-test("crit damage bonuses are applied when breathing/crit source exists", () => {
-  const defaults = { sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+test("crit damage bonuses use the explicit critical probability", () => {
+  const defaults = { critRate: { type: "number", value: "100" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
   const element = id => {
     if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
@@ -484,7 +488,7 @@ test("unresolved positive conditional bonuses are added as maximum candidates", 
   assert.ok(negative && A.candidateValue(negative) < 0 && !A.conditionModifierEnabled(negative), "a negative source with a cap must not become a positive addition");
 });
 
-test("crit cache, target counters and phrase normalization stay consistent", () => {
+test("explicit critical rate, target counters and phrase normalization stay consistent", () => {
   const defaults = { sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
   const element = id => {
@@ -502,9 +506,12 @@ test("crit cache, target counters and phrase normalization stay consistent", () 
   const A = ctx.api;
 
   for (const r of A.records) {
-    const all = [r.skill.effect || "", ...(r.skill.dice || []).map(d => d.effect || ""), r.persona.passive_effect || "", r.persona.passive_always || "", ...(r.persona.unique_buffs || []).map(b => String(b.name) + " " + String(b.desc || ""))].join(" ");
-    assert.equal(A.critRateValue(r), (/呼吸/.test(all) || /クリティカル/.test(all)) ? 1 : 0, "crit cache must not leak across skills: " + r.persona.name + "/" + r.skill.name);
+    assert.equal(A.critRateValue(r), 0, "critical text is not a probability: " + r.persona.name + "/" + r.skill.name);
   }
+  element("critRate").value = "100";
+  assert.equal(A.critRateValue(A.records[0]), 1, "the explicit global rate applies consistently to records");
+  element("critRate").value = "0";
+  assert.equal(A.critRateValue(A.records[0]), 0, "returning to 0% is not cached");
 
   for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther"]) element(id).checked = true;
   const rows = A.records.slice(0, 100);
@@ -541,11 +548,11 @@ test("damage EV follows checkbox changes instead of returning a stale cache", ()
   vm.runInContext(script + "\nglobalThis.api={records,damageValue,dieDamage,matchPowerPerDie,conditionalPerDie};", ctx);
   const A = ctx.api;
   const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
-  assert.equal(A.damageValue(fur), 228);
-  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 228);
+  assert.equal(A.damageValue(fur), 202);
+  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 202);
   for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther"]) element(id).checked = true;
-  assert.equal(A.damageValue(fur), 228, "no d-value/d-count supply means no extra skill power, so damage EV is unchanged");
-  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 228);
+  assert.equal(A.damageValue(fur), 202, "no d-value/d-count supply or assumed critical chance is included");
+  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 202);
   assert.equal(A.conditionalPerDie(fur, 0), 3, "the d-value/d-count conversion has no supply, so only the two match-power bonuses remain");
   assert.equal(A.matchPowerPerDie(fur, 0), 3, "two match-power bonuses (+1 and +2) must not enter the damage EV");
 });
