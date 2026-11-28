@@ -40,6 +40,7 @@ function sources(p){
 function clauses(text){
   return text.split(/(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|戦闘開始時|R開始時|R終了時|敵討伐時|的中時|クリティカル成功時|クリティカル失敗時)[:：])|[。\n]/).filter(Boolean);
 }
+globalThis.__skip=[];
 function derive(p,skill){
   const out=[];
   const ownSkill=skill?[["skill:"+skill.name,norm(skill.effect)],...(skill.dice||[]).map((d,i)=>["dice"+(i+1),norm(d.effect)])]:[];
@@ -51,14 +52,16 @@ function derive(p,skill){
         const before=clause.slice(0,m.index);
         const after=clause.slice(m.index+m[0].length,m.index+m[0].length+20);
         if(/(?:対象|相手|敵|味方)の$/.test(before)||/\d$/.test(before.slice(-1)))continue; // doc 84: direct recipient only
-        if(/次のR|次R/.test(clause))continue; // deferred scope handled separately
+        if(/次のR|次R/.test(clause)){globalThis.__skip.push({why:"nextR",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
         const scope=clause.match(/このスキルが([^、。なら]{1,24})/);
-        if(scope&&!String(skill?.name||"").includes(scope[1]))continue; // decision 4: skill scope
-        if(/攻撃スキルの/.test(clause)&&!/斬撃|貫通|打撃|銃撃/.test(String(skill?.type||"")))continue;
-        if(RESOURCE.test(clause.slice(0,m.index)))continue; // doc 91 (condition part only)
+        if(scope){
+          const other=(p.skills||[]).some(s=>s.name&&s.name!==skill?.name&&scope[1].includes(String(s.name)));
+          if(other)continue; // decision 4: only another named skill is out of scope
+        }
+        if(RESOURCE.test(clause.slice(0,m.index))){globalThis.__skip.push({why:"resource",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
         if(RESOURCE.test(before+clause.slice(0,m.index)))continue; // doc 91
-        if(AFTER.test(clause.slice(0,m.index)))continue; // doc 37
-        if(/を付与|に付与/.test(after))continue; // doc 35
+        if(AFTER.test(clause.slice(0,m.index))){globalThis.__skip.push({why:"after",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
+        if(/を付与|に付与/.test(after)){globalThis.__skip.push({why:"grant",p:p.name,s:skill?.name,clause:clause.slice(0,80)});continue;}
         const plus=Number(m[1]||m[3]||0),minus=Number(m[2]||0);
         const range=Number(m[4]||0),cap=Number(m[5]||0);
         const value=minus?-minus:(cap>plus?cap:(range>plus?Math.floor((plus+range)/2):plus));
@@ -110,5 +113,6 @@ for(const r of ctx.api.records){
   }
 }
 const result={checked,missing,extra,valueBad,samples,all};
+writeFileSync("tmp/match-power-skip.json",JSON.stringify(globalThis.__skip,null,1),"utf8");
 writeFileSync("tmp/match-power-independent.json",JSON.stringify(result,null,1),"utf8");
 console.log(JSON.stringify({checked,missing,extra,valueBad,sampleCount:samples.length}));
