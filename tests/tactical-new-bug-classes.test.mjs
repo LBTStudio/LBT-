@@ -87,7 +87,8 @@ test("conditional skill EV delta is spread over all dice, not just the first", (
 test("no excluded clause leaks into enabled candidates", () => {
   const { ctx } = load();
   const A = ctx.api;
-  const excluded = [/^速度d値/, /^(?:次のR|次R)/, /味方/, /マッチ勝利時[^\u3002]{0,40}固定/, /受ける/, /被ダメージ/, /[%％]/, /回復/, /SAN/];
+  // doc 35: 除外されるのは「味方への威力付与」。味方の数だけ自分を強化する効果は対象外。
+  const excluded = [/^速度d値/, /^(?:次のR|次R)/, /味方(?:に|の)(?:威力|ダメージ量|クリティカル)/, /マッチ勝利時[^\u3002]{0,40}固定/, /受ける/, /被ダメージ/, /[%％]/, /回復/, /SAN/];
   for (const r of A.records) {
     for (const field of ["passCandidates", "effectCandidates"]) {
       for (const x of (r[field] || [])) {
