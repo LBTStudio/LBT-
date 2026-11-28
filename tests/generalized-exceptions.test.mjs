@@ -103,6 +103,15 @@ test("raw-JSON-only audit agrees on all base EVs, deferred bonuses and weapon sc
   assert.equal(r.weapon.average, 1);
 });
 
+test("recipient cross-cutting audit finds no misattributed grants", () => {
+  const root = new URL("..", import.meta.url);
+  const out = execFileSync(process.execPath, ["tools/recipient-audit.mjs"], { cwd: root, encoding: "utf8" });
+  const r = JSON.parse(out);
+  assert.equal(r.applied, 0);
+  assert.equal(r.outsourcedLeaks, 0);
+  assert.ok(r.selfExcludeClauses > 0 && r.outsourcedChecked > 0);
+});
+
 test("next-round effects have their own condition filter", () => {
   for (const r of api.records) {
     const d = api.deferredSkillBonus(r.persona, r.skill);
