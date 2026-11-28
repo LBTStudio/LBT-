@@ -103,6 +103,14 @@ test("raw-JSON-only audit agrees on all base EVs, deferred bonuses and weapon sc
   assert.equal(r.weapon.average, 1);
 });
 
+test("UI condition filters and selected EV agree across all records", () => {
+  const root = new URL("..", import.meta.url);
+  const out = execFileSync(process.execPath, ["tools/ui-filter-consistency-audit.mjs"], { cwd: root, encoding: "utf8" });
+  const r = JSON.parse(out);
+  assert.equal(r.checked, 2467);
+  assert.equal(r.mismatch, 0);
+});
+
 test("recipient cross-cutting audit finds no misattributed grants", () => {
   const root = new URL("..", import.meta.url);
   const out = execFileSync(process.execPath, ["tools/recipient-audit.mjs"], { cwd: root, encoding: "utf8" });
