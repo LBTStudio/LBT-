@@ -73,6 +73,24 @@ test("d値/d数 最大M increases are collected from raw text, including two pre
   }
 });
 
+test("AならB、CならD exclusive branches keep only the later branch", () => {
+  const r1 = find("ロボトミーE.G.O:涙で研ぎ澄まされた剣", "アルカナ・ピアース");
+  assert.equal(r1.manualMatchOffset, 2);
+  assert.equal(candidates(r1).filter(x => x.manualExcluded).length, 1);
+  const r2 = find("南部リウ協会5課フィクサー アニス", "メイド道南部陸式-鼓腹撃壌");
+  assert.equal(r2.manualMatchOffset, 3);
+  assert.equal(candidates(r2).filter(x => x.manualExcluded).length, 1);
+  const r3 = find("南部リウ協会6課フィクサー ハンク", "旋炎体脚");
+  assert.equal(candidates(r3).filter(x => x.manualExcluded && /d値/.test(x.label)).length, 1);
+});
+
+test("conditions phrased with 〜との / 対象と are not treated as recipient changes", () => {
+  const r = find("カジノ警備員 トウテツ", "もしかして…");
+  assert.ok(candidates(r).some(x => x.source === "マッチ威力+2" && x.value === 2));
+  const h = find("南部センク協会4課フィクサー ハムレット", "アタックオフォール");
+  assert.ok(candidates(h).some(x => x.source === "マッチ威力+1" && x.value === 1));
+});
+
 test("raw-JSON-only audit agrees on all base EVs, deferred bonuses and weapon scores", () => {
   const root = new URL("..", import.meta.url);
   const out = execFileSync(process.execPath, ["tools/raw-json-independent-audit.mjs"], { cwd: root, encoding: "utf8" });

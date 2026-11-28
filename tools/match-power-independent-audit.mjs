@@ -25,7 +25,7 @@ const OTHER=/対象の|相手の|敵の|味方の|自分以外|味方全員の|�
 const CONDITION=/なら|ならば|であれば|あれば|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|状態|消費|吸収|死亡|使用時|使用前|マッチ勝利時|マッチ開始時|戦闘開始時|R開始時|攻撃前|クリティカル|敵討伐時|マッチ敗北時|次のR/;
 
 // doc 162: line wraps inside terms are joined before clause parsing.
-function norm(t){return String(t||"").replace(/\s/g,"").replace(/マッ\n?チ威力/g,"マッチ威力");}
+function norm(t){return String(t||"").replace(/\s/g,"").replace(/マッ\n?チ威力/g,"マッチ威力").replace(/(\d)(\d：)/g,"$1。$2");}
 function sources(p){
   const out=[["passive_effect",norm(p.passive_effect)],["passive_always",norm(p.passive_always)],["passives",norm(p.passives)]];
   for(const b of [...(p.unique_buffs||[]),...(p.unique||[])])out.push(["unique:"+b.name,norm(b.desc)]);
@@ -50,10 +50,11 @@ function derive(p,skill){
       for(const m of clause.matchAll(re)){
         const before=clause.slice(0,m.index);
         const after=clause.slice(m.index+m[0].length,m.index+m[0].length+20);
-        if(/(?:対象|相手|敵|味方)の$/.test(before)||/との$/.test(before)||/対象と/.test(before)||/\d$/.test(before.slice(-1)))continue; // doc 38/84: recipient unresolved or direct recipient
-        if(/\d：[^d]/.test(clause))continue; // PDF layout noise
-        if(/\d+ごとにマッチ威力/.test(before)&&!m[5])continue; // per-unit clause: only the capped candidate is kept
+        if(/(?:対象|相手|敵|味方)の$/.test(before)||/\d$/.test(before.slice(-1)))continue; // doc 84: direct recipient only
         if(/次のR|次R/.test(clause))continue; // deferred scope handled separately
+        const scope=clause.match(/このスキルが([^、。なら]{1,24})/);
+        if(scope&&!String(skill?.name||"").includes(scope[1]))continue; // decision 4: skill scope
+        if(/攻撃スキルの/.test(clause)&&!/斬撃|貫通|打撃|銃撃/.test(String(skill?.type||"")))continue;
         if(RESOURCE.test(clause.slice(0,m.index)))continue; // doc 91 (condition part only)
         if(RESOURCE.test(before+clause.slice(0,m.index)))continue; // doc 91
         if(AFTER.test(clause.slice(0,m.index)))continue; // doc 37
@@ -77,7 +78,7 @@ const document={getElementById:id=>(id==="persona-data"||id==="appendix-data")?{
 const ctx={document};vm.createContext(ctx);vm.runInContext(script+"\nglobalThis.api={records};",ctx);
 
 const personasByName=new Map();for(const p of PERSONAS)if(p.name){const a=personasByName.get(p.name)||[];a.push(p);personasByName.set(p.name,a);}
-let checked=0,missing=0,extra=0,valueBad=0;const samples=[];
+let checked=0,missing=0,extra=0,valueBad=0;const samples=[],all=[];
 for(const r of ctx.api.records){
   const tool=(["passCandidates","effectCandidates"]).flatMap(f=>(r[f]||[]).filter(x=>/マッチ威力/.test(String(x.label||""))));
   const toolRolls=(r.dieRows||[]).map(d=>String(d.roll||""));
@@ -93,18 +94,21 @@ for(const r of ctx.api.records){
   // compare value multisets; tool may keep excluded entries in the ledger, so
   // only flag independently derived values missing from the tool.
   for(const x of ind){
-    if(!tool.some(t=>{const v=Number.isFinite(t.value)?t.value:Number(String(t.source||"").match(/最大\s*(\d+)/)?.[1]||0);return v===x.value;})){
+    if(x.value<=0)continue; // doc 190: 加算は正の候補だけ
+    if(!tool.some(t=>{const v=Number.isFinite(t.value)?t.value:(Number(String(t.source||"").match(/最大\s*(\d+)/)?.[1]||0)||Number(String(t.source||"").match(/\+\s*(\d+)/)?.[1]||0));return v===x.value;})){
       missing++;
+      all.push({kind:"missing",p:r.persona.name,s:r.skill.name,x,tool:tool.map(t=>({src:t.source,value:t.value}))});
       if(samples.length<30)samples.push({kind:"missing",p:r.persona.name,s:r.skill.name,x,tool:tool.map(t=>({src:t.source,value:t.value}))});
     }
   }
   for(const t of tool){
     if(Number.isFinite(t.value)&&t.value!==0&&!ind.some(x=>x.value===t.value)){
       extra++;
+      all.push({kind:"extra",p:r.persona.name,s:r.skill.name,t});
       if(samples.length<30)samples.push({kind:"extra",p:r.persona.name,s:r.skill.name,t});
     }
   }
 }
-const result={checked,missing,extra,valueBad,samples};
+const result={checked,missing,extra,valueBad,samples,all};
 writeFileSync("tmp/match-power-independent.json",JSON.stringify(result,null,1),"utf8");
 console.log(JSON.stringify({checked,missing,extra,valueBad,sampleCount:samples.length}));
