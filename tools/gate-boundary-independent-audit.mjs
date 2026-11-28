@@ -58,16 +58,21 @@ function derive(source,context,persona){
  const src=String(source||"").replace(/\s/g,"");
  const ctx=String(context||"").replace(/\s/g,"");
  let bestField=ctx,bestAt=Math.max(0,ctx.indexOf(src)),bestScore=-1;
- for(const field of [...PROV,...rawFields(persona)]){
-  let from=0;
-  while(true){
-   const at=field.indexOf(src,from);
-   if(at<0)break;
-   const win=field.slice(Math.max(0,at-80),at+src.length+20);
-   let s=0;for(let i=0;i<Math.min(30,ctx.length,win.length);i++){if(ctx[i]===win[i])s++;else break;}
-   if(s>bestScore){bestScore=s;bestField=field;bestAt=at;}
-   from=at+1;
+ const pools=[PROV.filter(f=>f.includes(src)),rawFields(persona).filter(f=>f.includes(src))];
+ for(const [pi,pool] of pools.entries()){
+  for(const field of pool){
+   let from=0;
+   while(true){
+    const at=field.indexOf(src,from);
+    if(at<0)break;
+    const win=field.slice(Math.max(0,at-80),at+src.length+20);
+    let s=0;for(let i=0;i<Math.min(30,ctx.length,win.length);i++){if(ctx[i]===win[i])s++;else break;}
+    const score=s+(pi===0?1000:0)-Math.min(200,field.length/10);
+    if(score>bestScore){bestScore=score;bestField=field;bestAt=at;}
+    from=at+1;
+   }
   }
+  if(bestField!==ctx)break;
  }
  const field=bestField,at=bestAt;
  const clauseStart=Math.max(0,field.lastIndexOf("。",at-1)+1,field.lastIndexOf("\n",at-1)+1);
