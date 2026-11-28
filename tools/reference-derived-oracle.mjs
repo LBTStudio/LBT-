@@ -28,7 +28,7 @@ function clauses(text){
     .replace(/(ダメージ量\s*(?:\+|＋|増加)\s*\d)\n(?=を?得る)/g,"$1。")
     .replace(/\n/g,"")
     .replace(/[（(]\s*最大\s*\n\s*(\d+)\s*[）)]/g,"（最大$1）")
-    .replace(/[（(]\s*最大\s*(\d+)\s*[）)]/g,"（最大$1）");
+    .replace(/[（(]\s*最大\s*(\d+)\s*[）)]/g,"（最大$1）").replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"")
   const re=new RegExp("(?=(?:"+TIMING+")[:：])|[。\\u000A]");
   return joined.split(re).map(x=>x.trim()).filter(Boolean);
 }
@@ -62,7 +62,7 @@ function flatFromClause(raw){
      /味方のダメージ量/.test(String(raw)))return 0;
   const original=String(raw);
   // doc 81 + 162: 「1ごとにダメージ量+1\n3以上なら」を +1 と条件 3以上なら に分離
-  let c=String(raw).replace(/(ダメージ量\s*\+\s*\d)(\d)(?=以上)/g,"$1 $2");
+  let c=String(raw).replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(/(ダメージ量\s*\+\s*\d)(\d)(?=以上)/g,"$1 $2");
   // doc 35: クリティカル成功時に味方へ与えるダメージは除外
   // doc 22/57: 次Rに得る効果は除外
   // doc 58: 割合 (+N%) は加算しない（同句節の確定値は残す）
