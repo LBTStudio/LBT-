@@ -21,8 +21,8 @@ function load() {
   };
   const ctx = { document };
   vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,flatDamage};", ctx);
-  return ctx.api;
+  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,deferredSkillBonus,conditionModifierEnabled};", ctx);
+  return Object.assign(ctx.api,{element});
 }
 
 const api = load();
@@ -101,6 +101,21 @@ test("raw-JSON-only audit agrees on all base EVs, deferred bonuses and weapon sc
   assert.deepEqual(r.weapon.scores, [-2, -2, 3, -1, -1, 4, 0, 0, 5]);
   assert.equal(r.weapon.sum, 6);
   assert.equal(r.weapon.average, 1);
+});
+
+test("next-round effects have their own condition filter", () => {
+  for (const r of api.records) {
+    const d = api.deferredSkillBonus(r.persona, r.skill);
+    if (!d.candidates.length) continue;
+    const c = d.candidates[0];
+    assert.ok(c.conditionCategories.includes("deferred"));
+    assert.equal(api.conditionModifierEnabled(c), true);
+    api.element("condDeferred").checked = false;
+    assert.equal(api.conditionModifierEnabled(c), false);
+    api.element("condDeferred").checked = true;
+    return;
+  }
+  assert.fail("no deferred candidate found");
 });
 
 test("raw-JSON match-power audit finds no missing or extra candidates", () => {

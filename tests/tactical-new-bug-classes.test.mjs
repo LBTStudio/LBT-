@@ -23,6 +23,7 @@ const defaults = {
   condTargetType: { type: "checkbox", checked: true },
   condTargetAffiliation: { type: "checkbox", checked: true },
   condTrigger: { type: "checkbox", checked: true },
+    condDeferred: { type: "checkbox", checked: true },
   condOther: { type: "checkbox", checked: true }
 };
 

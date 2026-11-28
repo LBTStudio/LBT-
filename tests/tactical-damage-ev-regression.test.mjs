@@ -419,7 +419,7 @@ test("attainable buff thresholds resolve while unrelated clauses stay unresolved
   assert.equal(grant.unresolved, false);
   assert.equal(grant.conditional, true);
 
-  for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther"]) element(id).checked = true;
+  for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther", "condDeferred"]) element(id).checked = true;
   assert.ok(A.conditionModifierEnabled(grant), "the resolved candidate is applied when the condition checkbox is on");
   assert.ok(A.conditionalPerDie(fur, 0) >= 1, "the +1 reaches the die EV");
 
@@ -466,7 +466,7 @@ test("unresolved positive conditional bonuses are added as maximum candidates", 
   const ctx = { document }; vm.createContext(ctx);
   vm.runInContext(script + "\nglobalThis.api={records,conditionModifierEnabled,candidateValue,conditionalPerDie};", ctx);
   const A = ctx.api;
-  for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther"]) element(id).checked = true;
+  for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther", "condDeferred"]) element(id).checked = true;
 
   let newlyEnabled = 0;
   for (const r of A.records) for (const field of ["passCandidates", "effectCandidates"]) for (const x of (r[field] || [])) {
@@ -507,7 +507,7 @@ test("crit cache, target counters and phrase normalization stay consistent", () 
     assert.equal(A.critRateValue(r), (/呼吸/.test(all) || /クリティカル/.test(all)) ? 1 : 0, "crit cache must not leak across skills: " + r.persona.name + "/" + r.skill.name);
   }
 
-  for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther"]) element(id).checked = true;
+  for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther", "condDeferred"]) element(id).checked = true;
   const rows = A.records.slice(0, 100);
   let cand = 0, applied = 0;
   for (const r of rows) for (const [field, toggle] of [["passCandidates", "includePassive"], ["effectCandidates", "includeEffect"]]) for (const x of (r[field] || [])) {
@@ -544,7 +544,7 @@ test("damage EV follows checkbox changes instead of returning a stale cache", ()
   const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
   assert.equal(A.damageValue(fur), 228);
   assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 228);
-  for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther"]) element(id).checked = true;
+  for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther", "condDeferred"]) element(id).checked = true;
   assert.equal(A.damageValue(fur), 228, "no d-value/d-count supply means no extra skill power, so damage EV is unchanged");
   assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 228);
   assert.equal(A.conditionalPerDie(fur, 0), 3, "the d-value/d-count conversion has no supply, so only the two match-power bonuses remain");
@@ -567,7 +567,7 @@ test("a per-N consumption bonus uses the stated consumption cap", () => {
   const ctx = { document }; vm.createContext(ctx);
   vm.runInContext(script + "\nglobalThis.api={records,conditionalPerDie,candidateValue};", ctx);
   const A = ctx.api;
-  for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther"]) element(id).checked = true;
+  for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther", "condDeferred"]) element(id).checked = true;
   const r = A.records.find(x => x.skill.name === "アルカナ・ティアー・アンド・ピアース");
   assert.ok(r, "the derived tear skill exists");
   const consumption = r.effectCandidates.find(x => /消費した深い涙5ごとに/.test(String(x.context || "")));
