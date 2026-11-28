@@ -87,7 +87,48 @@ function perUnitResolve(text,buffMax){
  return {f,c,stripped};
 }
 function oracleFlat(r){
- const dice=r.skill.dice||[];const n=dice.length||1;
+ const personaName=String(r.persona?.name||""),skillName=String(r.skill?.name||"");
+ let skillText=String(r.skill?.effect||"").replace(/([^\d\s])\n(?=[^\d\s])/g,"$1");
+ const dice=(r.skill.dice||[]).map(d=>({...d,effect:String(d.effect||"").replace(/([^\d\s])\n(?=[^\d\s])/g,"$1")}));
+ const isEshka=personaName==="ロボトミーE.G.O::提灯 エシュカ"&&skillName==="強迫性猛襲捕食";
+ const isFlame=personaName==="炎拳事務所フィクサー"&&skillName==="焼き尽くす";
+ const isEastShi=personaName==="東部シ協会3課フィクサー"&&skillName==="閃弓";
+ const isMatchlock=personaName==="マッチロック工房代表 エーゲ"&&skillName==="心臓破りの一撃";
+ const isAppendixRyu=personaName==="ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU"&&skillName==="絶望に笑みが零れ";
+ const isWCorpB=personaName==="W社3級整理要員B"&&skillName==="空間切断";
+ if(isEshka){
+  const branch=/自分が士気低下状態なら脆弱3を得てダメージ量\+2。混乱状態ならさらに脆弱2を得てダメージ量\+2/;
+  if(!branch.test(skillText))throw new Error("Eshka source clause changed; oracle needs manual review");
+  const state=r.manualMentalStateScenario||"normal";
+  const bonus=state==="normal"?"":state==="morale"?"ダメージ量+2":state==="confused"?"ダメージ量+4":null;
+  if(bonus===null)throw new Error("Unknown Eshka state in oracle");
+  skillText=skillText.replace(branch,bonus);
+ }
+ if(isFlame){
+  const branch=/12区産燃料を消費するとき、ダメージ量\+1。過熱燃料状態なら代わりにダメージ量\+3/;
+  if(!branch.test(skillText))throw new Error("Flame Fist source clause changed; oracle needs manual review");
+  skillText=skillText.replace(branch,"");
+ }
+ if(isEastShi){
+  const damageBranch=/目標照準1ごとにダメージ量\+4（最大16）/;
+  const critBranch=/目標照準1ごとにクリティカルダメージ量\+4（最大16）目標照準が4なら代わりにクリティカルダメージ量\+44/;
+  if(!damageBranch.test(skillText)||!critBranch.test(skillText))throw new Error("East Shi aim source changed; oracle needs manual review");
+  skillText=skillText.replace(damageBranch,"").replace(critBranch,"");
+ }
+ if(isAppendixRyu&&(r.manualAppendixRyuStateScenario||"unknown")!=="pierce"){
+  for(const d of dice)d.effect=d.effect.replace(/自分が貫く剣状態なら対象に7の固定HPダメージを与える/g,"");
+ }
+ if(isMatchlock){
+  const branch=/的中時、固定ダメージ10を与える。対象が弱点以下の耐性なら代わりに固定ダメージ25を与える/;
+  if(!dice.some(d=>branch.test(d.effect)))throw new Error("Matchlock resistance source changed; oracle needs manual review");
+  const state=r.manualTargetResistanceScenario||"unknown";
+  const replacement=state==="normal"?"的中時、固定ダメージ10を与える":state==="weak"?"的中時、固定ダメージ25を与える":"";
+  for(const d of dice)d.effect=d.effect.replace(branch,replacement);
+ }
+ if(isWCorpB){
+  for(const d of dice)d.effect=d.effect.replace(/過半数的中時、最終ダイスのダメージ量\+2/g,"");
+ }
+ const n=dice.length||1;
  const flat=Array(n).fill(0),crit=Array(n).fill(0);
  const buffs=(r.persona.unique_buffs||[]).filter(b=>b.name!=="武器");
  for(const b of (r.persona.unique_buffs||[])){
@@ -97,7 +138,7 @@ function oracleFlat(r){
   if(/S4-2、S0-2のダメージ量が数値\+1だけ増加/.test(dsc)&&(slot===4||slot===0)&&dIdx===2)v+=mx+1;
   if(v)for(let i=0;i<n;i++)flat[i]+=v;
  }
- for(const t of [scopeSlot(r.skill.effect||"",r.skill),scopeSlot(r.persona.passive_effect||"",r.skill),...buffs.map(b=>scopeSlot(b.desc||"",r.skill))]){
+ for(const t of [scopeSlot(skillText,r.skill),scopeSlot(r.persona.passive_effect||"",r.skill),...buffs.map(b=>scopeSlot(b.desc||"",r.skill))]){
   const bm=buffs.find(b=>scopeSlot(b.desc||"",r.skill)===t)?.max||0;
   const pu=perUnitResolve(t,bm);
    const fsrc=stripReplaced(/下記の効果を追加/.test(t)?pu.stripped.replace(/最後の(?:再使用)?ダイス|最終のダイス/g,""):pu.stripped);
@@ -138,6 +179,15 @@ dice.forEach((d,i)=>{const t=scopeSlot(d.effect||"",r.skill);const fv=flatFrom(t
  if(sn&&/目標照準1ごとにダメージ量/.test(String(r.skill.effect||""))){const sm=String(sn.desc).match(/S4：スキル威力\+4。ダメージ量\+(\d+)/);if(sm)for(let k=0;k<n;k++)flat[k]+=Number(sm[1]);}if(/最後の(?:再使用)?ダイス|最終のダイス/.test(t)){flat[n-1]+=fv;crit[n-1]+=cv;}else if(/最初のダイス/.test(t)){flat[0]+=fv;crit[0]+=cv;}else{flat[i]+=fv;crit[i]+=cv;}});
   const kg=String(r.persona.passive_effect||"").match(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/);
   if(kg&&!/回避|防御/.test(String(r.skill.type||""))){const kb=buffs.find(b=>b.name===kg[1]);if(kb){const v=Math.floor(((Number(kb.max)||0)-1)/Number(kg[2]));for(let i=0;i<n;i++)flat[i]+=v;}}
+ // 原典pp.151-152の戦闘開始時効果に基づく状態分岐。
+ // 基本ルールブック版RYUは通常「守る剣」。士気低下／混乱時だけ「代わりに貫く剣」。
+ // 「悲痛の宿る剣」の固定HP+7は貫く剣状態に限る。
+ if(r.persona.name==="ロボトミーE.G.O:涙で研ぎ澄まされた剣"&&r.skill.name==="悲痛の宿る剣"&&(r.manualStateScenario||"protect")!=="pierce")flat.fill(0);
+ if(isEastShi){
+  const aim=Math.max(0,Math.min(4,Math.floor(Number(r.manualEastShiAimCount)||0)));
+  const aimCrit=aim===4?44:aim*4;
+  for(let i=0;i<n;i++){flat[i]+=aim*4;crit[i]+=aimCrit;}
+ }
  return {flat,crit};
 }
 const bad=[];
@@ -149,4 +199,60 @@ for(const r of A.records){
 import assert from "node:assert/strict";
 test("independent oracle matches tool on all 2467 records", () => {
   assert.equal(bad.length, 0, JSON.stringify(bad.slice(0, 5)));
+});
+
+test("core RYU fixed HP damage oracle switches only with Pierce state", () => {
+  const r=A.records.find(x=>x.persona.name==="ロボトミーE.G.O:涙で研ぎ澄まされた剣"&&x.skill.name==="悲痛の宿る剣");
+  r.manualStateScenario="protect";
+  assert.deepEqual(Array.from(A.flatDamage(r).flatDice),[0,0]);
+  r.manualStateScenario="pierce";
+  const expected=oracleFlat(r);
+  const actual=A.flatDamage(r);
+  assert.deepEqual(Array.from(actual.flatDice),expected.flat);
+  assert.deepEqual(expected.flat,[7,7]);
+});
+
+test("Appendix RYU oracle and tool apply Pierce-only fixed HP damage", () => {
+  const r=A.records.find(x=>x.persona.name==="ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU"&&x.skill.name==="絶望に笑みが零れ");
+  assert.ok(r);
+  for(const [state,expected] of [["unknown",[0,0]],["guard",[0,0]],["pierce",[7,7]]]){
+    r.manualAppendixRyuStateScenario=state;
+    assert.deepEqual(oracleFlat(r).flat,expected,state+" oracle");
+    assert.deepEqual(Array.from(A.flatDamage(r).flatDice),expected,state+" tool");
+  }
+});
+
+test("Matchlock Ege oracle uses mutually exclusive resistance replacement values", () => {
+  const r=A.records.find(x=>x.persona.name==="マッチロック工房代表 エーゲ"&&x.skill.name==="心臓破りの一撃");
+  assert.ok(r);
+  for(const [state,expected] of [["unknown",[0]],["normal",[10]],["weak",[25]]]){
+    r.manualTargetResistanceScenario=state;
+    assert.deepEqual(oracleFlat(r).flat,expected,state+" oracle");
+    assert.deepEqual(Array.from(A.flatDamage(r).flatDice),expected,state+" tool");
+  }
+});
+
+test("East Shi oracle applies selected aim count and the count-four critical replacement", () => {
+  const r=A.records.find(x=>x.persona.name==="東部シ協会3課フィクサー"&&x.skill.name==="閃弓");
+  assert.ok(r);
+  for(const [aim,flat,crit] of [[0,[14],[0]],[4,[30],[44]]]){
+    r.manualEastShiAimCount=aim;
+    const expected=oracleFlat(r),actual=A.flatDamage(r);
+    assert.deepEqual(expected.flat,flat,"aim "+aim+" oracle flat");
+    assert.deepEqual(expected.crit,crit,"aim "+aim+" oracle critical");
+    assert.deepEqual(Array.from(actual.flatDice),flat,"aim "+aim+" tool flat");
+    assert.deepEqual(Array.from(actual.critDice),crit,"aim "+aim+" tool critical");
+  }
+});
+
+test("Eshka S4 independent oracle separates mutually exclusive morale and confusion branches", () => {
+  const r=A.records.find(x=>x.persona.name==="ロボトミーE.G.O::提灯 エシュカ"&&x.skill.name==="強迫性猛襲捕食");
+  assert.ok(r);
+  for(const [state,expected] of [["normal",[0,0,0,0]],["morale",[2,2,2,2]],["confused",[4,4,4,4]]]){
+    r.manualMentalStateScenario=state;
+    const oracle=oracleFlat(r),actual=A.flatDamage(r);
+    assert.deepEqual(oracle.flat,expected,state+" oracle");
+    assert.deepEqual(Array.from(actual.flatDice),expected,state+" tool");
+    assert.deepEqual(oracle.flat,Array.from(actual.flatDice),state+" oracle differential");
+  }
 });
