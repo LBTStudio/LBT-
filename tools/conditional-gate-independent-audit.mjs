@@ -29,11 +29,43 @@ function rawTexts(p){
 // doc 37/38/84/188-193.
 const AFTER=/マッチ勝利時|マッチ敗北時|攻撃後|的中時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時/; // doc 36: 勝利時は加算可、敗北時は事後
 const UNRESOLVED=/(?:ランダムな|最も[^。]{0,16}|前方の|後方の|両隣の|[^。]{0,8}名に|味方の数だけ)[^。]{0,20}(?:味方|キャラクター|人格)/;
-function expectedGate(raw,x){
+// 原典の見出し（スキルN／パッシブN／発動条件／効果／名称／ステータス欄）を
+// 分割キーにして、連結された生JSONの本文を句単位へ戻す（doc 153-160 / 69）。
+const HEADING=/スキル[0-9０-９]|パッシブ[0-9０-９]|発動条件|常時発動|効果|名称|HP[0-9０-９]+SAN[0-9０-９]+|\[[^\]]{1,30}\]/g;
+function rawFields(p){
+ const out=[];
+ const add=(label,t)=>{const s=String(t||"").replace(/\s/g,"");if(s)out.push({label,text:s});};
+ add("passive_effect",p.passive_effect);add("passive_always",p.passive_always);add("passives",p.passives);
+ for(const b of [...(p.unique_buffs||[]),...(p.unique||[])])add("buff:"+b.name,b.desc);
+ for(const s of (p.skills||[])){add("skill:"+s.name,s.effect);for(const d of (s.dice||[]))add("dice:"+s.name,d.effect);}
+ return out;
+}
+function rawClause(p,x){
+ const src=String(x.source||"").replace(/\s/g,"");
+ const ctx=String(x.context||"").replace(/\s/g,"");
+ let best="",score=-1;
+ for(const f of rawFields(p)){
+  if(!f.text.includes(src))continue;
+  // 候補文脈との一致度で親フィールドを特定（同名句の重複対策）。
+  let common=0;for(let i=0;i<Math.min(40,ctx.length,f.text.length);i++){if(ctx[i]===f.text[i])common++;else break;}
+  if(common>score){score=common;best=f.text;}
+ }
+ if(!best)return ctx;
+ const cuts=[0];
+ for(const m of best.matchAll(HEADING))cuts.push(m.index);
+ cuts.push(best.length);cuts.sort((a,b)=>a-b);
+ const at=best.indexOf(src);
+ for(let i=0;i<cuts.length-1;i++){
+  if(at>=cuts[i]&&at<cuts[i+1])return best.slice(cuts[i],cuts[i+1]);
+ }
+ return ctx;
+}
+function expectedGate(raw,x,persona){
   const src=String(x.source||"").replace(/\s/g,"");
   const ctx=String(x.context||"").replace(/\s/g,"");
-  const parts=(raw.includes(ctx)&&ctx.length>8?ctx:raw).split(/(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時)[:：])|[。]/).filter(Boolean);
-  const clause=parts.find(t=>t.includes(src))||ctx;
+  const base=rawClause(persona||{},x);
+  const parts=base.split(/(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時)[:：])|[。]/).filter(Boolean);
+  const clause=parts.find(t=>t.includes(src))||base;
   const at=clause.indexOf(src),before=at<0?clause:clause.slice(0,at),after=at<0?"":clause.slice(at+src.length);
   if(AFTER.test(ctx)){globalThis.__gr='after';return false;}
   if(at>=0&&/(?:を|に)付与/.test(after.slice(0,8))){globalThis.__gr='grant';return false;}
@@ -60,7 +92,7 @@ for(const r of ctx.api.records){
   for(const field of ["passCandidates","effectCandidates"])for(const x of (r[field]||[])){
     if(!x.conditional)continue;
     checked++;
-    globalThis.__gr='';const want=expectedGate(raw,x);const reason=globalThis.__gr;
+    globalThis.__gr='';const want=expectedGate(raw,x,r.persona);const reason=globalThis.__gr;
     const got=!!ctx.api.conditionModifierEnabled(x);
     // candidates with non-finite non-positive value are never applied (ref 190/193)
     const valueOk=ctx.api.candidateValue(x)>0;
