@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import vm from "node:vm";
 import test from "node:test";
 
@@ -20,7 +21,7 @@ function load() {
   };
   const ctx = { document };
   vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,flatDamage};", ctx);
   return ctx.api;
 }
 
@@ -28,10 +29,17 @@ const api = load();
 const find = (p, s) => api.records.find(r => r.persona.name === p && r.skill.name === s);
 const candidates = r => [...(r?.effectCandidates || []), ...(r?.passCandidates || [])];
 
-test("hardcoded MANUAL_* exception tables are gone", () => {
+test("hardcoded MANUAL_* exception tables and persona-name branches are gone", () => {
   for (const name of ["MANUAL_DEFERRED", "MANUAL_DICE_CANDIDATES", "MANUAL_STATE_EXCLUSIONS"]) {
     assert.ok(!html.includes(name), `${name} still hardcodes exceptions`);
   }
+  assert.ok(!/r\.persona\?\.name===/.test(html), "persona-specific branch still hardcodes an exception");
+});
+
+test("replacement-before clause is excluded by shared scaling pattern", () => {
+  const r = api.records.find(x => x.persona.name === "蜘蛛の巣 親指の親方" && x.skill.name === "失せろ！");
+  assert.ok(r);
+  assert.deepEqual(Array.from(api.flatDamage(r).flatDice), [10, 10]);
 });
 
 test("cross-skill deferred bonuses are collected by the source attribute", () => {
@@ -63,6 +71,18 @@ test("d値/d数 最大M increases are collected from raw text, including two pre
     assert.equal(hits.length, 1, `${p}/${s}: ${label}+${value} missing`);
     assert.equal(!!hits[0].diceCount, label === "d数");
   }
+});
+
+test("raw-JSON-only audit agrees on all base EVs, deferred bonuses and weapon scores", () => {
+  const root = new URL("..", import.meta.url);
+  const out = execFileSync(process.execPath, ["tools/raw-json-independent-audit.mjs"], { cwd: root, encoding: "utf8" });
+  const r = JSON.parse(out);
+  assert.equal(r.baseChecked, 2467);
+  assert.equal(r.skipUnparsedRoll, 0);
+  assert.equal(r.mismatch, 0);
+  assert.deepEqual(r.weapon.scores, [-2, -2, 3, -1, -1, 4, 0, 0, 5]);
+  assert.equal(r.weapon.sum, 6);
+  assert.equal(r.weapon.average, 1);
 });
 
 test("代わりに exclusive branches exclude opposite match-power candidates", () => {
