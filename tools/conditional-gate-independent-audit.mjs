@@ -27,13 +27,16 @@ function rawTexts(p){
 
 // Derive expected enabled flag from the raw clause (verbatim context from raw JSON).
 // doc 37/38/84/188-193.
-const AFTER=/マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時/;
+const AFTER=/マッチ勝利時|マッチ敗北時|攻撃後|的中時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時/;
 const UNRESOLVED=/(?:ランダムな|最も[^。]{0,16}|前方の|後方の|両隣の|[^。]{0,8}名に|味方の数だけ)[^。]{0,20}(?:味方|キャラクター|人格)/;
 function expectedGate(raw,x){
   const src=String(x.source||"").replace(/\s/g,"");
   const ctx=String(x.context||"").replace(/\s/g,"");
-  const clause=raw.includes(ctx)&&ctx.length>8?ctx:(()=>{const at=raw.indexOf(src);return at<0?ctx:raw.slice(Math.max(0,raw.lastIndexOf("。",at-1)+1),at+src.length+60);})();
+  const parts=(raw.includes(ctx)&&ctx.length>8?ctx:raw).split(/(?=(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時)[:：])|[。]/).filter(Boolean);
+  const clause=parts.find(t=>t.includes(src))||ctx;
   const at=clause.indexOf(src),before=at<0?clause:clause.slice(0,at),after=at<0?"":clause.slice(at+src.length);
+  if(AFTER.test(ctx.slice(0,Math.max(0,ctx.indexOf(src)))))return false;
+  if(/次のR|次R/.test(before))return true; // 裁定1: 次R効果は独立フィルタの条件付き候補
   if(AFTER.test(before))return false;
   if(/(?:を|に)付与/.test(after.slice(0,8)))return false;
   if(/(?:対象|相手|敵)の(?:マッチ威力|威力|スキル威力)/.test(before))return false;
@@ -49,7 +52,7 @@ function expectedGate(raw,x){
 
 const script=html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
 const els=new Map();
-const el=id=>{if(!els.has(id))els.set(id,{id,type:"text",value:"",checked:["includePassive","includeEffect","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","condTrigger","condOther"].includes(id),textContent:"",innerHTML:"",hidden:false,nextElementSibling:{textContent:""},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},dataset:{}});return els.get(id);};
+const el=id=>{if(!els.has(id))els.set(id,{id,type:"text",value:"",checked:["includePassive","includeEffect","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","condTrigger","condOther","condDeferred"].includes(id),textContent:"",innerHTML:"",hidden:false,nextElementSibling:{textContent:""},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},dataset:{}});return els.get(id);};
 const document={getElementById:id=>(id==="persona-data"||id==="appendix-data")?{textContent:html.match(new RegExp('<script id="'+id+'" type="application\\/json">([\\s\\S]*?)<\\/script>'))[1]}:el(id),querySelector:s=>el(s.replace(/^#/,"")),querySelectorAll:()=>[],createElement:()=>({click(){}})};
 const ctx={document};vm.createContext(ctx);
 vm.runInContext(script+"\nglobalThis.api={records,conditionModifierEnabled,candidateValue};",ctx);
