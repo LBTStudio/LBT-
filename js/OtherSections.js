@@ -8187,7 +8187,7 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
     const diagnostic = formulaDiagnostics(formula);
     const name = String(formula.name || "").trim();
     const expr = String(formula.expr || "");
-    const effective = name ? (resolvedByName.get(name)?.expr || normalizeFormulaExpr(expr)) : "";
+    const effective = !diagnostic && name ? (resolvedByName.get(name)?.expr || normalizeFormulaExpr(expr)) : "";
     const replacesBuiltin = DEFAULT_FMLs.some((builtin) => builtin.name === name);
     return h("article", { key: formula.id, className: "formula-custom-card" },
       h("header", { className: "formula-custom-card-head" },
@@ -8217,7 +8217,7 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
       ),
       h("div", { className: "formula-effective-preview" },
         h("span", null, "出力される式"),
-        h("code", null, effective || "名前と式を入力すると表示されます")
+        h("code", null, diagnostic ? "入力を修正すると実際の式を表示します" : effective || "名前と式を入力すると表示されます")
       ),
       h("details", { className: "formula-reference-disclosure" },
         h("summary", null, "参照項目を式へ追加"),
@@ -8248,7 +8248,7 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
     ),
     h("div", { className: "formula-scope-note" },
       h("strong", null, "保存範囲"),
-      h("p", null, "カスタム代入式は装備中の人格のビルドに保存されます。組込式の上書き・非表示は、このキャラクター全体に適用されます。入力内容は自動保存されます。")
+      h("p", null, state.personaSrc && state.personaMode != null && state.personaNo != null ? `カスタム代入式は装備中の「${state.personaSrc.name || "人格"}」のビルドに保存されます。組込式の上書き・非表示は、このキャラクター全体に適用されます。入力内容は自動保存されます。` : "現在、人格が装備されていません。カスタム代入式は人格切替時に初期化されるため、先に人格を装備してから登録してください。組込式の調整はこのまま行えます。")
     ),
     h("section", { className: "formula-editor-section", "aria-labelledby": "formula-builtin-heading" },
       h("div", { className: "formula-editor-section-head" },
