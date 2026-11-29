@@ -93,7 +93,14 @@ test("AならB、CならD exclusive branches keep only the later branch", () => 
   assert.equal(r2.manualMatchOffset, 3);
   assert.equal(candidates(r2).filter(x => x.manualExcluded).length, 1);
   const r3 = find("南部リウ協会6課フィクサー ハンク", "旋炎体脚");
-  assert.equal(candidates(r3).filter(x => x.manualExcluded && /d値/.test(x.label)).length, 1);
+  const hankDValues = candidates(r3).filter(x => /d値/.test(x.label));
+  const matchDValue = hankDValues.find(x => x.source === "マッチd値+1");
+  const skillDValue = hankDValues.find(x => x.source === "スキルd値+1");
+  assert.ok(matchDValue, "感情レベル2〜3の分岐にあるマッチd値+1を検出する");
+  assert.ok(skillDValue, "感情レベル4以上の代替分岐にあるスキルd値+1を検出する");
+  assert.equal(matchDValue.manualExcluded, true, "「代わりに」以降が成立する場合、先行するマッチd値は排他として除外する");
+  assert.notEqual(skillDValue.manualExcluded, true, "後段のスキルd値+1は成立条件に応じて残す");
+  assert.equal(hankDValues.filter(x => x.manualExcluded && /d値/.test(x.label)).length, 1);
 });
 
 test("conditions phrased with 〜との / 対象と are not treated as recipient changes", () => {
