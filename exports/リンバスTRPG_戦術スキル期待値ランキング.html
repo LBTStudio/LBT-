@@ -876,7 +876,7 @@ function passiveBonus(persona,skill){
  const selfText=[persona.passive_effect,persona.passive_always,persona.passives].filter(Boolean).join("。").replace(/\s/g,"");
  for(const u of [...(persona.unique_buffs||[]),...(persona.unique||[])]){
   const esc=String(u.name||"").replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
-  const outsourced=esc&&new RegExp("(?:自分を除く|自分以外|自分を含まない)[^。]{0,60}味方[^。]{0,80}"+esc+"[^。]{0,20}付与").test(selfText);
+  const outsourced=esc&&new RegExp("(?:自分を除く|自分以外|自分を含まない)[^。]{0,60}(?:味方|キャラクター|対象|敵)[^。]{0,80}"+esc+"[^。]{0,20}付与").test(selfText);
   if(outsourced)continue;
   chunks.push({label:`固有バフ:${u.name||"名称不明"}`,text:scopeSlotText(uniqueEffectText(u),skill),forceConditional:true});
  }
