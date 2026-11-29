@@ -8149,7 +8149,7 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
     const hidden = bov[formula.name] === null;
     const value = overridden ? bov[formula.name] : formula.expr;
     const effective = resolvedByName.get(formula.name)?.expr || "";
-    return h("article", { key: formula.name, className: "formula-builtin-card settings-builtin-formula-row" },
+    return h("article", { key: formula.name, className: "formula-builtin-card" },
       h("div", { className: "formula-builtin-head" },
         h("div", { className: "formula-builtin-title" },
           h("span", { className: "badge settings-builtin-formula-name" }, formula.name),
@@ -8162,7 +8162,7 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
         : h("label", { className: "formula-field" },
             h("span", null, "基本式"),
             h("textarea", {
-              className: "input formula-expression-input settings-builtin-formula-expression",
+              className: "input formula-expression-input",
               "aria-label": `${formula.name}の基本式`,
               rows: 2,
               spellCheck: false,
