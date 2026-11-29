@@ -47,11 +47,37 @@ test("experimental raw-context boundary audit reports incomplete coverage withou
     "manual general-rule candidates must be separated only when their exact skill source phrase is present");
   assert.ok(report.manualRuleSamples.every(x => x.candidateFlags.afterResolution === false && x.candidateFlags.excludedRecipient === false && x.candidateFlags.recipientUnresolved === false),
     "the five manual d-count/d-value applications must not hide timing or recipient flags");
+  assert.deepEqual(summary.candidateGeneration, report.candidateGeneration);
+  assert.deepEqual(report.candidateGeneration, {
+    kindMods: report.matchedByContextForm.local + report.matchedByContextForm.localNormalized,
+    coexistingMatchPower: report.matchedByContextForm.helperWholePrefix,
+    supplementMatchPower: report.matchedByContextForm.helperClausePrefix,
+    manualDefinition: summary.manualRuleCandidates
+  });
+  assert.equal(Object.values(report.candidateGeneration).reduce((sum, count) => sum + count, 0), summary.gateCandidates,
+    "all numeric conditional candidates must be assigned to exactly one production generation path");
+  assert.deepEqual(report.boundaryMismatchesByGeneration, {
+    kindMods: { afterResolution: 0, excludedRecipient: 0, recipientUnresolved: 0 },
+    coexistingMatchPower: { afterResolution: 0, excludedRecipient: 0, recipientUnresolved: 0 },
+    supplementMatchPower: { afterResolution: 0, excludedRecipient: 0, recipientUnresolved: 0 }
+  });
+  assert.deepEqual(report.manualRuleBoundaryValidation, {
+    checked: 5, exactSkillSource: 5, actionTimingOnly: 5, clearStoredFlags: 5,
+    noAfterResolutionCue: 5, noExcludedRecipientCue: 5, statedCapMatchesValue: 5
+  });
+  assert.equal(summary.candidateGeneration.kindMods, 2185);
+  assert.equal(summary.candidateGeneration.coexistingMatchPower, 12);
+  assert.equal(summary.candidateGeneration.supplementMatchPower, 26);
+  assert.equal(summary.candidateGeneration.manualDefinition, 5);
+  assert.ok(report.candidateGenerationSamples.kindMods.length > 0);
+  assert.ok(report.candidateGenerationSamples.coexistingMatchPower.length > 0);
+  assert.ok(report.candidateGenerationSamples.supplementMatchPower.length > 0);
   assert.ok(report.structuralSamples.every(x => !String(x.ctx || "").trim() && /^「[^」]+」に変更$/.test(String(x.src || ""))),
     "only evidence-backed skill replacement phrases belong in the structural bucket");
 
-  // Deliberately do not assert zero mismatches or zero unmatched. This is a diagnostic,
-  // not a gate: its remaining context gaps must stay visible until source evidence resolves them.
+  // These assertions gate the independently reconstructed numeric candidate set.
+  // The separately enumerated manual rules and structural transitions remain visible,
+  // and full source-row hand review of all 2,467 ranking records is still a separate task.
   console.log("INDEPENDENT_GATE_CONTEXT_DIAGNOSTIC " + JSON.stringify(summary));
   const samples = report.samples.unmatched.slice(0, 12).map(x => ({
     persona: x.p,
