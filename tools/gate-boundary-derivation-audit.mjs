@@ -172,9 +172,9 @@ function rawTexts(p,skill){
  out.push(...PROV.map(x=>({...x,origin:"provenance-corpus"})));
  const expanded=[];
  for(const x of out){
-  expanded.push({...x,text:norm(x.text)});
-  expanded.push({...x,text:joined(x.text)});
-  expanded.push({...x,text:flat(x.text)});
+  expanded.push({...x,text:norm(x.text),variant:"norm"});
+  expanded.push({...x,text:joined(x.text),variant:"joined"});
+  expanded.push({...x,text:flat(x.text),variant:"flat"});
  }
  return expanded.filter(x=>x.text);
 }
@@ -182,11 +182,24 @@ function rawTexts(p,skill){
 function derive(x,persona,skill){
  const src=flat(x.source),xc=flat(x.context);
  const sourceHits=new Set();
- for(const {text:field,other,origin="normalized:unknown"} of rawTexts(persona,skill)){
+ for(const {text:field,other,origin="normalized:unknown",variant="norm"} of rawTexts(persona,skill)){
+  // Preserve source line boundaries while finding phrases that may themselves
+  // contain soft-wrap whitespace. The index map lets us inspect the original
+  // line/timing structure after a whitespace-insensitive source match.
+  if(variant==="flat")continue;
+  const positions=[],compact=[];
+  for(let i=0;i<field.length;i++){
+   const ch=field[i];
+   if(/\s/.test(ch))continue;
+   positions.push(i);
+   compact.push(ch==="＋"?"+":ch==="－"||ch==="−"?"-":ch);
+  }
+  const compactText=compact.join("");
   let from=0;
   while(true){
-   const at=field.indexOf(src,from);
-   if(at<0)break;
+   const atFlat=compactText.indexOf(src,from);
+   if(atFlat<0)break;
+   const at=positions[atFlat],endAt=positions[atFlat+src.length-1]+1;
    sourceHits.add(origin);
    const clauseStart=field.lastIndexOf("。",at-1)+1;
    const lineStart=field.lastIndexOf("\n",at-1)+1;
@@ -194,57 +207,66 @@ function derive(x,persona,skill){
    const previousLineStart=previousLineEnd>clauseStart?field.lastIndexOf("\n",previousLineEnd-1)+1:clauseStart;
    const previousLine=field.slice(previousLineStart,previousLineEnd);
    const completedPowerLine=/(?:スキル|マッチ|ダイス)?威力(?:増加|上昇)?[+-]\d+(?:[（(]最大\d+[）)])?$/.test(previousLine);
-   const localStart=completedPowerLine?lineStart:Math.max(clauseStart,at-80);
+   const currentLine=field.slice(lineStart,at);
+   const startsNewTrigger=/^(?:舞台開始時|戦闘開始時|R開始時|R終了時|ターン終了時|使用時|使用前|使用後|攻撃前|攻撃後|攻撃時|的中時|敵討伐時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|被攻撃時|相殺時|守備成功時|回避成功時|クリティカル|混乱効果)/.test(currentLine);
+   const previousContinues=/(?:なら|ならば|であれば|の場合|ごとに|につき|数だけ|数の|だけ|\/\d+|／\d+|以上|以下|未満|スキ|ダイス|威力|増加|上昇|減少|変更)[、、：:]*$/.test(previousLine.trim())
+     ||(/[ぁ-んァ-ヶー]$/.test(previousLine.trim())&&/^[ぁ-んァ-ヶー]/.test(currentLine.trim()));
+   const fallbackLocalStart=startsNewTrigger?Math.max(clauseStart,lineStart,at-80)
+     :previousContinues?Math.max(clauseStart,previousLineStart)
+     :Math.max(clauseStart,at-80);
+   const timingContextMatches=[...field.slice(clauseStart,at).matchAll(/(?:舞台開始時|戦闘開始時|R開始時|R終了時|ターン終了時|使用前|使用時|使用後|攻撃前|攻撃後|攻撃時|的中時|敵討伐時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|被攻撃時|相殺時|守備成功時|回避成功時|クリティカル|混乱効果)\s*[:：]/g)];
+   const timingContextStart=timingContextMatches.length
+     ?clauseStart+timingContextMatches[timingContextMatches.length-1].index
+     :fallbackLocalStart;
+   const localStart=completedPowerLine?lineStart:Math.max(clauseStart,timingContextStart);
    const before=field.slice(localStart,at);
-   const lineEnd=field.indexOf("\n",at+src.length),clauseEnd=field.indexOf("。",at+src.length);
-   const afterEnd=[lineEnd,clauseEnd].filter(index=>index>=0).reduce((v,i)=>Math.min(v,i),Math.min(field.length,at+src.length+35));
-   const after=field.slice(at+src.length,afterEnd);
+   const lineEnd=field.indexOf("\n",endAt),clauseEnd=field.indexOf("。",endAt);
+   const afterEnd=[lineEnd,clauseEnd].filter(index=>index>=0).reduce((v,i)=>Math.min(v,i),Math.min(field.length,endAt+35));
+   const after=field.slice(endAt,afterEnd);
    const localContext=(before+after).trim();
-   // kindMods/skillBonus remove Japanese word-wrap newlines before building
-   // candidate.context. Reconstruct that same normalized window against the
-   // original field; keep semantic line boundaries except the exact soft wraps
-   // removed by the production parser.
    let contextForm=localContext===xc?"local":flat(joined(before+after))===xc?"localNormalized":null;
-   let semanticStart=localStart;
+   let helperOriginStart=localStart;
    if(!contextForm){
-    // coexistingMatchPower stores the first 90 characters of its source text,
-    // while supplementMatchPower stores the first 90 characters of its clause.
-    // Reconstruct either shape only from the same source field that contains
-    // the candidate phrase; do not trust the candidate's saved boundary flags.
-    // Compare only the small prefix needed for the 90-character helper context.
+    // coexistingMatchPower stores the first 90 raw characters. Its saved
+    // context is independently matched against the same original field.
     if(flat(field.slice(0,90))===xc){
      contextForm="helperWholePrefix";
-     semanticStart=0;
+     helperOriginStart=0;
     }else{
-     const helperBoundary=Math.max(field.lastIndexOf("。",at-1)+1,field.lastIndexOf("\n",at-1)+1);
-     const helperBefore=field.slice(helperBoundary,at);
-     const helperTriggers=[...helperBefore.matchAll(/(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時)[:：]/g)];
-     const helperStart=helperTriggers.length?helperBoundary+helperTriggers[helperTriggers.length-1].index:helperBoundary;
-     if(flatPrefix(field,helperStart,90)===xc){
+     // supplementMatchPower removes whitespace, then splits at the most recent
+     // timing marker or sentence boundary before each match-power clause.
+     const whole=flat(field);
+     const clauseBoundary=Math.max(whole.lastIndexOf("。",atFlat-1)+1,whole.lastIndexOf("\n",atFlat-1)+1);
+     const prefix=whole.slice(clauseBoundary,atFlat);
+     const triggers=[...prefix.matchAll(/(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時|回避時|回避成功時|防御時|守備時)[:：]/g)];
+     const helperStart=triggers.length?clauseBoundary+triggers[triggers.length-1].index:clauseBoundary;
+     if(whole.slice(helperStart,helperStart+90)===xc){
       contextForm="helperClausePrefix";
-      semanticStart=helperStart;
+      helperOriginStart=helperStart;
      }
     }
    }
    if(contextForm){
-    const semanticBefore=contextForm==="local"?before:contextForm==="localNormalized"?joined(before):field.slice(semanticStart,at);
-    const semanticAfter=contextForm==="local"?after:contextForm==="localNormalized"?joined(after):field.slice(at+src.length,afterEnd);
-    const nextR=/次のR|次R/.test(field.slice(clauseStart,at)+semanticBefore);
-    const afterResolution=!(nextR&&other)&&(AFTER.test(field.slice(clauseStart,at))||AFTER.test(semanticBefore));
-    const grantExcluded=/^[、。]?(?:追加で[^。]{0,12})?を付与/.test(semanticAfter)&&(/(?:自分を除く|自分以外|自分を含まない|追加で)/.test(semanticBefore)||(/対象/.test(semanticBefore)&&/(?:ランダム|[0-9０-９]+名|追加で)/.test(semanticBefore)));
-    // 「次に行動する味方が使用するスキル」は直前の文脈が主語で、
-    // 威力句の受益者がその味方とは限らない。文脈末が「の」で終わる
-    // 場合は受益者句として扱わない。
-    const beforeTrim=semanticBefore.replace(/\s/g,"");
-    const rec=/味方が(?:使用する|使う|使用している)スキルの$/.test(beforeTrim)
-      ? {applies:true,unresolved:false}
-      : MR(semanticBefore,semanticAfter,persona);
-    return {afterResolution,excludedRecipient:!rec.applies||grantExcluded,recipientUnresolved:!!rec.unresolved,contextForm,origin};
+    const semanticBefore=contextForm==="local"||contextForm==="localNormalized"?joined(before):field.slice(helperOriginStart,at);
+    const semanticAfter=contextForm==="local"||contextForm==="localNormalized"?joined(after):field.slice(endAt,afterEnd);
+    const contextPrefix=field.slice(clauseStart,at)+semanticBefore;
+    const nextR=/次のR|次R/.test(contextPrefix);
+    const afterResolution=!(nextR&&other)
+      &&(AFTER.test(field.slice(clauseStart,at))||AFTER.test(semanticBefore));
+    const grantExcluded=/^[、。]?を付与/.test(semanticAfter)
+      &&(/(?:自分を除く|自分以外|自分を含まない)/.test(semanticBefore)
+        ||(/対象/.test(semanticBefore)&&/(?:ランダム|[0-9０-９]+名)/.test(semanticBefore)));
+    const previousClauseStart=Math.max(field.lastIndexOf("。",clauseStart-2)+1,field.lastIndexOf("\n",clauseStart-2)+1);
+    const previousClause=field.slice(previousClauseStart,clauseStart);
+    const inheritedExcludedAllyGrant=/(?:自分|自身|本人)(?:以外|を除く|を除き|を除いて|を除いた|を除外(?:して|した)?)[^、。\n]{0,24}味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人)?(?:に|へ)[^。\n]{0,50}(?:増加|威力\s*[+-])[^。\n]{0,24}付与/.test(previousClause)
+      &&/(?:追加で|さらに)/.test(semanticBefore)&&/(?:付与|与える)/.test(semanticAfter);
+    const rec=inheritedExcludedAllyGrant?{applies:false,unresolved:false}:MR(semanticBefore,semanticAfter,persona);
+    return {afterResolution,excludedRecipient:inheritedExcludedAllyGrant||!rec.applies||grantExcluded,recipientUnresolved:!!rec.unresolved,contextForm,origin};
    }
-   from=at+1;
+   from=atFlat+1;
   }
  }
-  return {unmatchedReason:sourceHits.size?"source-found-context-mismatch":"source-not-found",sourceHits:[...sourceHits].slice(0,12)};
+ return {unmatchedReason:sourceHits.size?"source-found-context-mismatch":"source-not-found",sourceHits:[...sourceHits].slice(0,12)};
 }
 
 let checked=0,matched=0,structuralTransitions=0;
