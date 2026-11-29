@@ -2050,3 +2050,50 @@ test("DEBUG ジェフタ戦術4の実データ補正内訳", () => {
     persona:persona.name,passives:persona.passives,skills:persona.skills.filter(s=>String(s.rank).startsWith("スキル4")).map(summarize)
   }));
 });
+
+test("実データのアニス「決死の境界線」のダイス威力+45は条件付き候補として保持される", () => {
+  const { api, controls } = loadHelpers();
+  const parse = (id) => {
+    const marker = '<script id="' + id + '" type="application/json">';
+    const start = html.indexOf(marker);
+    assert.notEqual(start, -1, id + " の埋め込みデータが存在する");
+    const body = start + marker.length;
+    const end = html.indexOf("</script>", body);
+    assert.notEqual(end, -1, id + " の埋め込みデータが閉じている");
+    return JSON.parse(html.slice(body, end));
+  };
+  const db = parse("persona-data");
+  const appendix = parse("appendix-data");
+  const all = [...(db.normal_personas || []), ...(db.tokui_personas || []), ...(db.egos || []), ...(appendix || [])];
+  const raw = all.find(p => p.name === "南部シ協会4課部長 アニス");
+  assert.ok(raw, "別冊の実アニスデータが存在する");
+  const persona = api.normalizeDbPersona(raw, raw.kind || "別冊・同期化", "別冊");
+  const skill = persona.skills.find(s => s.name === "決死の境界線");
+  assert.ok(skill, "決死の境界線が実データに存在する");
+  assert.equal(skill.dice.length, 1);
+  assert.equal(skill.dice[0].roll, "1d4");
+  assert.equal(skill.dice[0].effect, "バフ・デバフを差し引いたダイスの値が4ならダイス威力+45");
+
+  const result = api.skillBonus(skill, persona);
+  const candidate = result.candidates.find(x => x.source === "ダイス威力+45");
+  assert.ok(candidate, "実データの+45をダイス威力候補として抽出する");
+  assert.equal(candidate.value, 45);
+  assert.equal(candidate.scope, "current");
+  assert.equal(candidate.conditional, true, "補正後のダイス値4という条件を維持する");
+  assert.deepEqual(Array.from(candidate.targets), [0], "条件は1d4だけに適用する");
+  assert.match(candidate.context, /バフ・デバフを差し引いたダイスの値が4なら/);
+  assert.equal(result.bonus, 0, "条件付き+45は無条件のスキル威力へ混ぜない");
+  assert.ok(!result.candidates.some(x => /-44/.test(String(x.source || ""))), "クリティカル失敗時ダメージ-44を威力候補にしない");
+
+  const row = {
+    dieRows: skill.dice.map(d => ({ roll: d.roll, base: 0 })),
+    passCandidates: [],
+    effectCandidates: [candidate]
+  };
+  controls.includeEffect.checked = true;
+  controls.includeConditional.checked = false;
+  assert.equal(api.conditionalBonus(row, "selected", "effect"), 0, "条件補正フィルターOFFでは+45をEVへ入れない");
+  controls.includeConditional.checked = true;
+  assert.equal(api.conditionalBonus(row, "selected", "effect"), 45, "条件補正フィルターONでのみ+45候補を適用する");
+});
+
