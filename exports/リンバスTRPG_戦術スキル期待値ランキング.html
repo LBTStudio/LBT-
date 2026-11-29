@@ -782,11 +782,12 @@ function candidateValue(x){
  // doc 35: source 直後に を付与 は他者への付与。自分のEVには加算しない。
  if(String(x.context||"").includes(String(x.source||"")+"を付与"))return 0;
  const src=String(x.source||"");
- const negative=src.match(/[-－−]\s*(\d+)/);
- if(negative&&!/[+＋]\s*\d+/.test(src))return -Number(negative[1]);
  const cap=Number(src.match(/最大\s*(\d+)/)?.[1]||0);
  if(cap>0)return cap;
- if(x.unresolved&&x.resourceScaling&&!/最大\s*\d+/.test(src))return 0; // +N は1単位あたり。消費量の上限が無ければ最大値に使わない。
+ // 未解決の比例式では +N / -N は1単位あたりの増減量であり、全体EVの上限値ではない。
+ if(x.unresolved&&x.resourceScaling)return 0;
+ const negative=src.match(/[-－−]\s*(\d+)/);
+ if(negative&&!/[+＋]\s*\d+/.test(src))return -Number(negative[1]);
  const stated=Number(src.match(/[+＋]\s*(\d+)/)?.[1]||0);
  return stated>0?stated:0;
 }
@@ -1034,7 +1035,9 @@ for(const r of records){
    if(!later||!/\d+以上/.test(clauses[i]))continue;
    const cond=clauses[i].match(/([^。]{0,30}?\d+以上なら)/)?.[1]||"";
    if(!cond)continue;
-   const prefix=cond;
+   // Candidate contexts intentionally start after their timing marker (e.g. 使用時：).
+   // Remove that marker from the branch key so the original condition still matches.
+   const prefix=cond.replace(/^(?:舞台開始時|戦闘開始時|R開始時|R終了時|ターン終了時|使用時|使用前|使用後|攻撃前|攻撃後|攻撃時|的中時|敵討伐時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|被攻撃時|相殺時|守備成功時|回避成功時|クリティカル|混乱効果)[:：]/,"");
    for(const field of ["passCandidates","effectCandidates"])for(const x of (r[field]||[])){
     if(x.manualExcluded)continue;
     const label=String(x.label||"");
