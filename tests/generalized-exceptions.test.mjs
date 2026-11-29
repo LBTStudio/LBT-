@@ -38,7 +38,8 @@ test("reviewed dice whitelist is scoped and does not inflate every skill", () =>
   assert.ok(html.includes("MANUAL_DICE_CANDIDATES"), "reviewed dice whitelist must remain");
   assert.ok(/p\.name!==m\.persona\|\|skill\.name!==m\.skill/.test(html), "dice whitelist must be scoped");
   const r = find("ジア家家主候補", "赤鳳");
-  assert.equal(api.damageValue(r), 85, "unrelated d値 clauses must not be added to EV");
+  assert.equal(api.element("critRate").value || "0", "0", "critical probability defaults to 0%");
+  assert.equal(api.damageValue(r), 72, "at 0% critical chance, unrelated d値 clauses must not be added to EV");
   const aedd = find("LCE E.G.O::AEDD", "とぐろを巻く");
   assert.equal(api.damageValue(aedd), 16, "resource-dependent d値 must stay out of EV");
 });
