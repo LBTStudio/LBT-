@@ -8419,7 +8419,7 @@ h("details", { className: "settings-major", "data-settings-category": "share" },
           h("div", { className: "settings-major-body stack-2" },
             h("p", { className: "settings-section-note" }, "カスタム代入式は「ビルド → 基本 → 代入式」で人格ごとに編集します。標準の組込式や自動補正は、ここから調整できます。"),
             h("button", { type: "button", className: "btn btn-secondary", onClick: () => dispatch({ type: "SET_UI", ui: { settingsView: "formulas" } }) }, "組込式・出力補助を調整"),
-            h("button", { type: "button", className: "btn btn-secondary", onClick: () => dispatch({ type: "SET_UI", ui: { currentSection: "baseinfo", basicFormatTab: "formulas" } }) }, "カスタム代入式を編集")
+            h("button", { type: "button", className: "btn btn-secondary", onClick: () => dispatch({ type: "SET_UI", ui: { currentSection: "baseinfo", basicFormatTab: "formulas", focusBasicFormulaPanel: true } }) }, "カスタム代入式を編集")
           )
         ),
         h("details", { className: "settings-major", "data-settings-category": "accounts", open: true },
