@@ -693,6 +693,8 @@
 
 /* Formula editor: a dedicated, task-first workspace shared by desktop and mobile. */
 .settings-formula-editor-page {
+  display: grid;
+  align-content: start;
   width: 100%;
   max-width: 1040px;
   min-width: 0;
@@ -882,6 +884,8 @@
   .formula-editor-section-head { align-items: stretch; flex-direction: column; }
   .formula-editor-section-actions { justify-content: space-between; }
   .formula-custom-card { padding: 9px; }
+  .formula-custom-fields .input { min-height: 44px; }
+  .formula-editor-section-actions .btn { min-height: 42px; }
   .formula-custom-card-head { align-items: start; }
   .formula-custom-card-actions .reorder-btn, .formula-delete-button { width: 40px; height: 40px; min-width: 40px; }
   .formula-reference-chip { min-height: 40px; }
