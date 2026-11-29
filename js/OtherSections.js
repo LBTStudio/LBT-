@@ -8141,7 +8141,8 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
   };
   const appendFormulaToken = (formula, label) => {
     const current = String(formula.expr || "").trimEnd();
-    const separator = current && !/[+\-*\/(]$/.test(current) ? "+" : "";
+    const hasTrailingOperator = /[+\-*\/]$/.test(current) || current.endsWith(String.fromCharCode(40));
+    const separator = current && !hasTrailingOperator ? "+" : "";
     patchFml(formula.id, { expr: current + separator + `{${label}}` });
   };
   const builtinRow = (formula) => {
