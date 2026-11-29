@@ -38,7 +38,7 @@ function loadHelpers() {
   vm.runInContext(sourceBetween("function affiliationFromName", "function addAppendix"), context);
   vm.runInContext(sourceBetween("function normalizeDbPersona", "function addPersona"), context);
   vm.runInContext(`
-    globalThis.api = { kindMods, uniqueEffectText, formatModifierReason, conditionClasses, targetConditionDetails, targetConditionMatches, resourceScalingDetails, affiliationFromName, normalizeDbPersona, normalizeSkillRecord, normalizeSkillSet, derivedSkillMatches, slotOf, resourceSupplyFor, passiveBonus, skillBonus, deferredSkillBonus, filterKey, conditionalPerDie, conditionalBonus };
+    globalThis.api = { kindMods, candidateValue, uniqueEffectText, formatModifierReason, conditionClasses, targetConditionDetails, targetConditionMatches, resourceScalingDetails, affiliationFromName, normalizeDbPersona, normalizeSkillRecord, normalizeSkillSet, derivedSkillMatches, slotOf, resourceSupplyFor, passiveBonus, skillBonus, deferredSkillBonus, filterKey, conditionalPerDie, conditionalBonus };
   `, context);
   return { api: context.api, controls, context };
 }
@@ -278,6 +278,23 @@ test("資源の数・段階ごとに増える補正は上限値だけで実効�
   }
 });
 
+
+test("上限のない比例式の+Nを上限値と誤認せず、数値未確定としてEVから除外する", () => {
+  const { api } = loadHelpers();
+  const unbounded = api.kindMods("自分の充電5ごとにスキル威力+1", "斬撃", [{ effect: "" }]).reasons[0];
+  assert.ok(unbounded.resourceScaling);
+  assert.equal(unbounded.unresolved, true);
+  assert.equal(api.candidateValue(unbounded), 0, "+1 is a per-five increment, not an upper bound");
+  assert.match(api.formatModifierReason(unbounded), /数値未確定・EV対象外/);
+  const row = { dieRows: [{}], passCandidates: [], effectCandidates: [unbounded] };
+  assert.equal(api.conditionalBonus(row, "all", "effect"), 0);
+  assert.equal(api.conditionalBonus(row, "potential", "effect"), 0);
+
+  const capped = api.kindMods("呼吸5ごとにスキル威力+1（最大2）", "斬撃", [{ effect: "" }]).reasons[0];
+  assert.equal(capped.unresolved, true);
+  assert.equal(api.candidateValue(capped), 2, "an explicit maximum remains a maximum candidate");
+  assert.match(api.formatModifierReason(capped), /上限候補 \+2 \/ 実効値未確定/);
+});
 
 test("対象条件テキストフィルターは選択した対象だけを期待値へ反映する", () => {
   const { api, controls } = loadHelpers();
