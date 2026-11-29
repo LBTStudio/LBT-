@@ -149,7 +149,7 @@ button:hover{background:#4A4030}
     </div>
     <div class="filter-group">
      <span class="filter-group-title">RYU（基本ルールブック掲載版）の排他状態</span>
-     <select id="ryuStateScenario" aria-label="RYUの排他状態"><option value="protect" selected>守る剣（通常状態）</option><option value="pierce">貫く剣（士気低下・混乱状態）</option></select>
+     <select id="ryuStateScenario" aria-label="RYUの排他状態"><option value="protect">守る剣（通常状態）</option><option value="pierce" selected>貫く剣（基準状態）</option></select>
      <span class="sub">戦闘開始時は守る剣。士気低下または混乱なら代わりに貫く剣。排他状態は同時に加算しません。別冊RYUには適用しません。</span>
     </div>
     <div class="filter-group">
@@ -988,7 +988,7 @@ function annotateManualAuditRecord(r){
  const coreRyu="ロボトミーE.G.O:涙で研ぎ澄まされた剣";
  const all=[...(r.passCandidates||[]),...(r.effectCandidates||[])];
  if(r.persona?.name===coreRyu){
-  r.manualStateScenario=r.manualStateScenario||"protect";
+  r.manualStateScenario=r.manualStateScenario||"pierce";
   for(const x of all){
    const context=String(x.context||"");
    if((r.skill.name==="色褪せた信条"||r.skill.name==="アルカナ・ピアース")&&/マッチ威力/.test(String(x.label||""))&&/守る剣/.test(context))x.manualStateChoice="protect";
@@ -1212,7 +1212,7 @@ function targetConditionMatches(item,query){
  const aliases=/血鬼|血袋/.test(value)?["牙狩の血鬼","血鬼","血袋"]:[];
  return aliases.some(alias=>alias.toLocaleLowerCase("ja").includes(query)||query.includes(alias.toLocaleLowerCase("ja")));
 }
-function conditionModifierEnabled(x,requireMaster=true,manualState="protect"){
+function conditionModifierEnabled(x,requireMaster=true,manualState="pierce"){
  const targetFilter=String($("targetConditionFilter")?.value||"").trim().toLocaleLowerCase("ja");
  const targetMatches=!targetFilter||(x.targetConditions||[]).some(item=>targetConditionMatches(item,targetFilter));
  const stateMatches=!x.manualStateChoice||x.manualStateChoice===manualState;
@@ -1228,16 +1228,12 @@ function conditionalPerDie(r,index,mode="selected",source="both"){
  for(const [field,toggle] of sources){
   if(mode==="selected"&&!$(toggle).checked)continue;
   for(const x of (r[field]||[])){
-   if(!x.conditional||!conditionModifierEnabled(x,mode!=="potential",r.manualStateScenario||"protect"))continue;
+   if(!x.conditional||!conditionModifierEnabled(x,mode!=="potential",r.manualStateScenario||"pierce"))continue;
    if((x.targets||[]).includes(index)){
     const v=x.manualEastShiAim?Math.max(0,Math.min(4,Math.floor(Number(r.manualEastShiAimCount)||0))):candidateValue(x);
-    const roll=String(r.dieRows[index]?.roll||"");
-    const sub=roll.match(/-(\d*)d(\d+)/i),add=roll.match(/(\d*)d(\d+)/i);
-    if(x.diceValue){
-     // d値は面数の増減。NdM の期待値差は N×ΔM/2（減算ダイスは符号反転）。
-     if(sub)total+=-v*(Number(sub[1]||1))/2;
-     else if(add)total+=v*(Number(add[1]||1))/2;
-    }else if(x.diceCount){
+    if(x.diceCount){
+     const roll=String(r.dieRows[index]?.roll||"");
+     const sub=roll.match(/-(\\d*)d(\\d+)/i),add=roll.match(/(\\d*)d(\\d+)/i);
      if(sub)total+=-v*(Number(sub[2])+1)/2;
      else if(add)total+=v*(Number(add[2])+1)/2;
      else total+=v*avgDie/Math.max(1,r.dieRows.length);
@@ -1257,8 +1253,8 @@ function targetConditionalStats(rows){
       for(const x of (r[field]||[])){
         if(!x.conditional||!candidateValue(x)||!(x.conditionCategories||[]).some(k=>String(k).startsWith("target")))continue;
         const hits=(x.targets||[]).length;
-        if(conditionModifierEnabled(x,false,r.manualStateScenario||"protect"))cand+=candidateValue(x)*hits;
-        if($(toggle).checked&&conditionModifierEnabled(x,true,r.manualStateScenario||"protect"))applied+=candidateValue(x)*hits;
+        if(conditionModifierEnabled(x,false,r.manualStateScenario||"pierce"))cand+=candidateValue(x)*hits;
+        if($(toggle).checked&&conditionModifierEnabled(x,true,r.manualStateScenario||"pierce"))applied+=candidateValue(x)*hits;
       }
     }
   }
@@ -1313,7 +1309,7 @@ function flatDamage(r){
  const manualEastShiAimSensitive=r.persona?.name==="東部シ協会3課フィクサー"&&r.skill?.name==="閃弓";
  const manualFlameFuelSensitive=r.persona?.name==="炎拳事務所フィクサー"&&r.skill?.name==="焼き尽くす";
  const manualWCorpBHitSensitive=r.persona?.name==="W社3級整理要員B"&&r.skill?.name==="空間切断";
- const selectedManualState=String(r.manualStateScenario||"protect");
+ const selectedManualState=String(r.manualStateScenario||"pierce");
  const selectedMentalState=String(r.manualMentalStateScenario||"normal");
  const selectedAppendixRyuState=String(r.manualAppendixRyuStateScenario||"unknown");
  const selectedResistance=String(r.manualTargetResistanceScenario||"unknown");
@@ -1454,7 +1450,7 @@ function matchPowerPerDie(r,index){
   if(!$(toggle).checked)continue;
   for(const x of (r[field]||[])){
    if(!/マッチ威力/.test(String(x.label||""))||x.excludedRecipient||x.manualNotApplied||!(x.targets||[]).includes(index))continue;
-   const state=r.manualStateScenario||"protect";
+   const state=r.manualStateScenario||"pierce";
    if(x.manualStateChoice&&x.manualStateChoice!==state)continue;
    if(x.conditional){if(conditionModifierEnabled(x,true,state))total+=candidateValue(x);}
    else if(!x.unresolved&&Number.isFinite(x.value))total+=x.value;
