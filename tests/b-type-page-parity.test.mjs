@@ -50,29 +50,28 @@ test("Shop opens on the always-visible category hub and retains the real categor
   assert.match(shop, /shopView: "catalog"/);
 });
 
-test("Settings provides a direct formula-editor route alongside status editing and save/import", () => {
+test("Settings keeps built-in formula controls separate from Persona-specific custom formulas", () => {
   const settings = sections.slice(sections.indexOf("const SettingsSection ="));
-  assert.match(settings, /state\.ui\?\.settingsView \|\| "overview"/);
-  assert.match(settings, /ステータス・出力順/);
-  assert.match(settings, /代入式を編集/);
+  assert.match(settings, /state\\.ui\\?\\.settingsView \\|\\| "overview"/);
   assert.match(settings, /settingsView: "formulas"/);
   assert.match(settings, /settingsView === "formulas"/);
+  assert.match(settings, /settings-formula-editor-page/);
+  assert.match(settings, /formula-builtin-card/);
+  assert.match(settings, /組込式を標準に戻す/);
+  assert.match(settings, /カスタム代入式は「ビルド → 基本 → 代入式」/);
+  assert.doesNotMatch(settings, /formula-custom-card|formulaReferenceLabels|formulaDiagnostics/);
   assert.match(settings, /settingsView: "detail"/);
   assert.match(settings, /settingsView: "overview"/);
-  assert.match(settings, /settings-formula-editor-page/);
-  assert.match(settings, /組込式/);
-  assert.match(settings, /カスタム代入式/);
-  assert.match(settings, /formulaReferenceLabels/);
-  assert.match(settings, /formula-effective-preview/);
-  assert.match(settings, /formulaDiagnostics/);
-  assert.match(settings, /このキャラクター全体に適用/);
-  for (const category of ["share", "formulas", "accounts", "danger", "output-assist"]) {
+  for (const category of ["share", "accounts", "danger", "output-assist"]) {
     assert.ok(settings.includes('data-settings-category": "' + category + '"'), "settings retains " + category);
   }
-  assert.match(settings, /保存・読み込み・共有/);
-  assert.match(app, /SettingsSection, \{ state, dispatch, onOpenUtilities: openUtilities \}/);
+  const custom = sections.slice(sections.indexOf("const CustomFormulaEditorPanel ="), sections.indexOf("const BuildParamsPanel ="));
+  assert.match(custom, /カスタム代入式/);
+  assert.match(custom, /装備中の人格/);
+  assert.match(custom, /formulaReferenceLabels/);
+  assert.match(custom, /formula-effective-preview/);
+  assert.match(app, /SettingsSection, \\{ state, dispatch, onOpenUtilities: openUtilities \\}/);
 });
-
 test("Help opens on the B import entry while retaining searchable guide content", () => {
   const help = app.slice(app.indexOf("const HelpSection ="), app.indexOf("const CommandPalette ="));
   assert.match(help, /helpView === "overview"/);
