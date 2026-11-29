@@ -1468,7 +1468,7 @@ const HomeLauncher = ({
     },
     {
       id: "settings", title: "詳細設定", description: "ステータス・ラベル・出力順・計算式",
-      terms: "ステータス ラベル 出力順 計算式 詳細設定",
+      terms: "ステータス ラベル 出力順 代入式 計算式 詳細設定",
       run: () => navigate("settings", { settingsView: "overview" })
     },
     {
