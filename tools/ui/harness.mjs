@@ -270,8 +270,8 @@ export async function walkSections(page, { onSection } = {}) {
       if (await detailBack.isVisible().catch(() => false)) {
         await activateAuditTarget(page, detailBack);
       }
-      const tile = page.locator(".btype-settings-task-list .btype-task-row")
-        .filter({ hasText: "代入式を編集" }).first();
+      const tile = page.locator(".btype-settings-task-list")
+        .getByRole("button", { name: /代入式を編集/ }).first();
       await tile.waitFor({ state: "visible", timeout: 8000 });
       await activateAuditTarget(page, tile);
       await page.locator(".settings-formula-editor-page").waitFor({ state: "visible", timeout: 8000 });
