@@ -326,7 +326,9 @@ test("crit is gated, AoE is per-target, and no unresolved text remains", () => {
   const ctx = { document }; vm.createContext(ctx);
   vm.runInContext(script + "\nglobalThis.api={records,critRateValue,targetCountValue,formatModifierReason,friendFoe,damageValue};", ctx);
   const fur = ctx.api.records.find(r => r.skill.name === "Furioso-Replica");
-  assert.equal(ctx.api.critRateValue(fur), 1, "breathing/crit persona gets 100% crit");
+  assert.equal(ctx.api.critRateValue(fur), 0, "no critical probability is inferred from keywords");
+  element("critRate").value = "100";
+  assert.equal(ctx.api.critRateValue(fur), 1, "an explicitly selected 100% critical probability is applied");
   const plain = ctx.api.records.find(r => !/呼吸|クリティカル/.test([r.skill.effect, ...r.skill.dice.map(d => d.effect), r.persona.passive_effect, ...(r.persona.unique_buffs || []).map(b => b.desc)].join(" ")));
   assert.equal(ctx.api.critRateValue(plain), 0, "no breathing/crit source -> no crit bonus");
   assert.equal(ctx.api.targetCountValue(), 1, "AoE is not multiplied by target count");
@@ -358,6 +360,7 @@ test("crit damage bonuses are applied when breathing/crit source exists", () => 
   const ctx = { document }; vm.createContext(ctx);
   vm.runInContext(script + "\nglobalThis.api={records,critRateValue,flatDamage,dieDamage};", ctx);
   const fur = ctx.api.records.find(r => r.skill.name === "Furioso-Replica");
+  element("critRate").value = "100";
   assert.equal(ctx.api.critRateValue(fur), 1);
   const fd = ctx.api.flatDamage(fur);
   assert.ok(arr(fd.critDice)[8] >= 8, "the stated +6 and 鎌 +2 must be counted as crit damage");
@@ -503,8 +506,11 @@ test("crit cache, target counters and phrase normalization stay consistent", () 
   const A = ctx.api;
 
   for (const r of A.records) {
-    const all = [r.skill.effect || "", ...(r.skill.dice || []).map(d => d.effect || ""), r.persona.passive_effect || "", r.persona.passive_always || "", ...(r.persona.unique_buffs || []).map(b => String(b.name) + " " + String(b.desc || ""))].join(" ");
-    assert.equal(A.critRateValue(r), (/呼吸/.test(all) || /クリティカル/.test(all)) ? 1 : 0, "crit cache must not leak across skills: " + r.persona.name + "/" + r.skill.name);
+    assert.equal(A.critRateValue(r), 0, "critical probability defaults to 0 for every row");
+  }
+  element("critRate").value = "25";
+  for (const r of A.records) {
+    assert.equal(A.critRateValue(r), 0.25, "explicit critical probability is shared consistently: " + r.persona.name + "/" + r.skill.name);
   }
 
   for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther", "condDeferred"]) element(id).checked = true;
@@ -542,6 +548,7 @@ test("damage EV follows checkbox changes instead of returning a stale cache", ()
   vm.runInContext(script + "\nglobalThis.api={records,damageValue,dieDamage,matchPowerPerDie,conditionalPerDie};", ctx);
   const A = ctx.api;
   const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
+  element("critRate").value = "100";
   assert.equal(A.damageValue(fur), 228);
   assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 228);
   for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther", "condDeferred"]) element(id).checked = true;
