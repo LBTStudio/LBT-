@@ -137,7 +137,7 @@ test("UI condition filters and selected EV agree across all records", () => {
   const out = execFileSync(process.execPath, ["tools/ui-filter-consistency-audit.mjs"], { cwd: root, encoding: "utf8" });
   const r = JSON.parse(out);
   assert.equal(r.checked, 2467);
-  assert.equal(r.mismatch, 0);
+  assert.equal(r.mismatch, 0, JSON.stringify(r.samples));
 });
 
 test("recipient cross-cutting audit finds no misattributed grants", () => {
