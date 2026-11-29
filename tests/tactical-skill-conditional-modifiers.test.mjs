@@ -1682,3 +1682,37 @@ test("無条件のマッチ威力+1が固有バフ文頭にあっても検出さ
   assert.equal(mp[0].value, 1);
   assert.equal(mp[0].conditional, false);
 });
+
+
+test("アニスのクリティカル失敗時ダメージ-44はスキル威力・マッチ威力へ混入しない", () => {
+  const { api } = loadHelpers();
+  const dice = [{ effect: "" }];
+  const source = "クリティカル失敗時：ダメージ量-44";
+  const parsed = api.kindMods(source, "貫通", dice).reasons;
+  assert.deepEqual(parsed, [], "ダメージ量の失敗時ペナルティは威力補正ではない");
+  const result = api.skillBonus({ type: "貫通", effect: source, dice }, {
+    name: "南部シ協会4課部長 アニス",
+    passive_effect: "",
+    passive_always: "",
+    unique_buffs: []
+  });
+  assert.equal(result.bonus, 0, "S4の基礎スキル威力は-44の影響を受けない");
+  assert.equal(result.candidates.length, 0, "-44はマッチ威力候補としても抽出されない");
+});
+
+test("アニスのダイス威力+45は条件付きのダイス補正としてのみ保持する", () => {
+  const { api } = loadHelpers();
+  const dice = [{ effect: "バフ・デバフを差し引いたダイスの値が4ならダイス威力+45" }];
+  const result = api.skillBonus({ type: "貫通", effect: "", dice }, {
+    name: "南部シ協会4課部長 アニス",
+    passive_effect: "",
+    passive_always: "",
+    unique_buffs: []
+  });
+  assert.equal(result.bonus, 0, "ダイス値4という条件が未成立の基準状態で常時+45にしない");
+  const candidate = result.candidates.find(x => /ダイス威力/.test(String(x.label)));
+  assert.ok(candidate, "原文の+45を候補として検出する");
+  assert.equal(candidate.value, 45);
+  assert.equal(candidate.conditional, true, "ダイス値4の条件を維持する");
+  assert.equal(candidate.targets.length, 1, "条件は該当する1d4だけに適用する");
+});
