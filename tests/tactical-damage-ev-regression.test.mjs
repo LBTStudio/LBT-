@@ -575,7 +575,7 @@ test("damage EV follows checkbox changes instead of returning a stale cache", ()
     createElement: () => ({ click() {} })
   };
   const ctx = { document }; vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,damageValue,dieDamage,dieMetric,matchPowerPerDie,matchOnlyDicePerDie,manualMatchDiceOffsetPerDie,conditionalPerDie};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,damageValue,dieDamage,dieMetric,flatDamage,matchPowerPerDie,matchOnlyDicePerDie,manualMatchDiceOffsetPerDie,conditionalPerDie};", ctx);
   const A = ctx.api;
   const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
   assert.equal(A.damageValue(fur), 202, "default 0% critical probability excludes all critical-only additions");
@@ -598,7 +598,8 @@ test("damage EV follows checkbox changes instead of returning a stale cache", ()
     assert.equal(A.manualMatchDiceOffsetPerDie(hank, i), 1, "the replaced match-only branch is removed from the selected EV");
     assert.equal(A.dieMetric(hank, i).selected, hank.dieRows[i].base + 1, "at 感情レベル4+, only the replacement スキルd値+1 remains");
   }
-  assert.equal(A.damageValue(hank), baseEV + hank.dieRows.length, "マッチd値 does not increase post-match damage; スキルd値 does");
+  const hankDebug = {baseEV,damageEV:A.damageValue(hank),manualMatchOffset:hank.manualMatchOffset||0,dice:hank.dieRows.map((die,i)=>({base:die.base,selected:A.dieMetric(hank,i).selected,flat:A.flatDamage(hank).flatDice[i]??A.flatDamage(hank).flat,matchOnly:A.matchOnlyDicePerDie(hank,i),manualOffset:A.manualMatchDiceOffsetPerDie(hank,i),matchPower:A.matchPowerPerDie(hank,i),damage:A.dieDamage(hank,i)})),candidates:[...(hank.passCandidates||[]),...(hank.effectCandidates||[])].filter(x=>/d値|d数/.test(x.label)).map(x=>({label:x.label,source:x.source,value:x.value,unresolved:x.unresolved,conditional:x.conditional,matchOnlyDice:x.matchOnlyDice,manualExcluded:x.manualExcluded,targets:x.targets}))};
+  assert.equal(A.damageValue(hank), baseEV + hank.dieRows.length, "マッチd値 does not increase post-match damage; スキルd値 does: "+JSON.stringify(hankDebug));
 });
 
 test("a per-N consumption bonus uses the stated consumption cap", () => {
