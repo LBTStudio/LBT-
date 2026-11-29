@@ -633,7 +633,12 @@ test("a per-N consumption bonus uses the stated consumption cap", () => {
   assert.equal(A.candidateValue(consumption), 4, "20 is the maximum possible spend, giving an upper bound of +4");
   assert.equal(consumption.unresolved, true, "the maximum spend does not prove that 20 deep tears are consumed");
   assert.ok(A.formatModifierReason(consumption).includes("上限候補 +4 / 実効値未確定"));
-  assert.equal(A.conditionalPerDie(r, 0), 7, "3 from 沈潜 plus 4 from consumption");
+  const damageCap = r.effectCandidates.find(x => /深い涙\/2だけダメージ量増加/.test(String(x.source || "")));
+  assert.ok(damageCap, "the deep-tears damage ratio is retained as a separate resource candidate");
+  assert.equal(damageCap.value, 8, "maximum 20 deep tears / 2, capped at 8");
+  assert.equal(damageCap.unresolved, true, "the maximum spend does not guarantee the current amount");
+  assert.ok(A.formatModifierReason(damageCap).includes("上限候補 +8 / 実効値未確定"));
+  assert.equal(A.conditionalPerDie(r, 0), 15, "3 from target Sinking, 4 from the skill-power upper bound, and 8 from the damage upper bound");
 
   const bloodMeal = A.records.find(x => x.persona.name === "ラ・マンチャランド第二区画血鬼 クロム" && x.skill.name === "耐え難きに耐え");
   assert.ok(bloodMeal, "the Crohm blood-meal consumption skill exists");
@@ -878,10 +883,15 @@ test("conditional skill usage exposes that skill's damage EV", () => {
   };
   const ctx = { document };
   vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,damageValue};", ctx);
   const row = ctx.api.records.find(r => r.persona.name.includes("涙で研ぎ澄まされた剣") && r.skill.name === "アルカナ・ピアース" && r.conditionalSkill);
   assert.ok(row, "条件成立時に使用するスキルが検出される");
   assert.equal(row.conditionalSkill.name, "アルカナ・ティアー・アンド・ピアース");
-  assert.equal(row.conditionalSkill.damageEV, 66);
-  assert.ok(row.effectReasons.some(x => x.includes("のダメージEV +66")), "そのスキルの期待値が内訳に明示される");
+  const derived = ctx.api.records.find(r => r.persona.name === row.persona.name && r.skill.name === "アルカナ・ティアー・アンド・ピアース");
+  assert.ok(derived, "派生先スキル自体もランキング行として存在する");
+  assert.deepEqual(Array.from(ctx.api.flatDamage(row).flatDice), [0, 0, 0], "最大7の深い涙比例ダメージは通常補正にしない");
+  assert.deepEqual(Array.from(ctx.api.flatDamage(derived).flatDice), [0, 0, 0], "最大8の深い涙比例ダメージも通常補正にしない");
+  assert.equal(ctx.api.damageValue(derived), 42, "25-2d10を3回振る基礎EV42だけを資源未考慮の値として示す");
+  assert.equal(row.conditionalSkill.damageEV, 42);
+  assert.ok(row.effectReasons.some(x => x.includes("のダメージEV +42")), "資源上限を除いた基本EVが内訳に明示される");
 });
