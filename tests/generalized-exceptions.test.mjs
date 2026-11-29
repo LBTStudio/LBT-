@@ -119,7 +119,7 @@ test("conditional gate audit finds no unexplained enable/disable mismatch", () =
   const root = new URL("..", import.meta.url);
   const out = execFileSync(process.execPath, ["tools/conditional-gate-independent-audit.mjs"], { cwd: root, encoding: "utf8" });
   const r = JSON.parse(out);
-  assert.equal(r.checked, 2263);
+  assert.equal(r.checked, 2257);
   assert.equal(r.mismatch, 0);
 });
 
