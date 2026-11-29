@@ -264,6 +264,12 @@ export async function walkSections(page, { onSection } = {}) {
       await clickMainRoute(page, view.route);
     } else if (view.kind === "settings-formulas") {
       await clickMainRoute(page, "詳細設定");
+      // Another Settings view may have left the detailed panel open. Always return
+      // to the Settings task hub before resolving its dedicated formula-editor entry.
+      const detailBack = page.locator(".btype-settings-detail .btype-back-link").first();
+      if (await detailBack.isVisible().catch(() => false)) {
+        await activateAuditTarget(page, detailBack);
+      }
       const tile = page.locator(".btype-settings-task-list")
         .getByRole("button", { name: "代入式を編集", exact: true });
       await tile.waitFor({ state: "visible", timeout: 8000 });
