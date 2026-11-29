@@ -76,7 +76,7 @@ const manifestPath = path.join(REPO_ROOT, "artifacts", "ui-audit-screenshots", "
 if (existsSync(manifestPath)) {
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   manifest.fullViewAccessibility = {
-    scope: "26 main views and internal tabs across 4 viewport profiles",
+    scope: "27 main views and internal tabs across 4 viewport profiles",
     viewports: VIEWPORTS,
     expectedViews: expectedViewScans,
     scannedViews,

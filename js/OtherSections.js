@@ -8062,9 +8062,15 @@ const BuildParamsPanel = ({ state, dispatch }) => {
 
 const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
   const setF = (field, value) => dispatch({ type: "SET_FIELD", field, value });
-  const addFml = () => setF("formulas", [...state.formulas, { id: `fml-${Date.now()}`, name: "", expr: "" }]);
-  const patchFml = (id, patch) => setF("formulas", state.formulas.map((f) => f.id === id ? { ...f, ...patch } : f));
-  const rmFml = (id) => setF("formulas", state.formulas.filter((f) => f.id !== id));
+  const formulas = Array.isArray(state.formulas) ? state.formulas : [];
+  const addFml = () => {
+    const base = `fml-${Date.now()}`;
+    let id = base, suffix = 0;
+    while (formulas.some((formula) => formula.id === id)) id = `${base}-${++suffix}`;
+    setF("formulas", [...formulas, { id, name: "", expr: "" }]);
+  };
+  const patchFml = (id, patch) => setF("formulas", formulas.map((formula) => formula.id === id ? { ...formula, ...patch } : formula));
+  const rmFml = (id) => setF("formulas", formulas.filter((formula) => formula.id !== id));
   const bov = state.builtinFormulasOverride || {};
   const setBov = (name, val) => setF("builtinFormulasOverride", { ...bov, [name]: val });
   const removeBuiltin = (name) => {
@@ -8092,14 +8098,137 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
   const setDst = (list) => setF("defaultStatuses", list);
   const h = React.createElement;
   const settingsView = state.ui?.settingsView || "overview";
+  const builtinDescriptions = {
+    MT: "マッチ判定用。基本威力・共鳴・スキル威力・マッチ威力を計算します。",
+    DM: "ダメージ判定用。基本威力とダメージ量の補正を計算します。",
+    DT: "通常の守備判定用。通常防御・回避・通常反撃で使います。",
+    MDT: "マッチ可能な防御・反撃用。マッチ威力の補正も計算します。",
+    QB: "クイック判定用。クイックと束縛から判定します。"
+  };
+  const resolvedFormulas = window.LBT_gen?.resolveFormulas?.(state) || [];
+  const resolvedByName = new Map(resolvedFormulas.map((formula) => [formula.name, formula]));
+  const formulaReferenceLabels = [...new Set([
+    ...(state.defaultStatuses || FACTORY_DEFAULT_STATUS).map((item) => item?.label),
+    ...(state.uniqueBuffs || []).filter((item) => item?.noST !== true && (item?.place || "status") !== "none").map((item) => item?.name),
+    ...(state.customStatuses || []).filter((item) => (item?.place || "status") !== "none").map((item) => item?.label),
+    ...(window.LBT_collectSkillDiceVars?.(state) || []).map((item) => item?.label),
+    ...formulas.map((item) => item?.name),
+    ...DEFAULT_FMLs.map((item) => item.name),
+    ...(window.LBT_gen?.detectMTMods?.(state)?.atkModLabel ? [window.LBT_gen.detectMTMods(state).atkModLabel] : []),
+    ...(window.LBT_gen?.detectMTMods?.(state)?.hasVigor ? ["闘志"] : []),
+    ...(window.LBT_gen?.detectMTMods?.(state)?.hasDefMod ? ["守備威力"] : [])
+  ].map((label) => String(label || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ja"));
+  const normalizeFormulaExpr = (expr) => window.LBT_normalizeArithmeticExpr?.(String(expr || "")) ?? String(expr || "");
+  const formulaDiagnostics = (formula) => {
+    const name = String(formula?.name || "").trim();
+    const expr = String(formula?.expr || "").trim();
+    if (!name && !expr) return "名前と式を入力すると出力されます。";
+    if (!name) return "式の名前を入力してください。";
+    if (!expr) return "式が未入力です。完成するまで出力されません。";
+    if (formulas.some((other) => other.id !== formula.id && String(other.name || "").trim() === name)) return "同じ名前のカスタム式があります。名前を分けてください。";
+    const withoutVariables = expr.replace(/\{[^{}]+\}/g, "1");
+    if (/[{}]/.test(withoutVariables)) return "変数は {項目名} の形で囲んでください。";
+    const arithmetic = withoutVariables.replace(/(?:truncate|trunc|floor|int|切り捨て|切捨)\s*/gi, "");
+    if (/[^0-9+\-*\/().\s]/.test(arithmetic)) return "数値・{項目名}・四則演算・括弧で式を作ってください。";
+    let depth = 0;
+    for (const char of arithmetic) {
+      if (char === "(") depth++;
+      if (char === ")" && --depth < 0) return "括弧の対応を確認してください。";
+    }
+    if (depth !== 0) return "括弧の対応を確認してください。";
+    if (/[+\-*\/]$/.test(arithmetic.trim())) return "式の末尾に演算子があります。続きの項目を入力してください。";
+    return "";
+  };
+  const appendFormulaToken = (formula, label) => {
+    const current = String(formula.expr || "").trimEnd();
+    const hasTrailingOperator = /[+\-*\/]$/.test(current) || current.endsWith(String.fromCharCode(40));
+    const separator = current && !hasTrailingOperator ? "+" : "";
+    patchFml(formula.id, { expr: current + separator + `{${label}}` });
+  };
   const builtinRow = (formula) => {
     const overridden = typeof bov[formula.name] === "string";
     const hidden = bov[formula.name] === null;
     const value = overridden ? bov[formula.name] : formula.expr;
-    return h("div", { key: formula.name, className: "settings-builtin-formula-row", style: { display: "grid", gridTemplateColumns: "54px minmax(0, 1fr) auto", gap: "var(--s-2)", alignItems: "center", opacity: hidden ? .55 : 1 } },
-      h("span", { className: "badge settings-builtin-formula-name", title: formula.name === "MDT" ? "マッチ可能防御・反撃の判定専用。通常の防御・回避・反撃にはDTを使用。" : formula.name, style: { color: "var(--gold)", borderColor: "var(--gold-line)", fontFamily: "var(--f-mono)" } }, formula.name),
-      hidden ? h("span", { className: "settings-builtin-formula-hidden", style: { color: "var(--tx-mute)", fontSize: "var(--fs-11)" } }, "出力から非表示") : h("input", { className: "input settings-builtin-formula-expression", "aria-label": `${formula.name}の式`, value, onChange: (e) => setBov(formula.name, e.target.value), title: `${formula.name}の式` }),
-      hidden ? h(Button, { className: "settings-builtin-formula-action", size: "sm", variant: "ghost", icon: "undo", onClick: () => restoreBuiltin(formula.name) }, "復元") : h(Button, { className: "settings-builtin-formula-action", size: "sm", variant: "ghost", icon: "trash", onClick: () => removeBuiltin(formula.name) }, "非表示")
+    const effective = resolvedByName.get(formula.name)?.expr || "";
+    return h("article", { key: formula.name, className: "formula-builtin-card" },
+      h("div", { className: "formula-builtin-head" },
+        h("div", { className: "formula-builtin-title" },
+          h("span", { className: "badge settings-builtin-formula-name" }, formula.name),
+          h("div", null, h("strong", null, builtinDescriptions[formula.name] || formula.name),
+            h("small", null, hidden ? "出力対象外" : overridden ? "このキャラクターで個別設定中" : "標準の式"))
+        )
+      ),
+      hidden
+        ? h("p", { className: "formula-builtin-hidden-note" }, "この式はPALETTE・CCFOLIA JSONへ出力されません。")
+        : h("label", { className: "formula-field" },
+            h("span", null, "基本式"),
+            h("textarea", {
+              className: "input formula-expression-input",
+              "aria-label": `${formula.name}の基本式`,
+              rows: 2,
+              spellCheck: false,
+              value,
+              onChange: (event) => setBov(formula.name, event.target.value)
+            })
+          ),
+      h("div", { className: "formula-builtin-footer" },
+        h("div", { className: "formula-effective-preview" },
+          h("span", null, "実際の出力式"),
+          h("code", null, hidden ? "出力対象外" : effective || normalizeFormulaExpr(value))
+        ),
+        hidden
+          ? h(Button, { className: "settings-builtin-formula-action", size: "sm", variant: "secondary", icon: "undo", onClick: () => restoreBuiltin(formula.name) }, "表示へ戻す")
+          : overridden
+            ? h(Button, { className: "settings-builtin-formula-action", size: "sm", variant: "ghost", icon: "undo", onClick: () => restoreBuiltin(formula.name) }, "標準へ戻す")
+            : h(Button, { className: "settings-builtin-formula-action", size: "sm", variant: "ghost", icon: "eye-off", onClick: () => removeBuiltin(formula.name) }, "非表示")
+      )
+    );
+  };
+  const customFormulaRow = (formula, index) => {
+    const diagnostic = formulaDiagnostics(formula);
+    const name = String(formula.name || "").trim();
+    const expr = String(formula.expr || "");
+    const effective = !diagnostic && name ? (resolvedByName.get(name)?.expr || normalizeFormulaExpr(expr)) : "";
+    const replacesBuiltin = DEFAULT_FMLs.some((builtin) => builtin.name === name);
+    return h("article", { key: formula.id, className: "formula-custom-card" },
+      h("header", { className: "formula-custom-card-head" },
+        h("div", { className: "formula-custom-card-title" },
+          h("span", { className: "formula-custom-index" }, String(index + 1).padStart(2, "0")),
+          h("strong", null, name || "新しい式")
+        ),
+        h("div", { className: "formula-custom-card-actions" },
+          h("button", { type: "button", className: "reorder-btn", disabled: index === 0, title: "上へ", "aria-label": `${name || "この式"}を上へ移動`, onClick: () => dispatch({ type: "REORDER_LIST", field: "formulas", key: formula.id, dir: -1 }) }, h(Icon, { name: "arrowU", size: 12 })),
+          h("button", { type: "button", className: "reorder-btn", disabled: index === formulas.length - 1, title: "下へ", "aria-label": `${name || "この式"}を下へ移動`, onClick: () => dispatch({ type: "REORDER_LIST", field: "formulas", key: formula.id, dir: 1 }) }, h(Icon, { name: "arrowD", size: 12 })),
+          h("button", { type: "button", className: "formula-delete-button", title: `${name || "この式"}を削除`, "aria-label": `${name || "この式"}を削除`, onClick: () => rmFml(formula.id) }, h(Icon, { name: "trash", size: 14 }))
+        )
+      ),
+      h("div", { className: "formula-custom-fields" },
+        h("label", { className: "formula-field" },
+          h("span", null, "式の名前"),
+          h("input", { className: "input", "aria-label": `${name || "無題"}の式の名前`, value: formula.name || "", placeholder: "例：追加威力", onChange: (event) => patchFml(formula.id, { name: event.target.value }) })
+        ),
+        h("label", { className: "formula-field" },
+          h("span", null, "計算式"),
+          h("textarea", { className: "input formula-expression-input", "aria-label": `${name || "無題"}の計算式`, rows: 2, spellCheck: false, value: expr, placeholder: "例：{共鳴}+{追加威力}", onChange: (event) => patchFml(formula.id, { expr: event.target.value }) })
+        )
+      ),
+      h("div", { className: "formula-custom-feedback" },
+        h("span", { className: diagnostic ? "formula-diagnostic" : "formula-ready" }, diagnostic || "出力できます"),
+        replacesBuiltin ? h("small", { className: "formula-warning" }, "組込式と同じ名前です。組込式を置き換え、自動補正も適用されなくなります。") : null
+      ),
+      h("div", { className: "formula-effective-preview" },
+        h("span", null, "出力される式"),
+        h("code", null, diagnostic ? "入力を修正すると実際の式を表示します" : effective || "名前と式を入力すると表示されます")
+      ),
+      h("details", { className: "formula-reference-disclosure" },
+        h("summary", null, "参照項目を式へ追加"),
+        h("p", null, "項目を選ぶと、式の末尾へ {項目名} を挿入します。必要に応じて演算子を編集してください。"),
+        h("div", { className: "formula-reference-list" },
+          formulaReferenceLabels.length
+            ? formulaReferenceLabels.map((label) => h("button", { key: label, type: "button", className: "formula-reference-chip", onClick: () => appendFormulaToken(formula, label) }, `{${label}}`))
+            : h("span", { className: "formula-reference-empty" }, "参照できる項目がありません")
+        )
+      )
     );
   };
   /* アカウントの切替・作成・編集・削除は js/accounts-ui.js の
@@ -8107,6 +8236,71 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
      設定からはイベントを1つ投げるだけ。 */
   const openAccountSwitcher = () => window.dispatchEvent(new CustomEvent("lbt:open-accounts"));
   const sectionSummary = (name, hint, count) => h("summary", null, h("span", { className: "settings-major-name" }, name), h("span", { className: "settings-major-hint" }, hint), count !== undefined ? h("span", { className: "settings-major-count" }, count) : null);
+  if (settingsView === "formulas") return h("section", { className: "settings-formula-editor-page settings-linear", "data-settings-category": "formulas" },
+    h("header", { className: "btype-page-heading" },
+      h("div", null,
+        h("div", { className: "btype-eyebrow" }, "BUILD PARAMETERS / FORMULAS"),
+        h("h1", null, "代入式を編集"),
+        h("p", null, "マッチ・ダメージ・守備判定に使う式と、独自の計算式を管理します。")
+      )
+    ),
+    h("div", { className: "btype-back-row" },
+      h("button", { type: "button", className: "btype-back-link", onClick: () => dispatch({ type: "SET_UI", ui: { settingsView: "overview" } }) }, "← 設定へ戻る")
+    ),
+    h("div", { className: "formula-scope-note" },
+      h("strong", null, "保存範囲"),
+      h("p", null, state.personaSrc && state.personaMode != null && state.personaNo != null ? `カスタム代入式は装備中の「${state.personaSrc.name || "人格"}」のビルドに保存されます。組込式の上書き・非表示は、このキャラクター全体に適用されます。入力内容は自動保存されます。` : "現在、人格が装備されていません。カスタム代入式は人格切替時に初期化されるため、先に人格を装備してから登録してください。組込式の調整はこのまま行えます。")
+    ),
+    h("section", { className: "formula-editor-section", "aria-labelledby": "formula-builtin-heading" },
+      h("div", { className: "formula-editor-section-head" },
+        h("div", null, h("h2", { id: "formula-builtin-heading" }, "組込式"), h("p", null, "通常は標準の式を使い、必要なときだけ個別に調整します。")),
+        h("span", { className: "formula-section-count" }, `${DEFAULT_FMLs.length}式`)
+      ),
+      h("div", { className: "formula-builtin-list" }, DEFAULT_FMLs.map(builtinRow))
+    ),
+    h("section", { className: "formula-editor-section", "aria-labelledby": "formula-custom-heading" },
+      h("div", { className: "formula-editor-section-head" },
+        h("div", null, h("h2", { id: "formula-custom-heading" }, "カスタム代入式"), h("p", null, "独自の変数名と式を登録します。名前と式の両方が入力された項目だけが出力されます。")),
+        h("div", { className: "formula-editor-section-actions" },
+          h("span", { className: "formula-section-count" }, `${formulas.length}式`),
+          h(Button, { size: "sm", icon: "plus", onClick: addFml }, "式を追加")
+        )
+      ),
+      formulas.length
+        ? h("div", { className: "formula-custom-list" }, formulas.map(customFormulaRow))
+        : h("div", { className: "formula-empty-state" },
+            h("strong", null, "カスタム代入式はまだありません"),
+            h("p", null, "「式を追加」から、独自の名前と計算式を登録できます。"),
+            h(Button, { size: "md", icon: "plus", onClick: addFml }, "最初の式を作る")
+          )
+    ),
+    h("details", { className: "formula-help-disclosure" },
+      h("summary", null, "式の書き方"),
+      h("div", { className: "formula-help-body" },
+        h("p", null, "参照するステータスやラベルは、中括弧で囲みます。"),
+        h("code", { className: "formula-help-example" }, "{共鳴}+{忍耐}-{武装解除}"),
+        h("p", null, "使える演算子は +、-、*、/ と丸括弧です。floor(式) または 切り捨て(式) は、出力時にCCFOLIA／BCDice互換の四則演算へ変換されます。")
+      )
+    ),
+    h("details", { className: "formula-help-disclosure", "data-settings-category": "output-assist" },
+      h("summary", null, "自動補正・その他の出力補助"),
+      h("div", { className: "formula-help-body stack-2" },
+        h("label", { className: "settings-check-row" }, h("input", { type: "checkbox", checked: state.autoFml !== false, onChange: (event) => setF("autoFml", event.target.checked) }), "効果テキストから代入式へ自動反映"),
+        h("p", { className: "settings-section-note" }, "固有バフの効果文から読み取れるスケーリング補正などを、対応する組込式へ追加します。"),
+        h(Field, { label: "士気低下ライン", hint: "空欄ならSAN最大値の25%（基本ルール39頁）から自動計算します" },
+          h("input", { id: "lbt-morale-line", className: "input", type: "number", value: state.moraleLine, placeholder: String(window.LBT_gen?.computeMoraleLine?.({ moraleLine: "" }, Number.parseInt(state.san, 10) || 0) ?? ""), onChange: (event) => setF("moraleLine", event.target.value) })
+        ),
+        h(Field, { label: "追記コマンド", labelFor: "lbt-extra-cmd" }, h(AutoTextarea, { id: "lbt-extra-cmd", className: "textarea", minRows: 2, value: state.extraCmd, placeholder: "自由記述（出力末尾に追加）", onChange: (event) => setF("extraCmd", event.target.value) }))
+      )
+    ),
+    h("details", { className: "formula-reset-disclosure" },
+      h("summary", null, "すべての式を初期状態へ戻す"),
+      h("div", { className: "formula-reset-body" },
+        h("p", null, "組込式の上書き・非表示設定と、現在の人格のカスタム代入式をすべて削除します。"),
+        h(Button, { size: "sm", variant: "danger", icon: "trash", onClick: resetAllFormulas }, "代入式を全リセット")
+      )
+    )
+  );
   if (settingsView !== "detail") return h("section", { className: "btype-settings-hub" },
     h("header", { className: "btype-page-heading" },
       h("div", null,
@@ -8122,8 +8316,19 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
       },
         h("span", { className: "btype-task-glyph", "aria-hidden": true }, "⚙"),
         h("span", null,
-          h("strong", null, "ステータス・出力順・計算式"),
-          h("small", null, "既定値、上限、出力位置など")
+          h("strong", null, "ステータス・出力順"),
+          h("small", null, "既定値、上限、出力位置を調整する")
+        ),
+        h("span", { className: "btype-task-chevron", "aria-hidden": true }, "›")
+      ),
+      h("button", {
+        type: "button", className: "btype-task-row",
+        onClick: () => dispatch({ type: "SET_UI", ui: { settingsView: "formulas" } })
+      },
+        h("span", { className: "btype-task-glyph", "aria-hidden": true }, "ƒ"),
+        h("span", null,
+          h("strong", null, "代入式を編集"),
+          h("small", null, `組込式5種・カスタム式${formulas.length}件・自動補正`)
         ),
         h("span", { className: "btype-task-chevron", "aria-hidden": true }, "›")
       ),
@@ -8144,7 +8349,7 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
     h("header", { className: "btype-page-heading" }, h("div", null, h("div", { className: "btype-eyebrow" }, "ADVANCED / SETTINGS"), h("h1", null, "詳細設定"))),
     h("div", { className: "btype-back-row" }, h("button", { type: "button", className: "btype-back-link", onClick: () => dispatch({ type: "SET_UI", ui: { settingsView: "overview" } }) }, "← 詳細設定へ戻る")),
     h(Card, { className: "settings-linear-card" },
-      h("div", { className: "card-header" }, h("div", null, h("span", { className: "t-label" }, "BUILD PARAMETERS / 設定"), h("div", { className: "settings-header-copy" }, "ステータスは一覧でその場で編集・並べ替えできます。代入式と危険な操作は必要なときだけ開きます。"))),
+      h("div", { className: "card-header" }, h("div", null, h("span", { className: "t-label" }, "BUILD PARAMETERS / 設定"), h("div", { className: "settings-header-copy" }, "既定値・上限・出力先を一覧で編集できます。代入式は設定の入口から専用画面を開けます。"))),
       h("div", { className: "card-body settings-linear-stack" },
         (state.selfStatusCandidates || []).length ? h("section", { className: "self-status-candidate-panel stack-2", "aria-label": "自己管理ステータスの検出候補" },
           h("div", { className: "settings-subhead" }, h("span", null, "自己管理ステータスの検出候補"), h("span", null, `${state.selfStatusCandidates.length}件・確認待ち`)),
@@ -8163,33 +8368,11 @@ h("details", { className: "settings-major", "data-settings-category": "share" },
             h("p", { className: "settings-section-note" }, "効果段落の▶︎は設定ではなく、PALETTEのプレビューツールバー（全展開・全折畳の隣）で切り替えます。本文と段落は変わりません。")
           )
         ),
-        h("details", { className: "settings-major", "data-settings-category": "formulas" },
-          sectionSummary("代入式", "組込式・カスタム式・出力補助", `${DEFAULT_FMLs.length + state.formulas.length}式`),
-          h("div", { className: "settings-major-body stack-3" },
-            h("p", { className: "settings-section-note" }, "式は一行ずつ確認できます。編集・非表示・追加は必要な小カテゴリだけを開いて行います。"),
-            h("details", { className: "settings-disclosure" }, h("summary", null, "組込式（MT / DM / DT / QB）"), h("div", { className: "settings-disclosure-body stack-2" },
-              h("div", { className: "settings-local-actions is-danger" }, h(Button, { size: "sm", variant: "danger", icon: "trash", onClick: resetAllFormulas }, "式を全リセット")),
-              h("div", { className: "stack-2 settings-formula-list" }, DEFAULT_FMLs.map(builtinRow))
-            )),
-            h("details", { className: "settings-disclosure" }, h("summary", null, "カスタム代入式"), h("div", { className: "settings-disclosure-body stack-2" },
-              h("div", { className: "settings-local-actions" }, h(Button, { size: "sm", icon: "plus", onClick: addFml }, "式を追加")),
-              state.formulas.length ? h("div", { className: "stack-2" }, state.formulas.map((formula, i) => h("div", { key: formula.id, className: "settings-formula-row" },
-                h("div", { className: "reorder-btns" },
-                  h("button", { className: "reorder-btn", disabled: i === 0, onClick: () => dispatch({ type: "REORDER_LIST", field: "formulas", key: formula.id, dir: -1 }), title: "上へ" }, h(Icon, { name: "arrowU", size: 10 })),
-                  h("button", { className: "reorder-btn", disabled: i === state.formulas.length - 1, onClick: () => dispatch({ type: "REORDER_LIST", field: "formulas", key: formula.id, dir: 1 }), title: "下へ" }, h(Icon, { name: "arrowD", size: 10 }))
-                ),
-h("input", { className: "input", "aria-label": `${formula.name || "無題"}の変数名`, value: formula.name, placeholder: "変数名", onChange: (event) => patchFml(formula.id, { name: event.target.value }) }),
-        h("input", { className: "input", "aria-label": `${formula.name || "無題"}の式`, value: formula.expr, placeholder: "式", onChange: (event) => patchFml(formula.id, { expr: event.target.value }) }),
-                h("button", { className: "btn-ghost btn-icon", onClick: () => rmFml(formula.id), title: "削除" }, h(Icon, { name: "trash", size: 12 }))
-              ))) : h("div", { className: "empty", style: { padding: "var(--s-3)" } }, "カスタム代入式はありません")
-            )),
-            h("details", { className: "settings-disclosure" }, h("summary", null, "出力補助"), h("div", { className: "settings-disclosure-body stack-2" },
-              h("label", { className: "settings-check-row" }, h("input", { type: "checkbox", checked: state.autoFml !== false, onChange: (event) => setF("autoFml", event.target.checked) }), "効果テキストから代入式へ自動反映"),
-              h(Field, { label: "士気低下ライン", hint: "空欄ならSAN最大値の25%（基本ルール39頁）から自動計算します" }, h("input", { id: "lbt-morale-line", className: "input", type: "number", value: state.moraleLine, placeholder: String(window.LBT_gen?.computeMoraleLine?.({ moraleLine: "" }, Number.parseInt(state.san, 10) || 0) ?? ""), onChange: (event) => setF("moraleLine", event.target.value) })),
-              /* AutoTextarea はコンポーネントなので Field の htmlFor 対象にならない。
-                 aria-label を明示して命名する。 */
-              h(Field, { label: "追記コマンド", labelFor: "lbt-extra-cmd" }, h(AutoTextarea, { id: "lbt-extra-cmd", className: "textarea", minRows: 2, value: state.extraCmd, placeholder: "自由記述（出力末尾に追加）", onChange: (event) => setF("extraCmd", event.target.value) }))
-            ))
+        h("details", { className: "settings-major", "data-settings-category": "output-assist" },
+          sectionSummary("出力補助", "式以外の出力設定"),
+          h("div", { className: "settings-major-body stack-2" },
+            h("p", { className: "settings-section-note" }, "代入式そのものの編集は、設定の入口にある「代入式を編集」から開けます。"),
+            h("button", { type: "button", className: "btn btn-secondary", onClick: () => dispatch({ type: "SET_UI", ui: { settingsView: "formulas" } }) }, "代入式を編集")
           )
         ),
         h("details", { className: "settings-major", "data-settings-category": "accounts", open: true },

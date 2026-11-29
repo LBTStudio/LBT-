@@ -249,12 +249,13 @@ test("UI監査はSINNER SELECTの初期画面を含むダイアログをaxe診�
   assert.ok(axeDetail.includes("window.axe.run"));
 });
 
-test("320px設定画面の標準式入力はラベル・操作と分離し、入力欄を全幅で確保する", () => {
-  assert.ok(sections.includes("settings-builtin-formula-row"));
-  assert.ok(sections.includes("settings-builtin-formula-expression"));
-  assert.ok(mobileAuditCss.includes("@media (max-width: 400px)"));
-  assert.ok(mobileAuditCss.includes('"expression expression"'));
-  assert.ok(mobileAuditCss.includes("settings-builtin-formula-expression"));
+test("320px幅の代入式編集は式入力を全幅で確保し、項目チップを折り返せる", () => {
+  assert.ok(sections.includes("formula-builtin-card"));
+  assert.ok(sections.includes("formula-expression-input"));
+  assert.ok(workbenchCss.includes("@media (max-width: 420px)"));
+  assert.match(workbenchCss, /\.formula-expression-input\s*\{[\s\S]*?width: 100%/);
+  assert.match(workbenchCss, /\.formula-reference-list\s*\{[\s\S]*?flex-wrap: wrap/);
+  assert.match(workbenchCss, /\.formula-reference-chip\s*\{[\s\S]*?min-height: 36px/);
 });
 
 test("スマホの検索・プレビュー操作は最低40pxのタップ幅を確保する", () => {
@@ -376,7 +377,7 @@ test("320pxの共通UI巡回は下部ナビ／その他シートをタッチ操�
   assert.match(uiHarness, /const directLabels =/); // mobile build/record/import routes remain explicit
 });
 
-test("全画面axe診断は26ビューを4 viewportで走査し、重大・深刻な違反があればCIを失敗させる", () => {
+test("全画面axe診断は27ビューを4 viewportで走査し、重大・深刻な違反があればCIを失敗させる", () => {
   assert.ok(axeDetail.includes("UI_VIEWS.length * VIEWPORTS.length"));
   for (const width of ["1440", "1024", "390", "320"]) assert.match(axeDetail, new RegExp("width: " + width));
   assert.match(axeDetail, /item\.impact === "critical" \|\| item\.impact === "serious"/);
@@ -581,4 +582,14 @@ test("共有方法の推奨バッジは320px幅でも文字単位に分断され
   assert.ok(rule.includes("display: inline-block"));
   assert.ok(rule.includes("white-space: nowrap"));
   assert.ok(rule.includes("content: '推奨'"));
+});
+
+
+test("代入式編集は設定ハブから直接開き、操作監査・アクセシビリティ巡回にも含める", () => {
+  assert.ok(sections.includes('settingsView: "formulas"'));
+  assert.match(sections, /className: "settings-formula-editor-page(?:\s|")/);
+  assert.ok(uiHarness.includes('kind: "settings-formulas"'));
+  assert.ok(uiHarness.includes('getByRole("button", { name: /代入式を編集/ })'));
+  assert.ok(uiHarness.includes('locator(".btype-settings-detail .btype-back-link").first()'), "axe traversal returns to the Settings task hub before opening the formula editor");
+  assert.ok(uiHarness.includes('page.locator(".settings-formula-editor-page")'));
 });

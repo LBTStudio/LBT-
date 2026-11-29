@@ -1688,7 +1688,7 @@ async function captureProfile(browser, mode) {
         }
 
         if(label==="設定" || label==="詳細設定") {
-          const openDetails=page.locator(".btype-settings-task-list .btype-task-row").filter({hasText:"ステータス・出力順・計算式"}).first();
+          const openDetails=page.locator(".btype-settings-task-list .btype-task-row").filter({hasText:"ステータス・出力順"}).first();
           if(await visible(openDetails)){await click(openDetails);await snap("settings-detail-entry","B案の詳細設定トップからステータス・計算式の編集へ移動");}
           await snap("settings-status-workspace","詳細設定：ステータス一覧・編集・出力順");
           const disclosures=page.locator("details.settings-major, details.settings-disclosure");
@@ -1725,6 +1725,47 @@ async function captureProfile(browser, mode) {
           }
           audit.settingsDisclosurePanels=(audit.settingsDisclosurePanels||0)+totalOpened;
           if(totalOpened===0) throw new Error("詳細設定の折り畳み項目を1つも展開できませんでした");
+          await attempt("formula-editor-create-insert-preview-delete", async () => {
+            const detailBack = page.locator(".btype-settings-detail .btype-back-link").first();
+            if (await visible(detailBack)) await click(detailBack);
+            const formulaTile = page.locator(".btype-settings-task-list .btype-task-row").filter({ hasText: "代入式を編集" }).first();
+            await formulaTile.waitFor({ state: "visible", timeout: 8000 });
+            await click(formulaTile);
+            const workspace = page.locator(".settings-formula-editor-page");
+            await workspace.waitFor({ state: "visible", timeout: 8000 });
+            await snap("formula-editor-workspace", "組込式とカスタム式を同じ画面で編集する代入式ワークスペース");
+            const add = workspace.getByRole("button", { name: "式を追加", exact: true }).first();
+            await add.waitFor({ state: "visible", timeout: 5000 });
+            const before = await workspace.locator(".formula-custom-card").count();
+            await click(add);
+            const card = workspace.locator(".formula-custom-card").last();
+            await card.waitFor({ state: "visible", timeout: 5000 });
+            const name = "UI監査式-" + Date.now();
+            await card.locator('input[aria-label$="式の名前"]').fill(name);
+            const expression = card.locator("textarea.formula-expression-input");
+            await expression.fill("{共鳴}+2");
+            const refs = card.locator("details.formula-reference-disclosure");
+            const refSummary = refs.locator("summary").first();
+            await click(refSummary);
+            const resonance = refs.locator(".formula-reference-chip").filter({ hasText: "共鳴" }).first();
+            await resonance.waitFor({ state: "visible", timeout: 5000 });
+            await click(resonance);
+            const value = await expression.inputValue();
+            if (value !== "{共鳴}+2+{共鳴}") throw new Error("参照項目を既存式の末尾へ正しく挿入できません: " + value);
+            const ready = await card.locator(".formula-ready").innerText();
+            if (ready.trim() !== "出力できます") throw new Error("有効な式が出力可能として表示されません: " + ready);
+            const output = await card.locator(".formula-effective-preview code").innerText();
+            if (output !== value) throw new Error("実際の出力式プレビューが編集内容と一致しません: " + output);
+            await snap("formula-editor-reference-preview", "代入式編集：組込式・カスタム式・参照項目・出力式。参照項目の挿入後、実際の出力式を確認できる状態");
+            await click(card.locator(".formula-delete-button"));
+            if (await workspace.locator(".formula-custom-card").count() !== before) {
+              throw new Error("テスト用カスタム式を削除できません");
+            }
+            await snap("formula-editor-delete-complete", "テスト用のカスタム式を削除し、編集前の一覧へ戻した状態");
+            const backToSettings = workspace.locator(".btype-back-link").first();
+            await click(backToSettings);
+            await page.locator(".btype-settings-task-list").waitFor({ state: "visible", timeout: 5000 });
+          });
         }
       });
     }
@@ -2780,7 +2821,7 @@ async function main() {
   audit.overlayAccessibilityScanCount = audit.accessibilityScans.length;
   audit.overlayAccessibilityViolationNodeCount = audit.accessibilityScans.reduce((n, scan) => n + (scan.violations || []).reduce((m, v) => m + (v.nodes || []).length, 0), 0);
   audit.coverage=["PC 1440px / tablet 1024px / phone 390px / narrow phone 320px","SINNER SELECT/new-account form","all nine build tabs and desktop tab-hover states",
-    "synced owned-persona latest name, changed attributes, passive, skills, unique buff and details","Basic workspace ST / label / CCFOLIA preview tabs and all three live preview modes, with loaded primary and face images in image settings","major navigation sections and desktop navigation-hover states","shop category hub cards, all six routes and back-navigation, and build-style persona product cards","record import menu and routes with result parsing preview","all six owned-library categories","settings status workspace and every disclosure panel","seeded QA: initial persona ownership, historical persona acquisition, standard/custom item rewards and inventory reconciliation",
+    "synced owned-persona latest name, changed attributes, passive, skills, unique buff and details","Basic workspace ST / label / CCFOLIA preview tabs and all three live preview modes, with loaded primary and face images in image settings","major navigation sections and desktop navigation-hover states","shop category hub cards, all six routes and back-navigation, and build-style persona product cards","record import menu and routes with result parsing preview","all six owned-library categories","settings status workspace and every disclosure panel","dedicated formula editor, custom formula creation, reference insertion, effective output preview and removal","seeded QA: initial persona ownership, historical persona acquisition, standard/custom item rewards and inventory reconciliation",
     "new result entry labels, resource inputs and reward-ticket layout at every viewport","200-result pagination, last-page navigation and global search at every viewport","home command hero, all launcher routes and resume panel","common import router and all four destinations","skill-add and custom E.G.O creation entry paths","share method dialog and local HTML preview","help search and expanded entry","quick search","topbar and sheet hover","disclaimer dialog","account manager/edit/share import","save-state import scope dialog and optional empty-category expansion","keyboard focus","viewport overflow, desktop preview width and placement, duplicate preview controls, 40px mobile touch-target enforcement, and target-size diagnostics"];
   const requiredNotes=[
     "基本画面のステータス（ST）編集パネル","基本画面のラベル（パラメータ）編集パネル","駒の画像設定：基本画像と差分画像を読み込み、固定ナビに隠れず表示","初期状態から立ち絵プレビューを展開","駒画像プレビューを折りたたみ、作業スペースを広げた状態","立ち絵を拡大し、ドラッグで表示位置を調整した状態","共通プレビュー：CCFOLIA盤面","共通プレビュー：CCFOLIAキャラクター編集画面","共通プレビュー：実際のCCFOLIA出力JSON",
@@ -2788,7 +2829,7 @@ async function main() {
     "ショップ分類: 人格","ショップ分類: サポート","ショップ分類: E.G.O","ショップ分類: 精神","ショップ分類: アイテム","ショップ分類: ガチャ",
     "記録の取り込みメニュー（3つの入口）",
      "記録・所持品のカテゴリ：リザルト","記録・所持品のカテゴリ：人格","記録・所持品のカテゴリ：E.G.O","記録・所持品のカテゴリ：サポパ","記録・所持品のカテゴリ：精神","記録・所持品のカテゴリ：アイテム",
-     "ホームのコマンドヒーローと目的別ランチャー","共通のデータ取り込み先選択ダイアログ","詳細設定：ステータス一覧・編集・出力順",
+     "ホームのコマンドヒーローと目的別ランチャー","共通のデータ取り込み先選択ダイアログ","詳細設定：ステータス一覧・編集・出力順","代入式編集：組込式・カスタム式・参照項目・出力式",
      "リザルト一覧の途中から開いた未分類オブジェクトパネル","割り当て済み明細から開いた全リザルト対象の移動先検索","リザルトから解除した明細が未分類ドロワーへ戻った状態","未分類ドロワーの検索から元のリザルトへ再割り当てした状態",
     "200件のリザルトを12件ずつ表示する先頭ページ","200件中の最終ページと末尾8件","200件全体を対象にしたリザルト検索","初期人格を選択した状態。保存前の確認","初期人格の保存後、所持と取得記録が一致した状態",
      "過去リザルトへ複数取得人格を追加した編集状態","過去リザルトの取得人格・E.G.Oが所持へ反映された状態",

@@ -50,16 +50,26 @@ test("Shop opens on the always-visible category hub and retains the real categor
   assert.match(shop, /shopView: "catalog"/);
 });
 
-test("Settings opens on the two-route B landing and keeps all detailed settings panels", () => {
+test("Settings provides a direct formula-editor route alongside status editing and save/import", () => {
   const settings = sections.slice(sections.indexOf("const SettingsSection ="));
   assert.match(settings, /state\.ui\?\.settingsView \|\| "overview"/);
-  assert.match(settings, /ステータス・出力順・計算式/);
-  assert.match(settings, /保存・読み込み・共有/);
-  for (const category of ["share", "formulas", "accounts", "danger"]) {
-    assert.ok(settings.includes('data-settings-category": "' + category + '"'), "detailed settings retains " + category);
-  }
+  assert.match(settings, /ステータス・出力順/);
+  assert.match(settings, /代入式を編集/);
+  assert.match(settings, /settingsView: "formulas"/);
+  assert.match(settings, /settingsView === "formulas"/);
   assert.match(settings, /settingsView: "detail"/);
   assert.match(settings, /settingsView: "overview"/);
+  assert.match(settings, /settings-formula-editor-page/);
+  assert.match(settings, /組込式/);
+  assert.match(settings, /カスタム代入式/);
+  assert.match(settings, /formulaReferenceLabels/);
+  assert.match(settings, /formula-effective-preview/);
+  assert.match(settings, /formulaDiagnostics/);
+  assert.match(settings, /このキャラクター全体に適用/);
+  for (const category of ["share", "formulas", "accounts", "danger", "output-assist"]) {
+    assert.ok(settings.includes('data-settings-category": "' + category + '"'), "settings retains " + category);
+  }
+  assert.match(settings, /保存・読み込み・共有/);
   assert.match(app, /SettingsSection, \{ state, dispatch, onOpenUtilities: openUtilities \}/);
 });
 
