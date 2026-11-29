@@ -84,15 +84,17 @@ test("reviewed d値/d数 candidates are recorded only for the six audited skills
   }
 });
 
-test("AならB、CならD exclusive branches keep only the later branch", () => {
+test("explicit RYU state choices replace the generic mutually-exclusive offset; other branches remain guarded", () => {
   const r1 = find("ロボトミーE.G.O:涙で研ぎ澄まされた剣", "アルカナ・ピアース");
-  assert.equal(r1.manualMatchOffset, 2);
-  assert.equal(candidates(r1).filter(x => x.manualExcluded).length, 1);
+  assert.equal(r1.manualMatchOffset || 0, 0, "RYU's explicit Guard/Pierce selector must not use the old fixed offset");
+  assert.ok(candidates(r1).some(x => x.manualStateChoice === "protect" && /マッチ威力/.test(x.label)), "Guard match-power candidate remains selectable");
+  assert.ok(candidates(r1).some(x => x.manualStateChoice === "pierce" && /d数/.test(x.label)), "Pierce d-count candidate remains selectable");
+  assert.equal(candidates(r1).filter(x => x.manualExcluded).length, 0);
   const r2 = find("南部リウ協会5課フィクサー アニス", "メイド道南部陸式-鼓腹撃壌");
   assert.equal(r2.manualMatchOffset, 3);
   assert.equal(candidates(r2).filter(x => x.manualExcluded).length, 1);
   const r3 = find("南部リウ協会6課フィクサー ハンク", "旋炎体脚");
-  assert.equal(candidates(r3).filter(x => x.manualExcluded && /d値/.test(x.label)).length, 1);
+  assert.equal(candidates(r3).filter(x => x.manualNotApplied && /d値/.test(x.label)).length, 1, "only the unprovided emotion-level d-value branch is excluded");
 });
 
 test("conditions phrased with 〜との / 対象と are not treated as recipient changes", () => {
@@ -118,7 +120,7 @@ test("conditional gate audit finds no unexplained enable/disable mismatch", () =
   const root = new URL("..", import.meta.url);
   const out = execFileSync(process.execPath, ["tools/conditional-gate-independent-audit.mjs"], { cwd: root, encoding: "utf8" });
   const r = JSON.parse(out);
-  assert.equal(r.checked, 2263);
+  assert.equal(r.checked, 2262);
   assert.equal(r.mismatch, 0);
 });
 
