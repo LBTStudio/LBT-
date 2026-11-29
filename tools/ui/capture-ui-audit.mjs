@@ -1762,6 +1762,9 @@ async function captureProfile(browser, mode) {
               throw new Error("テスト用カスタム式を削除できません");
             }
             await snap("formula-editor-delete-complete", "テスト用のカスタム式を削除し、編集前の一覧へ戻した状態");
+            const backToSettings = workspace.locator(".btype-back-link").first();
+            await click(backToSettings);
+            await page.locator(".btype-settings-task-list").waitFor({ state: "visible", timeout: 5000 });
           });
         }
       });
