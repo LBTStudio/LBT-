@@ -593,13 +593,16 @@ test("damage EV follows checkbox changes instead of returning a stale cache", ()
   const hank = A.records.find(r => r.persona.name === "南部リウ協会6課フィクサー ハンク" && r.skill.name === "旋炎体脚");
   assert.ok(hank, "Hank's skill exists in the embedded supplement");
   const baseEV = hank.dieRows.reduce((sum, die) => sum + die.base, 0);
+  element("critRate").value = "0"; // Furioso's 25% scenario must not leak into Hank's independent case.
   for (let i = 0; i < hank.dieRows.length; i++) {
-    assert.equal(A.matchOnlyDicePerDie(hank, i), 1, "マッチd値+1 is part of the match comparison only");
-    assert.equal(A.manualMatchDiceOffsetPerDie(hank, i), 1, "the replaced match-only branch is removed from the selected EV");
-    assert.equal(A.dieMetric(hank, i).selected, hank.dieRows[i].base + 1, "at 感情レベル4+, only the replacement スキルd値+1 remains");
+    const expectedDValue = Number(hank.dieRows[i].roll.match(/^(\d*)d/i)?.[1]||1)/2;
+    assert.equal(A.matchOnlyDicePerDie(hank, i), expectedDValue, "マッチd値+1 is part of the match comparison only");
+    assert.equal(A.manualMatchDiceOffsetPerDie(hank, i), expectedDValue, "the replaced match-only branch is removed from the selected EV");
+    assert.equal(A.dieMetric(hank, i).selected, hank.dieRows[i].base + expectedDValue, "at 感情レベル4+, only the replacement スキルd値+1 remains");
   }
-  const hankDebug = {baseEV,damageEV:A.damageValue(hank),manualMatchOffset:hank.manualMatchOffset||0,dice:hank.dieRows.map((die,i)=>({base:die.base,selected:A.dieMetric(hank,i).selected,flat:A.flatDamage(hank).flatDice[i]??A.flatDamage(hank).flat,matchOnly:A.matchOnlyDicePerDie(hank,i),manualOffset:A.manualMatchDiceOffsetPerDie(hank,i),matchPower:A.matchPowerPerDie(hank,i),damage:A.dieDamage(hank,i)})),candidates:[...(hank.passCandidates||[]),...(hank.effectCandidates||[])].filter(x=>/d値|d数/.test(x.label)).map(x=>({label:x.label,source:x.source,value:x.value,unresolved:x.unresolved,conditional:x.conditional,matchOnlyDice:x.matchOnlyDice,manualExcluded:x.manualExcluded,targets:x.targets}))};
-  assert.equal(A.damageValue(hank), baseEV + hank.dieRows.length, "マッチd値 does not increase post-match damage; スキルd値 does: "+JSON.stringify(hankDebug));
+  const expectedSkillIncrease = hank.dieRows.reduce((sum,die)=>sum+Number(die.roll.match(/^(\d*)d/i)?.[1]||1)/2,0);
+  const hankDebug = {baseEV,expectedSkillIncrease,damageEV:A.damageValue(hank),manualMatchOffset:hank.manualMatchOffset||0,dice:hank.dieRows.map((die,i)=>({base:die.base,selected:A.dieMetric(hank,i).selected,flat:A.flatDamage(hank).flatDice[i]??A.flatDamage(hank).flat,matchOnly:A.matchOnlyDicePerDie(hank,i),manualOffset:A.manualMatchDiceOffsetPerDie(hank,i),matchPower:A.matchPowerPerDie(hank,i),damage:A.dieDamage(hank,i)}))};
+  assert.equal(A.damageValue(hank), baseEV + expectedSkillIncrease, "マッチd値 does not increase post-match damage; スキルd値 changes the full d-count: "+JSON.stringify(hankDebug));
 });
 
 test("a per-N consumption bonus uses the stated consumption cap", () => {
