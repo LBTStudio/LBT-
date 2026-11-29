@@ -1813,7 +1813,8 @@ test("実データのR社RRRチーム補正は受け手のチームを照合し�
     return JSON.parse(html.slice(body, end));
   };
   const db = parse("persona-data");
-  const all = [...(db.normal_personas || []), ...(db.tokui_personas || [])];
+  const appendix = parse("appendix-data");
+  const all = [...(db.normal_personas || []), ...(db.tokui_personas || []), ...appendix];
   const commanderRaw = all.find(p => p.name === "R社第四群 司令官");
   const rabbitRaw = all.find(p => p.name === "R社第4群ウサギチーム シオン");
   assert.ok(commanderRaw && rabbitRaw, "R社第四群の実人格データがある");
@@ -1844,7 +1845,13 @@ test("実データのR社ランダム味方向け最終ダイス補正は本人�
   const body = start + marker.length;
   const end = html.indexOf("</script>", body);
   const db = JSON.parse(html.slice(body, end));
-  const all = [...(db.normal_personas || []), ...(db.tokui_personas || [])];
+  const appendixMarker = '<script id="appendix-data" type="application/json">';
+  const appendixStart = html.indexOf(appendixMarker);
+  assert.notEqual(appendixStart, -1);
+  const appendixBody = appendixStart + appendixMarker.length;
+  const appendixEnd = html.indexOf("</script>", appendixBody);
+  const appendix = JSON.parse(html.slice(appendixBody, appendixEnd));
+  const all = [...(db.normal_personas || []), ...(db.tokui_personas || []), ...appendix];
   const persona = all.find(p => p.name === "R社第4群トナカイチーム エーゲ");
   assert.ok(persona, "トナカイチームのエーゲが実データに存在する");
   assert.match(persona.passives || "", /ランダムなR社人格の味方1名/);
