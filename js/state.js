@@ -4655,6 +4655,14 @@ function appReducer(state, action) {
         });
       }
       const hist = [uniqKey, ...state.historyRecent.filter((k) => k !== uniqKey)].slice(0, 20);
+      // 保存ビルドがない人格は、工場初期値とその人格自身の根拠から開始する。
+      // 前人格のカスタムST・既定ST・代入式を持ち込まない。
+      const personaStatusEntries = collectSelfManagedStatusEntries(src);
+      const personaDefaultStatuses = mergeDefaultSelfStatusEntries(getFactoryDefaultStatuses(), personaStatusEntries);
+      const personaSelfStatusCandidates = detectSelfStatusCandidates(src, [
+        ...personaDefaultStatuses.map((item) => item?.label),
+        ...personaStatusEntries.map((entry) => entry.label)
+      ]);
       const base = {
         ...state,
         personaMode: mode,
@@ -4672,6 +4680,8 @@ function appReducer(state, action) {
         deathSupport: null,
         egoSlots: { ZAYIN: null, TETH: null, HE: null, WAW: null, ALEPH: null },
         enhancements: [],
+        formulas: [],
+        customStatuses: [],
         inventory: state.inventory,
         pas2Enabled: false,
         pas2: { name: "", cond: "", always: "", effect: "" },
@@ -4695,14 +4705,10 @@ function appReducer(state, action) {
         },
         uniqueBuffs: ubs,
         skills,
-        // DB指定と「得る／自分に付与」の文面根拠を同じ経路で統合する。
-        defaultStatuses: mergeDefaultSelfStatusEntries(state.defaultStatuses, collectSelfManagedStatusEntries(src)),
-        // 共通辞書にない名称だけは、根拠付きの確認候補として提示する。
-        selfStatusCandidates: detectSelfStatusCandidates(src, [
-          ...(state.defaultStatuses || getFactoryDefaultStatuses()).map((item) => item?.label),
-          ...(state.customStatuses || []).filter((item) => (item?.place || "status") === "status").map((item) => item?.label),
-          ...collectSelfManagedStatusEntries(src).map((entry) => entry.label)
-        ]),
+        // 既定STも人格単位で保存されるため、前人格の編集値ではなく初期値から開始する。
+        defaultStatuses: personaDefaultStatuses,
+        // 候補判定にも前人格のカスタムST／既定STを混ぜない。
+        selfStatusCandidates: personaSelfStatusCandidates,
         charName: state.charName,
         roster: { ...state.roster, personas },
         historyRecent: hist
