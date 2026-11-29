@@ -92,6 +92,30 @@ test("最初・最後・銃撃ダイスの適用範囲を個別に識別する",
   assert.equal(api.kindMods("斬撃・貫通スキルのダイス威力-2", "打撃", dice).reasons.length, 0, "対象外の攻撃属性には適用しない");
 });
 
+test("最初の銃撃ダイス指定はスキル全体の先頭ではなく属性一致の先頭へ適用する", () => {
+  const { api } = loadHelpers();
+  const dice = [{ effect: "斬撃" }, { effect: "銃撃" }, { effect: "銃撃" }];
+  const parsed = api.kindMods("戦術の最初の銃撃ダイスの威力+1", "打撃", dice).reasons[0];
+  assert.equal(parsed.scope, "firstMatching");
+  assert.deepEqual(Array.from(parsed.targets), [1]);
+  assert.equal(parsed.value, 1);
+  assert.equal(parsed.conditional, false);
+});
+
+test("このダイスの威力を資源依存で増やす未数値式は当該ダイスの未解決候補にする", () => {
+  const { api } = loadHelpers();
+  const result = api.skillBonus({ type: "貫通", effect: "", dice: [
+    { roll: "6d2", effect: "自分の麻痺だけこのダイスの威力増加" },
+    { roll: "6d2", effect: "自分の麻痺だけこのダイスの威力増加" }
+  ] }, { name: "鉄の兄弟", passive_effect: "", passive_always: "", unique_buffs: [] });
+  assert.equal(result.bonus, 0, "資源量を計算しない未数値式は基礎威力に加算しない");
+  const candidates = result.candidates.filter(x => x.label === "このダイスの威力変化");
+  assert.equal(candidates.length, 2);
+  assert.deepEqual(Array.from(candidates[0].targets), [0]);
+  assert.deepEqual(Array.from(candidates[1].targets), [1]);
+  assert.ok(candidates.every(x => x.unresolved && x.value === null && x.conditional));
+});
+
 test("対象側の威力低下・マッチ威力・ダメージ量は攻撃側の威力補正に混入しない", () => {
   const { api } = loadHelpers();
   const dice = [{ effect: "" }];
