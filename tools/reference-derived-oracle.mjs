@@ -185,7 +185,7 @@ function damageForSkill(persona,skill){
    // doc 71: 「代わりに」の置換前にある上限付きダメージ句は加算しない
    const ttRaw=String(text||"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[（(]\s*最大\s*\d+\s*[）)](?=[\s\S]{0,40}?代わりに(?:(?!クリティカル)[\s\S]){0,24}?ダメージ量)/g,"");
 const omitDeepTearsResource=persona.name==="ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU"&&["アルカナ・ピアース","アルカナ・ティアー・アンド・ピアース"].includes(skill.name);
-const tt=omitDeepTearsResource?ttRaw.replace(/深い涙\s*\/\s*2\\s*だけダメージ量増加\s*[（(]\s*最大\s*\d+\s*[）)]/g,""):ttRaw;
+const tt=omitDeepTearsResource?ttRaw.replace(/深い涙\s*\/\s*2\s*だけダメージ量増加\s*[（(]\s*最大\s*\d+\s*[）)]/g,""):ttRaw;
     for(const c of clauses(tt)){
       const allyCrit=/味方の[^。]{0,10}クリティカルダメージ/.test(c)&&!explicitSelfExclusion;
       const withoutPerNumeric=c.replace(/数値\d+ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*\d+/g,"");
