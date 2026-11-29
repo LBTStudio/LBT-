@@ -1800,3 +1800,66 @@ test("弾丸を消費できなかった場合のダイス威力低下は記載�
   assert.deepEqual(Array.from(candidate.targets), [1], "-5は2つ目のダイスだけに適用する");
   assert.equal(candidate.conditional, true);
 });
+
+
+test("実データのR社RRRチーム補正は受け手のチームを照合し、司令官本人へ漏らさない", () => {
+  const { api } = loadHelpers();
+  const parse = (id) => {
+    const marker = '<script id="' + id + '" type="application/json">';
+    const start = html.indexOf(marker);
+    assert.notEqual(start, -1, id + " のデータを読み込める");
+    const body = start + marker.length;
+    const end = html.indexOf("</script>", body);
+    return JSON.parse(html.slice(body, end));
+  };
+  const db = parse("persona-data");
+  const all = [...(db.normal_personas || []), ...(db.tokui_personas || [])];
+  const commanderRaw = all.find(p => p.name === "R社第四群 司令官");
+  const rabbitRaw = all.find(p => p.name === "R社第4群ウサギチーム シオン");
+  assert.ok(commanderRaw && rabbitRaw, "R社第四群の実人格データがある");
+  const commander = api.normalizeDbPersona(commanderRaw, "通常", "基本");
+  const rabbit = api.normalizeDbPersona(rabbitRaw, "通常", "基本");
+  const rrr = commander.unique_buffs.find(item => item.name === "RRR");
+  assert.ok(rrr, "司令官の固有バフRRRが登録されている");
+  const source = api.uniqueEffectText(rrr);
+  const dice = [{ effect: "銃撃" }, { effect: "斬撃" }, { effect: "銃撃" }];
+
+  const commanderReason = api.kindMods(source, "斬撃", dice, commander).reasons.find(x => x.label === "ダイス威力");
+  const rabbitReason = api.kindMods(source, "斬撃", dice, rabbit).reasons.find(x => x.label === "ダイス威力");
+  assert.ok(commanderReason && rabbitReason, "銃撃ダイス威力のチーム別条項を抽出する");
+  assert.equal(commanderReason.recipientScope, "team");
+  assert.equal(commanderReason.recipientTeam, "ウサギチーム");
+  assert.equal(commanderReason.excludedRecipient, true, "第四群司令官本人はウサギチーム限定補正を受けない");
+  assert.deepEqual(Array.from(commanderReason.targets), [0, 2]);
+  assert.equal(rabbitReason.recipientScope, "team");
+  assert.equal(rabbitReason.excludedRecipient, false, "実際のウサギチーム人格には適用できる");
+  assert.deepEqual(Array.from(rabbitReason.targets), [0, 2]);
+});
+
+test("実データのR社ランダム味方向け最終ダイス補正は本人のEVへ混ぜない", () => {
+  const { api } = loadHelpers();
+  const marker = '<script id="persona-data" type="application/json">';
+  const start = html.indexOf(marker);
+  assert.notEqual(start, -1);
+  const body = start + marker.length;
+  const end = html.indexOf("</script>", body);
+  const db = JSON.parse(html.slice(body, end));
+  const all = [...(db.normal_personas || []), ...(db.tokui_personas || [])];
+  const persona = all.find(p => p.name === "R社第4群トナカイチーム エーゲ");
+  assert.ok(persona, "トナカイチームのエーゲが実データに存在する");
+  assert.match(persona.passives || "", /ランダムなR社人格の味方1名/);
+  const skill = (persona.skills || []).find(s => (s.dice || []).length > 0);
+  assert.ok(skill);
+  const result = api.passiveBonus(persona, skill);
+  const candidate = result.candidates.find(x => /最終ダイス威力\+1/.test(String(x.source || "")));
+  assert.ok(candidate, "ランダムなR社人格の最終ダイス威力+1を検出する");
+  assert.equal(candidate.scope, "last");
+  assert.deepEqual(Array.from(candidate.targets), [skill.dice.length - 1]);
+  assert.equal(candidate.recipientUnresolved, true, "受け手はランダムなR社味方で本人とは確定しない");
+  const row = {
+    dieRows: skill.dice.map(d => ({ base: 0 })),
+    passCandidates: [candidate],
+    effectCandidates: []
+  };
+  assert.equal(api.conditionalBonus(row, "all", "passive"), 0, "ランダムな味方への補正は本人の通常EVへ加算しない");
+});
