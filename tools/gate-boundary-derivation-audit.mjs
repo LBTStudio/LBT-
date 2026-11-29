@@ -7,7 +7,7 @@
 // Independent derivation of conditional gate boundary flags.
 // Uses only raw JSON text fields (via the normalized record objects) and the
 // candidate's source/context strings; the stored boundary flags are never read.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import vm from "node:vm";
 
 const html=readFileSync("exports/リンバスTRPG_戦術スキル期待値ランキング.html","utf8");
@@ -33,6 +33,8 @@ const scopeSlotText=ctx.scopeSlotText,uniqueEffectText=ctx.uniqueEffectText;
 
 const normAll=s=>String(s||"").replace(/\s/g,"").replace(/＋/g,"+").replace(/[－−]/g,"-");
 const norm=s=>String(s||"").replace(/＋/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(line=>line.replace(/[ \t　]+/g,"")).join("\n");
+const flat=s=>String(s||"").replace(/\s/g,"").replace(/＋/g,"+").replace(/[－−]/g,"-");
+const joined=s=>norm(s).replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力");
 const AFTER=/(?:マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時)/;
 const SELF_EXCLUDE=/(?:自分|自身|本人)(?:以外|を除く|を除き|を除いて|を除いた|を除外(?:して|した)?|を含まない|を含まず|を含めない)/;
 
@@ -68,6 +70,28 @@ function recipient(before,after,persona){
  return {applies:true,unresolved:false};
 }
 
+// 原典コーパス（PDFテキスト／構造化JSON）を見出し・行単位で読み込む。
+function provenanceCorpus(){
+ const out=[],seen=new Set();
+ const add=s=>{
+  const v=norm(s);
+  if(v.length>20&&!seen.has(v)){seen.add(v);out.push(v);}
+ };
+ const walk=o=>{
+  if(typeof o==="string"){add(o);return;}
+  if(Array.isArray(o)){for(const x of o)walk(x);return;}
+  if(o&&typeof o==="object")for(const v of Object.values(o))walk(v);
+ };
+ const dir="data/provenance";
+ for(const f of readdirSync(dir)){
+  const path=dir+"/"+f;
+  if(!statSync(path).isFile())continue;
+  if(f.endsWith(".txt"))add(readFileSync(path,"utf8"));
+  else if(f.endsWith(".json")){try{walk(JSON.parse(readFileSync(path,"utf8")));}catch{}}
+ }
+ return out.map(text=>({text,other:false}));
+}
+const PROV=provenanceCorpus();
 function rawTexts(p,skill){
  const out=[];
  if(p.passive_cond||p.passive_effect)out.push({text:String([p.passive_cond,p.passive_effect].filter(Boolean).join("\n")),other:false});
@@ -76,8 +100,14 @@ function rawTexts(p,skill){
  for(const b of [...(p.unique_buffs||[]),...(p.unique||[])]){
   const raw=String(b.desc||"");
   out.push({text:raw,other:false});
-  try{out.push({text:uniqueEffectText(b),other:false});}catch{}
-  try{out.push({text:scopeSlotText(uniqueEffectText(b),skill),other:false});}catch{}
+   try{
+    const u=uniqueEffectText(b);
+    out.push({text:u,other:false});
+    const u2=u.replace(/(\d)(\d：)/g,"$1。$2").replace(/(\d)(\dR)/g,"$1。$2");
+    out.push({text:u2,other:false});
+    out.push({text:scopeSlotText(u,skill),other:false});
+    out.push({text:scopeSlotText(u2,skill),other:false});
+   }catch{}
  }
  out.push({text:String(skill.effect||""),other:false});
  for(const d of (skill.dice||[]))out.push({text:String(d.effect||""),other:false});
@@ -86,18 +116,28 @@ function rawTexts(p,skill){
   out.push({text:String(s.effect||""),other:true});
   for(const d of (s.dice||[]))out.push({text:String(d.effect||""),other:true});
  }
- // 補完系コンストラクタが生成した本文も候補文脈の根拠になり得る。
- try{
-  const dummy=[];
-  coexistingMatchPower(String(skill.effect||""),dummy,[],"",()=>{});
-  supplementMatchPower(String(skill.effect||""),dummy,[],"",()=>{});
-  for(const x of dummy)out.push({text:String(x.context||""),other:false});
- }catch{}
- return out.map(x=>({text:norm(x.text),other:x.other})).filter(x=>x.text);
+  // 補完系コンストラクタが生成した本文も候補文脈の根拠になり得る。
+  const base=[...out];
+  for(const item of base){
+   try{
+    const dummy=[];
+    coexistingMatchPower(item.text,dummy,[],"",()=>{});
+    supplementMatchPower(item.text,dummy,[],"",()=>{});
+    for(const x of dummy)out.push({text:String(x.context||""),other:item.other});
+   }catch{}
+  }
+ out.push(...PROV);
+  const expanded=[];
+  for(const x of out){
+   expanded.push({text:norm(x.text),other:x.other});
+   expanded.push({text:joined(x.text),other:x.other});
+   expanded.push({text:flat(x.text),other:x.other});
+  }
+  return expanded.filter(x=>x.text);
 }
 
 function derive(x,persona,skill){
- const src=normAll(x.source),xc=norm(x.context);
+ const src=flat(x.source),xc=flat(x.context);
  for(const {text:field,other} of rawTexts(persona,skill)){
   let from=0;
   while(true){
