@@ -1,12 +1,10 @@
 // CURRENT AUTOMATED DIAGNOSTIC — SOURCE-ROW HAND AUDIT REMAINS OPEN.
-// Latest verified CI run 46307374938: 2,252 checked; 2,223 contexts reconstructed;
-// 5 explicit general-rule candidates and 24 structural transitions classified separately;
-// 0 unmatched numeric contexts; afterResolution / excludedRecipient / recipientUnresolved mismatches = 0 / 0 / 0.
-// Input-form breakdown: raw 2,087; kindMods-normalized 19; joined 117; norm/flat 0.
-// This is a candidate-context audit, not a line-by-line manual audit of all 2,467 ranking records.
-// Independent derivation of conditional gate boundary flags.
-// Uses only raw JSON text fields (via the normalized record objects) and the
-// candidate's source/context strings; the stored boundary flags are never read.
+// Latest main-integrated CI run 46308305799 (head 5c0bfcf135a9eeaed9d6d2b1e8d6879470921d7d):
+// 2,252 checked; 2,223 contexts reconstructed; 5 explicit general-rule candidates and
+// 24 structural transitions classified separately; 0 unmatched numeric contexts.
+// afterResolution / excludedRecipient / recipientUnresolved mismatches = 0 / 0 / 0.
+// Input forms: raw 2,087; kindMods-normalized 19; joined 117; norm/flat 0.
+// This is a candidate-context audit, not a line-by-line manual audit of all 2,467 records.
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import vm from "node:vm";
 
