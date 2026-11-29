@@ -81,6 +81,8 @@ test("conditional skill EV delta is spread over all dice, not just the first", (
   const { ctx } = load();
   const r = find(ctx.api, "ワザリングハイツ・ワイルドハント", "レクイエム");
   assert.ok(r?.conditionalSkill);
+  // Use the same fully-critical scenario as the legacy reviewed example; this test checks distribution, not default probability.
+  ctx.api.element("critRate").value = "100";
   const per = Array.from(r.dieRows, (_, i) => ctx.api.dieMetric(r, i).all);
   assert.deepEqual(per, [44, 44], "one die must not absorb the whole conditional delta");
 });
