@@ -783,6 +783,7 @@ function candidateValue(x){
  if(negative&&!/[+＋]\s*\d+/.test(src))return -Number(negative[1]);
  const cap=Number(src.match(/最大\s*(\d+)/)?.[1]||0);
  if(cap>0)return cap;
+ if(x.unresolved&&x.resourceScaling&&!/最大\s*\d+/.test(src))return 0; // +N は1単位あたり。消費量の上限が無ければ最大値に使わない。
  const stated=Number(src.match(/[+＋]\s*(\d+)/)?.[1]||0);
  return stated>0?stated:0;
 }
@@ -790,7 +791,8 @@ function formatModifierReason(x,origin=""){
  const resolved=candidateValue(x);
  const numericSource=/[+＋]\s*\d+|最大\s*\d+/.test(String(x.source||""));
  const hasResolvedValue=Number.isFinite(x.value);
- const unknownAmount=!!x.unresolved&&!hasResolvedValue&&!numericSource;
+ const unboundedPerUnit=!!x.unresolved&&!!x.resourceScaling&&!/最大\s*\d+/.test(String(x.source||""));
+ const unknownAmount=!!x.unresolved&&!hasResolvedValue&&(unboundedPerUnit||!numericSource);
  const amount=unknownAmount?"数値未確定":(resolved>=0?"+":"")+resolved;
  const scope=x.scope==="all"?"全ダイス":x.scope==="first"?"最初のダイス":x.scope==="firstMatching"?"最初の該当属性ダイス":x.scope==="last"?"最終ダイス":x.scope==="matching"?"該当属性ダイス":x.scope==="current"?"このダイス":x.scope==="next"?"次のダイス":"対象ダイス";
  const target=x.targetConditions?.length?" / 対象:"+x.targetConditions.map(item=>item.value).join("・"):"";
