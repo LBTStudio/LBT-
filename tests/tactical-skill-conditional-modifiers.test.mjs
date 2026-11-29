@@ -1825,8 +1825,8 @@ test("実データのR社RRRチーム補正は受け手のチームを照合し�
   const source = api.uniqueEffectText(rrr);
   const dice = [{ effect: "銃撃" }, { effect: "斬撃" }, { effect: "銃撃" }];
 
-  const commanderReason = api.kindMods(source, "斬撃", dice, commander).reasons.find(x => x.label === "ダイス威力");
-  const rabbitReason = api.kindMods(source, "斬撃", dice, rabbit).reasons.find(x => x.label === "ダイス威力");
+  const commanderReason = api.kindMods(source, "斬撃", dice, commander).reasons.find(x => /ダイス威力/.test(x.label));
+  const rabbitReason = api.kindMods(source, "斬撃", dice, rabbit).reasons.find(x => /ダイス威力/.test(x.label));
   assert.ok(commanderReason && rabbitReason, "銃撃ダイス威力のチーム別条項を抽出する");
   assert.equal(commanderReason.recipientScope, "team");
   assert.equal(commanderReason.recipientTeam, "ウサギチーム");
@@ -1869,4 +1869,40 @@ test("実データのR社ランダム味方向け最終ダイス補正は本人�
     effectCandidates: []
   };
   assert.equal(api.conditionalBonus(row, "all", "passive"), 0, "ランダムな味方への補正は本人の通常EVへ加算しない");
+});
+
+
+test("実データの火力集中にある捨てたスキルのランク比例威力は未解決のままEVから除外する", () => {
+  const { api } = loadHelpers();
+  const marker = '<script id="persona-data" type="application/json">';
+  const start = html.indexOf(marker);
+  assert.notEqual(start, -1);
+  const body = start + marker.length;
+  const end = html.indexOf("</script>", body);
+  const db = JSON.parse(html.slice(body, end));
+  const appendixMarker = '<script id="appendix-data" type="application/json">';
+  const appendixStart = html.indexOf(appendixMarker);
+  assert.notEqual(appendixStart, -1);
+  const appendixBody = appendixStart + appendixMarker.length;
+  const appendixEnd = html.indexOf("</script>", appendixBody);
+  const appendix = JSON.parse(html.slice(appendixBody, appendixEnd));
+  const all = [...(db.normal_personas || []), ...(db.tokui_personas || []), ...appendix];
+  const persona = all.find(p => p.name === "南部親指カポIII ロンド");
+  assert.ok(persona, "ロンドの実人格データが存在する");
+  const skill = (persona.skills || []).find(s => s.name === "火力集中");
+  assert.ok(skill, "火力集中が登録されている");
+  assert.match(skill.effect, /ランダムなスキルを2つ捨てる/);
+  assert.match(skill.effect, /捨てたスキルのランク\/2だけスキル威力増加/);
+  const result = api.skillBonus(skill, persona);
+  const candidate = result.candidates.find(x => /捨てたスキルのランク\/2だけ/.test(String(x.context || "")));
+  assert.ok(candidate, "捨てたスキルのランクを参照する式を抽出する");
+  assert.equal(candidate.value, null, "捨てた2スキルのランクが不明なため実効値を決めない");
+  assert.equal(candidate.unresolved, true);
+  assert.match(api.formatModifierReason(candidate), /数値未確定・EV対象外/);
+  const row = {
+    dieRows: skill.dice.map(d => ({ base: 0 })),
+    passCandidates: [],
+    effectCandidates: [candidate]
+  };
+  assert.equal(api.conditionalBonus(row, "all", "effect"), 0, "ランク不明の式を通常EVへ加算しない");
 });
