@@ -1,3 +1,8 @@
+// IN PROGRESS — NOT A PASSING GATE.
+// 現在: matched 1253/2262, afterResolution 12 / excludedRecipient 28 /
+// recipientUnresolved 26 mismatches, unmatched 1009.
+// 未対応は deferred（次R）候補、複数人格が連結されたパッシブ、
+// 「自分以外の…味方の」形式の受益者、段階表記など。
 // Independent derivation of conditional gate boundary flags.
 // Uses only raw JSON text fields (via the normalized record objects) and the
 // candidate's source/context strings; the stored boundary flags are never read.
