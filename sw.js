@@ -21,7 +21,7 @@
 "use strict";
 
 /* ==== GENERATED (tools/sync-asset-versions.mjs) ==== */
-const CACHE_NAME = "lbt-386204a8";
+const CACHE_NAME = "lbt-ac886052";
 const PRECACHE_URLS = [
   "index.html",
   "share.html",
@@ -65,7 +65,7 @@ const PRECACHE_URLS = [
   "js/InlineEffectGlossary.js?v=b6e306c8",
   "js/ItemCodex.js?v=3c394422",
   "js/LivePreview.js?v=69b4d6d2",
-  "js/OtherSections.js?v=43f17eab",
+  "js/OtherSections.js?v=c1006a25",
   "js/PersonaCodex.js?v=a5ab43e5",
   "js/SkillDeck.js?v=f01e2426",
   "js/accounts-ui.js?v=e5adf26e",
@@ -81,7 +81,7 @@ const PRECACHE_URLS = [
   "js/garasumado-import-ui.js?v=79fcb6db",
   "js/garasumado-memo-parse.js?v=ca90da72",
   "js/garasumado-roster-import.js?v=81e62e2c",
-  "js/generator.js?v=199ab9ee",
+  "js/generator.js?v=1b2a00a9",
   "js/icon-cropper.js?v=20900dc8",
   "js/ledger-import-reconcile.js?v=cd2638b5",
   "js/ledger-provenance.js?v=564bc607",

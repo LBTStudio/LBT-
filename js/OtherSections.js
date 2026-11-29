@@ -7727,6 +7727,8 @@ const DEFAULT_FMLs = [
   /* 守備威力は「進むべき守備」を得たときだけ足す前提なので、既定には入れない。
      generator.js の DEF_FMLS と同じ内容に保つこと（ここが設定画面の表示値）。 */
   { name: "DT", expr: "{\u5171\u9CF4}+{\u5FCD\u8010}-{\u6B66\u88C5\u89E3\u9664}+{\u30B9\u30AD\u30EB\u5A01\u529B}", builtin: true },
+  /* マッチ可能防御・反撃の判定専用。通常守備のDTへマッチ補正を混ぜない。 */
+  { name: "MDT", expr: "{共鳴}+{忍耐}-{武装解除}+{スキル威力}+{マッチ威力増加}-{マッチ威力低下}", builtin: true },
   { name: "QB", expr: "{\u30AF\u30A4\u30C3\u30AF}-{\u675F\u7E1B}", builtin: true }
 ];
 const FACTORY_DEFAULT_STATUS = [
@@ -8078,7 +8080,7 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
     toast(`${name} \u3092\u5FA9\u5143`);
   };
   const resetAllFormulas = () => {
-    if (confirm("\u4EE3\u5165\u5F0F\u3092\u5168\u3066\u30EA\u30BB\u30C3\u30C8\u3057\u307E\u3059\u304B\uFF1F\n\u30FB\u7D44\u8FBC\u5F0F(MT/DM/DT/QB)\u3092\u521D\u671F\u72B6\u614B\u306B\u623B\u3059\n\u30FB\u30AB\u30B9\u30BF\u30E0\u4EE3\u5165\u5F0F\u3092\u3059\u3079\u3066\u524A\u9664\n\u3053\u306E\u64CD\u4F5C\u306F\u53D6\u308A\u6D88\u305B\u307E\u305B\u3093\u3002")) {
+    if (confirm("\u4EE3\u5165\u5F0F\u3092\u5168\u3066\u30EA\u30BB\u30C3\u30C8\u3057\u307E\u3059\u304B\uFF1F\n\u30FB\u7D44\u8FBC\u5F0F(MT/DM/DT/MDT/QB)\u3092\u521D\u671F\u72B6\u614B\u306B\u623B\u3059\n\u30FB\u30AB\u30B9\u30BF\u30E0\u4EE3\u5165\u5F0F\u3092\u3059\u3079\u3066\u524A\u9664\n\u3053\u306E\u64CD\u4F5C\u306F\u53D6\u308A\u6D88\u305B\u307E\u305B\u3093\u3002")) {
       setF("builtinFormulasOverride", {});
       setF("formulas", []);
       toast("\u4EE3\u5165\u5F0F\u3092\u30EA\u30BB\u30C3\u30C8");
@@ -8095,7 +8097,7 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
     const hidden = bov[formula.name] === null;
     const value = overridden ? bov[formula.name] : formula.expr;
     return h("div", { key: formula.name, className: "settings-builtin-formula-row", style: { display: "grid", gridTemplateColumns: "54px minmax(0, 1fr) auto", gap: "var(--s-2)", alignItems: "center", opacity: hidden ? .55 : 1 } },
-      h("span", { className: "badge settings-builtin-formula-name", style: { color: "var(--gold)", borderColor: "var(--gold-line)", fontFamily: "var(--f-mono)" } }, formula.name),
+      h("span", { className: "badge settings-builtin-formula-name", title: formula.name === "MDT" ? "マッチ可能防御・反撃の判定専用。通常の防御・回避・反撃にはDTを使用。" : formula.name, style: { color: "var(--gold)", borderColor: "var(--gold-line)", fontFamily: "var(--f-mono)" } }, formula.name),
       hidden ? h("span", { className: "settings-builtin-formula-hidden", style: { color: "var(--tx-mute)", fontSize: "var(--fs-11)" } }, "出力から非表示") : h("input", { className: "input settings-builtin-formula-expression", "aria-label": `${formula.name}の式`, value, onChange: (e) => setBov(formula.name, e.target.value), title: `${formula.name}の式` }),
       hidden ? h(Button, { className: "settings-builtin-formula-action", size: "sm", variant: "ghost", icon: "undo", onClick: () => restoreBuiltin(formula.name) }, "復元") : h(Button, { className: "settings-builtin-formula-action", size: "sm", variant: "ghost", icon: "trash", onClick: () => removeBuiltin(formula.name) }, "非表示")
     );
