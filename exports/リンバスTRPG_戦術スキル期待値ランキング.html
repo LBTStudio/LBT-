@@ -621,7 +621,7 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null,currentDieIndex
   {re:/(マッチ)威力(?:を|が|は)?(\d+)\s*(増加|上昇)/g,scope:"all",label:"マッチ威力変動",kind:"change",matchPower:true,forceAll:true},
   {re:/(マッチ)威力[^。]{0,24}?(増加|上昇)(?:\s*[（(][^）)]{0,25}最大\s*(\d+)[^）)]*[）)])?/g,scope:"all",label:"式によるマッチ威力増加",kind:"dynamic",matchPower:true,forceAll:true},
   {re:/(マッチ)威力(?:を|が|は)?(?:増加|上昇)/g,scope:"all",label:"数値未確定のマッチ威力増加",kind:"unresolved",matchPower:true,forceAll:true},
-  {re:/(?:次の|次)ダイス(?:の)?(?:ダイス)?威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"next",label:"次のダイス威力",kind:"signed",range:true},
+  {re:/((?:次の|次)ダイス(?:の)?(?:ダイス)?威力(?:を|が|は)?)([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"next",label:"次のダイス威力",kind:"signed",range:true,forceAll:true},
   {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:の)?(?:ダイスの)?ダイス威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"current",label:"ダイス威力",kind:"signed",range:true},
   {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:スキル)?(?:の)?(?<!ダイス)威力(?:とマッチ威力)?(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"スキル威力",kind:"signed",range:true},
   {re:/((?:斬撃|貫通|打撃|銃撃)?)(?:最後の|最終)ダイス(?:の)?(?:ダイス)?威力(?:が|を)?\s*(\d+)\s*(増加|上昇|減少)/g,scope:"last",label:"最後のダイス威力変動",kind:"change"},
