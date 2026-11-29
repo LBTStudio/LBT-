@@ -310,7 +310,7 @@ test("switching views preserves the chosen sort mode", () => {
   assert.equal(element("sort").value, "single", "the user's sort choice must survive the view switch");
 });
 
-test("crit is gated, AoE is per-target, and no unresolved text remains", () => {
+test("critical probability uses the scenario input, AoE remains per-target, and unquantified formulas are explicitly audited", () => {
   const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
   const element = id => {
@@ -324,15 +324,40 @@ test("crit is gated, AoE is per-target, and no unresolved text remains", () => {
     createElement: () => ({ click() {} })
   };
   const ctx = { document }; vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,critRateValue,targetCountValue,formatModifierReason,friendFoe,damageValue};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,critRateValue,targetCountValue,formatModifierReason,friendFoe,damageValue,conditionModifierEnabled};", ctx);
   const fur = ctx.api.records.find(r => r.skill.name === "Furioso-Replica");
-  assert.equal(ctx.api.critRateValue(fur), 1, "breathing/crit persona gets 100% crit");
+  assert.equal(ctx.api.critRateValue(fur), 0, "keyword presence must not assume a guaranteed critical");
   const plain = ctx.api.records.find(r => !/呼吸|クリティカル/.test([r.skill.effect, ...r.skill.dice.map(d => d.effect), r.persona.passive_effect, ...(r.persona.unique_buffs || []).map(b => b.desc)].join(" ")));
-  assert.equal(ctx.api.critRateValue(plain), 0, "no breathing/crit source -> no crit bonus");
+  assert.equal(ctx.api.critRateValue(plain), 0, "default scenario rate is zero");
+  element("critRate").value = "25";
+  assert.equal(ctx.api.critRateValue(fur), 0.25, "25% input is used regardless of skill keywords");
+  assert.equal(ctx.api.critRateValue(plain), 0.25, "the scenario probability applies consistently");
+  element("critRate").value = "100";
+  assert.equal(ctx.api.critRateValue(fur), 1);
+  element("critRate").value = "150";
+  assert.equal(ctx.api.critRateValue(fur), 1, "values above 100 are clamped");
+  element("critRate").value = "-5";
+  assert.equal(ctx.api.critRateValue(fur), 0, "values below zero are clamped");
   assert.equal(ctx.api.targetCountValue(), 1, "AoE is not multiplied by target count");
   assert.ok(ctx.api.records.filter(x => ctx.api.friendFoe(x)).length > 10, "friend/foe effects are detected for annotation");
+  const unresolvedBreakdowns = [];
   for (const r of ctx.api.records) for (const k of ["passCandidates", "effectCandidates"]) for (const x of r[k] || []) {
-    assert.ok(!/数値未確定|条件式・実効値未確定/.test(ctx.api.formatModifierReason(x)), "no unresolved numeric value in breakdown: " + ctx.api.formatModifierReason(x));
+    const formatted = ctx.api.formatModifierReason(x);
+    if (/数値未確定|条件式・実効値未確定/.test(formatted)) {
+      unresolvedBreakdowns.push([
+        r.persona?.name || "",
+        r.skill?.name || "",
+        k,
+        String(x.source || "").replace(/\s+/g, " ").trim(),
+        String(x.context || "").replace(/\s+/g, " ").trim()
+      ]);
+    }
+  }
+  const rondoRankFormula=unresolvedBreakdowns.find(x=>x[0]==="南部親指カポIII ロンド"&&x[1]==="火力集中"&&x[3]==="スキル威力増加");
+  assert.ok(rondoRankFormula, "the random discarded-skill rank formula remains explicitly unquantified");
+  for (const r of ctx.api.records) for (const k of ["passCandidates","effectCandidates"]) for (const x of r[k]||[]) {
+    if (!/数値未確定・EV対象外/.test(ctx.api.formatModifierReason(x))) continue;
+    assert.equal(ctx.api.conditionModifierEnabled(x), false, r.persona.name+"/"+r.skill.name+" unknown formula must not enter selected EV: "+x.source);
   }
   assert.ok(html.includes(".diceconf,.diceev{white-space:nowrap"), "dice and EV columns share alignment");
   assert.ok(html.includes(".diceconf .dierow,.diceev .dierow{display:block"), "each die is one row in both columns");
@@ -342,8 +367,8 @@ test("crit is gated, AoE is per-target, and no unresolved text remains", () => {
   assert.ok((evCell.match(/class="dierow"/g) || []).length === 2, "EV cells render one dierow per die in both modes");
 });
 
-test("crit damage bonuses are applied when breathing/crit source exists", () => {
-  const defaults = { sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+test("critical damage bonuses are probability weighted by the explicit scenario rate", () => {
+  const defaults = { critRate: { type: "number", value: "100" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
   const element = id => {
     if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
@@ -464,20 +489,28 @@ test("unresolved positive conditional bonuses are added as maximum candidates", 
     createElement: () => ({ click() {} })
   };
   const ctx = { document }; vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,conditionModifierEnabled,candidateValue,conditionalPerDie};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,conditionModifierEnabled,candidateValue,conditionalPerDie,formatModifierReason};", ctx);
   const A = ctx.api;
   for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther", "condDeferred"]) element(id).checked = true;
 
-  let newlyEnabled = 0;
+  let newlyEnabled = 0, unboundedExcluded = 0;
   for (const r of A.records) for (const field of ["passCandidates", "effectCandidates"]) for (const x of (r[field] || [])) {
+    if (x.unresolved && !Number.isFinite(x.value) && x.resourceScaling && !/最大\s*\d+/.test(String(x.source || ""))) {
+      assert.equal(A.candidateValue(x), 0, "a per-unit +N without a stated maximum is not itself an upper bound: " + x.source);
+      assert.match(A.formatModifierReason(x), /数値未確定・EV対象外/, "unbounded per-unit formulas remain explicitly unquantified: " + x.source);
+      assert.equal(A.conditionModifierEnabled(x), false, "unbounded per-unit formulas stay out of selected EV: " + x.source);
+      unboundedExcluded++;
+      continue;
+    }
     if (!A.conditionModifierEnabled(x)) continue;
     if (x.unresolved && !Number.isFinite(x.value)) {
-      assert.ok(A.candidateValue(x) > 0, "only positive maximum candidates are added: " + x.source);
+      assert.ok(A.candidateValue(x) > 0, "only explicit positive maximum candidates are added: " + x.source);
       assert.ok(!x.afterResolution && !x.excludedRecipient && !x.recipientUnresolved, "post-resolution and other-recipient effects stay excluded");
       newlyEnabled++;
     }
   }
-  assert.ok(newlyEnabled >= 600, "previously unresolved bonuses are now treated as maximum candidates, got " + newlyEnabled);
+  assert.ok(unboundedExcluded > 0, "real unbounded per-unit formulas are found and excluded without a numeric ceiling");
+  assert.ok(newlyEnabled + unboundedExcluded >= 600, "the audit covers both explicit maximum candidates and unbounded formulas intentionally excluded from EV: " + newlyEnabled + " / " + unboundedExcluded);
 
   const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
   assert.equal(A.conditionalPerDie(fur, 0), 3, "Furioso gains +1 指令の加護 and +2 skill effect; the d-value/d-count conversion has no supply");
@@ -485,8 +518,8 @@ test("unresolved positive conditional bonuses are added as maximum candidates", 
   assert.ok(negative && A.candidateValue(negative) < 0 && !A.conditionModifierEnabled(negative), "a negative source with a cap must not become a positive addition");
 });
 
-test("crit cache, target counters and phrase normalization stay consistent", () => {
-  const defaults = { sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
+test("critical scenario rate, target counters and phrase normalization stay consistent", () => {
+  const defaults = { critRate: { type: "number", value: "37.5" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
   const element = id => {
     if (!elements.has(id)) elements.set(id, { id, type: defaults[id]?.type || "text", value: defaults[id]?.value || "", checked: !!defaults[id]?.checked, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
@@ -503,9 +536,12 @@ test("crit cache, target counters and phrase normalization stay consistent", () 
   const A = ctx.api;
 
   for (const r of A.records) {
-    const all = [r.skill.effect || "", ...(r.skill.dice || []).map(d => d.effect || ""), r.persona.passive_effect || "", r.persona.passive_always || "", ...(r.persona.unique_buffs || []).map(b => String(b.name) + " " + String(b.desc || ""))].join(" ");
-    assert.equal(A.critRateValue(r), (/呼吸/.test(all) || /クリティカル/.test(all)) ? 1 : 0, "crit cache must not leak across skills: " + r.persona.name + "/" + r.skill.name);
+    assert.equal(A.critRateValue(r), 0.375, "scenario rate must not depend on keywords or leak across skills: " + r.persona.name + "/" + r.skill.name);
   }
+  element("critRate").value = "0";
+  assert.equal(A.critRateValue(A.records[0]), 0);
+  element("critRate").value = "100";
+  assert.equal(A.critRateValue(A.records[0]), 1);
 
   for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther", "condDeferred"]) element(id).checked = true;
   const rows = A.records.slice(0, 100);
@@ -539,16 +575,38 @@ test("damage EV follows checkbox changes instead of returning a stale cache", ()
     createElement: () => ({ click() {} })
   };
   const ctx = { document }; vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,damageValue,dieDamage,matchPowerPerDie,conditionalPerDie};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,damageValue,dieDamage,dieMetric,flatDamage,matchPowerPerDie,matchOnlyDicePerDie,conditionalPerDie,conditionModifierEnabled};", ctx);
   const A = ctx.api;
   const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
-  assert.equal(A.damageValue(fur), 228);
-  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 228);
+  assert.equal(A.damageValue(fur), 202, "default 0% critical probability excludes all critical-only additions");
+  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 202);
+  element("critRate").value = "100";
+  assert.equal(A.damageValue(fur), 228, "100% reproduces the fully critical scenario");
+  element("critRate").value = "25";
+  assert.equal(A.damageValue(fur), 208.5, "critical additions are probability weighted");
   for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther", "condDeferred"]) element(id).checked = true;
-  assert.equal(A.damageValue(fur), 228, "no d-value/d-count supply means no extra skill power, so damage EV is unchanged");
-  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 228);
+  assert.equal(A.damageValue(fur), 208.5, "match-power conditions do not leak into damage EV");
+  assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 208.5);
   assert.equal(A.conditionalPerDie(fur, 0), 3, "the d-value/d-count conversion has no supply, so only the two match-power bonuses remain");
   assert.equal(A.matchPowerPerDie(fur, 0), 3, "two match-power bonuses (+1 and +2) must not enter the damage EV");
+
+  const hank = A.records.find(r => r.persona.name === "南部リウ協会6課フィクサー ハンク" && r.skill.name === "旋炎体脚");
+  assert.ok(hank, "Hank's skill exists in the embedded supplement");
+  const baseEV = hank.dieRows.reduce((sum, die) => sum + die.base, 0);
+  element("critRate").value = "0"; // Furioso's 25% scenario must not leak into Hank's independent case.
+  const matchBranch = [...(hank.passCandidates||[]),...(hank.effectCandidates||[])].find(x=>x.source==="マッチd値+1");
+  const skillBranch = [...(hank.passCandidates||[]),...(hank.effectCandidates||[])].find(x=>x.source==="スキルd値+1");
+  assert.ok(matchBranch?.manualExcluded, "the earlier match-only branch is retained as an excluded reason");
+  assert.equal(A.conditionModifierEnabled(matchBranch), false, "the excluded branch is blocked by the same gate as all selected EV");
+  assert.ok(skillBranch&&!skillBranch.manualExcluded, "the replacement skill d-value branch remains active");
+  for (let i = 0; i < hank.dieRows.length; i++) {
+    const expectedDValue = Number(hank.dieRows[i].roll.match(/^(\d*)d/i)?.[1]||1)/2;
+    assert.equal(A.matchOnlyDicePerDie(hank, i), 0, "the replaced match-only branch is excluded from this state");
+    assert.equal(A.dieMetric(hank, i).selected, hank.dieRows[i].base + expectedDValue, "at 感情レベル4+, only the replacement スキルd値+1 remains");
+  }
+  const expectedSkillIncrease = hank.dieRows.reduce((sum,die)=>sum+Number(die.roll.match(/^(\d*)d/i)?.[1]||1)/2,0);
+  const hankDebug = {baseEV,expectedSkillIncrease,damageEV:A.damageValue(hank),manualMatchOffset:hank.manualMatchOffset||0,dice:hank.dieRows.map((die,i)=>({base:die.base,selected:A.dieMetric(hank,i).selected,flat:A.flatDamage(hank).flatDice[i]??A.flatDamage(hank).flat,matchOnly:A.matchOnlyDicePerDie(hank,i),matchPower:A.matchPowerPerDie(hank,i),damage:A.dieDamage(hank,i)}))};
+  assert.equal(A.damageValue(hank), baseEV + expectedSkillIncrease, "マッチd値 does not increase post-match damage; スキルd値 changes the full d-count: "+JSON.stringify(hankDebug));
 });
 
 test("a per-N consumption bonus uses the stated consumption cap", () => {
@@ -565,15 +623,23 @@ test("a per-N consumption bonus uses the stated consumption cap", () => {
     createElement: () => ({ click() {} })
   };
   const ctx = { document }; vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,conditionalPerDie,candidateValue};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,conditionalPerDie,candidateValue,formatModifierReason};", ctx);
   const A = ctx.api;
   for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther", "condDeferred"]) element(id).checked = true;
   const r = A.records.find(x => x.skill.name === "アルカナ・ティアー・アンド・ピアース");
   assert.ok(r, "the derived tear skill exists");
-  const consumption = r.effectCandidates.find(x => /消費した深い涙5ごとに/.test(String(x.context || "")));
-  assert.ok(consumption, "the per-5 tear consumption candidate is detected");
-  assert.equal(A.candidateValue(consumption), 4, "20 consumed / 5 = +4, not the stated +1");
-  assert.equal(A.conditionalPerDie(r, 0), 7, "3 from 沈潜 plus 4 from consumption");
+
+  assert.equal(r.effectCandidates.some(x => /深い涙/.test(String(x.source || "") + " " + String(x.context || ""))), false, "deep-tears-based damage and skill-power scaling are excluded from candidate evaluation");
+  assert.equal(A.conditionalPerDie(r, 0), 3, "only the target Sinking condition remains; deep-tears consumption is outside ranking scope");
+
+  const bloodMeal = A.records.find(x => x.persona.name === "ラ・マンチャランド第二区画血鬼 クロム" && x.skill.name === "耐え難きに耐え");
+  assert.ok(bloodMeal, "the Crohm blood-meal consumption skill exists");
+  const bloodMealConsumption = bloodMeal.effectCandidates.find(x => x.resourceScaling && /血餐/.test(String(x.resourceName || "")) && /消費した血餐25ごとに/.test(String(x.context || "")));
+  assert.ok(bloodMealConsumption, "the blood-meal per-25 consumption formula is detected");
+  assert.equal(bloodMealConsumption.value, 2, "maximum 50 consumed / 25 = +2 even when the source omits まで");
+  assert.equal(bloodMealConsumption.unresolved, true, "the source states a maximum of 50, not a guaranteed consumption of 50");
+  assert.ok(A.formatModifierReason(bloodMealConsumption).includes("上限候補 +2 / 実効値未確定"));
+  assert.equal(A.conditionalPerDie(bloodMeal, 0), 2, "the resolved +2 applies to each die");
 });
 
 test("a kana line break inside マッチ威力 is joined before detection", () => {
@@ -809,10 +875,15 @@ test("conditional skill usage exposes that skill's damage EV", () => {
   };
   const ctx = { document };
   vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,damageValue};", ctx);
   const row = ctx.api.records.find(r => r.persona.name.includes("涙で研ぎ澄まされた剣") && r.skill.name === "アルカナ・ピアース" && r.conditionalSkill);
   assert.ok(row, "条件成立時に使用するスキルが検出される");
   assert.equal(row.conditionalSkill.name, "アルカナ・ティアー・アンド・ピアース");
-  assert.equal(row.conditionalSkill.damageEV, 66);
-  assert.ok(row.effectReasons.some(x => x.includes("のダメージEV +66")), "そのスキルの期待値が内訳に明示される");
+  const derived = ctx.api.records.find(r => r.persona.name === row.persona.name && r.skill.name === "アルカナ・ティアー・アンド・ピアース");
+  assert.ok(derived, "派生先スキル自体もランキング行として存在する");
+  assert.deepEqual(Array.from(ctx.api.flatDamage(row).flatDice), [0, 0, 0], "最大7の深い涙比例ダメージは通常補正にしない");
+  assert.deepEqual(Array.from(ctx.api.flatDamage(derived).flatDice), [0, 0, 0], "最大8の深い涙比例ダメージも通常補正にしない");
+  assert.equal(ctx.api.damageValue(derived), 42, "25-2d10を3回振る基礎EV42だけを資源未考慮の値として示す");
+  assert.equal(row.conditionalSkill.damageEV, 42);
+  assert.ok(row.effectReasons.some(x => x.includes("のダメージEV +42")), "資源上限を除いた基本EVが内訳に明示される");
 });

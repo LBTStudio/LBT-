@@ -100,7 +100,9 @@ function oracleFlat(r){
  for(const t of [scopeSlot(r.skill.effect||"",r.skill),scopeSlot(r.persona.passive_effect||"",r.skill),...buffs.map(b=>scopeSlot(b.desc||"",r.skill))]){
   const bm=buffs.find(b=>scopeSlot(b.desc||"",r.skill)===t)?.max||0;
   const pu=perUnitResolve(t,bm);
-   const fsrc=stripReplaced(/下記の効果を追加/.test(t)?pu.stripped.replace(/最後の(?:再使用)?ダイス|最終のダイス/g,""):pu.stripped);
+   const fsrcRaw=stripReplaced(/下記の効果を追加/.test(t)?pu.stripped.replace(/最後の(?:再使用)?ダイス|最終のダイス/g,""):pu.stripped);
+const omitDeepTearsResource=r.persona.name==="ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU"&&["アルカナ・ピアース","アルカナ・ティアー・アンド・ピアース"].includes(r.skill.name);
+const fsrc=omitDeepTearsResource?fsrcRaw.replace(/深い涙\s*\/\s*2\s*だけダメージ量増加\s*[（(]\s*最大\s*\d+\s*[）)]/g,""):fsrcRaw;
    for(const c of splitClauses(stripReplaced(pu.stripped))){
     const cv=critFrom(c);if(!cv)continue;
     const last=/最後の(?:再使用)?ダイス|最終のダイス/.test(c),first=/最初のダイス/.test(c);

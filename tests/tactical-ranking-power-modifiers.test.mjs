@@ -253,8 +253,7 @@ test("last-die-only conditional bonus is not spread to the other dice", () => {
   element("condStats").checked = true;
 
   const values = row.dieRows.map((_, index) => tool.dieMetric(row, index).conditional);
-  assert.equal(values[values.length - 1], 7, "the last die gets the stated cap 6 plus the passive d値+1");
-  assert.ok(values.slice(0, -1).every(value => value === 1), "only the passive d値+1 reaches the other dice");
+  assert.deepEqual(Array.from(values), [2, 2, 7], "d値+1 changes every physical die: 4d3 gains +2 per row, 2d4 gains +1, and the last die also gets the stated cap +6");
   const candidate = row.effectCandidates.find(item => item.resourceScaling && item.targets.includes(row.dieRows.length - 1));
   assert.ok(candidate, "the last-die HP-loss scaling remains visible as a candidate");
   assert.equal(candidate.value, null);
