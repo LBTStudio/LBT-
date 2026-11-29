@@ -62,6 +62,8 @@ function rawClause(p,x){
 }
 function expectedGate(raw,x,persona){
   if((x.conditionCategories||[]).includes("deferred")){globalThis.__gr='deferred';return !x.afterResolution&&!x.excludedRecipient&&!x.recipientUnresolved;}
+  // Core RYU defaults to Guard; Pierce-only candidates are disabled in that scenario.
+  if(x.manualStateChoice&&x.manualStateChoice!=="protect"){globalThis.__gr='manualState';return false;}
   if(x.afterResolution||x.excludedRecipient||x.recipientUnresolved){globalThis.__gr='toolgate';return false;}
   const src=String(x.source||"").replace(/\s/g,"");
   const ctx=String(x.context||"").replace(/\s/g,"");
