@@ -17,6 +17,7 @@ test("custom formulas live in Build → Basic while Settings keeps only built-in
   const sections = read("../js/OtherSections.js");
   const harness = read("../tools/ui/harness.mjs");
   const app = read("../js/App.js");
+  const persona = read("../js/PersonaCodex.js");
   const settings = sections.slice(sections.indexOf("const SettingsSection ="));
   assert.match(sections, /const CustomFormulaEditorPanel =/);
   assert.match(sections, /const buildParamTabIds = \["statuses", "labels", "formulas"\]/);
@@ -34,6 +35,11 @@ test("custom formulas live in Build → Basic while Settings keeps only built-in
   assert.match(harness, /\.build-formula-panel/);
   assert.match(app, /id: "formulas", title: "カスタム代入式"/);
   assert.match(app, /basicFormatTab: "formulas"/);
+  assert.match(persona, /basicFormatTab !== "formulas"[\s\S]*?panel\.scrollIntoView/);
+  assert.match(sections, /const canEdit = Boolean\(state\.personaSrc && state\.personaMode != null && state\.personaNo != null\)/);
+  assert.match(sections, /disabled: !canEdit/);
+  assert.match(settings, /setF\("builtinFormulasOverride", \{\}\)/);
+  assert.doesNotMatch(settings, /setF\("formulas", \[\]\)/);
 });
 
 test("custom formulas and their ordering remain in the active Persona snapshot; shared builtin overrides remain account-level", () => {
