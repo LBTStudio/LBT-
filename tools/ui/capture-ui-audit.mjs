@@ -1725,15 +1725,17 @@ async function captureProfile(browser, mode) {
           }
           audit.settingsDisclosurePanels=(audit.settingsDisclosurePanels||0)+totalOpened;
           if(totalOpened===0) throw new Error("詳細設定の折り畳み項目を1つも展開できませんでした");
-          await attempt("formula-editor-create-insert-preview-delete", async () => {
-            const detailBack = page.locator(".btype-settings-detail .btype-back-link").first();
-            if (await visible(detailBack)) await click(detailBack);
-            const formulaTile = page.locator(".btype-settings-task-list .btype-task-row").filter({ hasText: "代入式を編集" }).first();
-            await formulaTile.waitFor({ state: "visible", timeout: 8000 });
-            await click(formulaTile);
-            const workspace = page.locator(".settings-formula-editor-page");
+          await attempt("build-basic-formula-create-insert-preview-delete", async () => {
+            await go("ビルド");
+            const basicTab = page.locator("#btab-baseinfo").first();
+            await basicTab.waitFor({ state: "visible", timeout: 8000 });
+            await click(basicTab);
+            const formulasTab = page.locator("#build-params-tab-formulas").first();
+            await formulasTab.waitFor({ state: "visible", timeout: 8000 });
+            await click(formulasTab);
+            const workspace = page.locator(".build-formula-panel");
             await workspace.waitFor({ state: "visible", timeout: 8000 });
-            await snap("formula-editor-workspace", "組込式とカスタム式を同じ画面で編集する代入式ワークスペース");
+            await snap("build-basic-formula-workspace", "ビルド / 基本：カスタム代入式の編集と保存先を確認できる状態");
             const add = workspace.getByRole("button", { name: "式を追加", exact: true }).first();
             await add.waitFor({ state: "visible", timeout: 5000 });
             const before = await workspace.locator(".formula-custom-card").count();
@@ -1762,9 +1764,7 @@ async function captureProfile(browser, mode) {
               throw new Error("テスト用カスタム式を削除できません");
             }
             await snap("formula-editor-delete-complete", "テスト用のカスタム式を削除し、編集前の一覧へ戻した状態");
-            const backToSettings = workspace.locator(".btype-back-link").first();
-            await click(backToSettings);
-            await page.locator(".btype-settings-task-list").waitFor({ state: "visible", timeout: 5000 });
+            await go("ホーム");
           });
         }
       });

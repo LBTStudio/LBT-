@@ -13,18 +13,33 @@ function loadGenerator() {
   return context.window.LBT_gen;
 }
 
-test("formula editor is a direct settings destination and is included in real UI/axe traversal", () => {
+test("custom formulas live in Build → Basic while Settings keeps only built-in formula controls", () => {
   const sections = read("../js/OtherSections.js");
   const harness = read("../tools/ui/harness.mjs");
-  assert.match(sections, /settingsView === "formulas"/);
-  assert.match(sections, /settingsView: "formulas"/);
-  assert.match(sections, /代入式を編集/);
-  assert.match(sections, /formula-builtin-card/);
+  const app = read("../js/App.js");
+  const persona = read("../js/PersonaCodex.js");
+  const settings = sections.slice(sections.indexOf("const SettingsSection ="));
+  assert.match(sections, /const CustomFormulaEditorPanel =/);
+  assert.match(sections, /const buildParamTabIds = \["statuses", "labels", "formulas"\]/);
+  assert.match(sections, /id: "build-params-tab-" \+ id/);
+  assert.match(sections, /id: "build-params-panel-formulas"/);
+  assert.match(sections, /h\(CustomFormulaEditorPanel, \{ state, dispatch \}\)/);
   assert.match(sections, /formula-custom-card/);
   assert.match(sections, /formula-reference-chip/);
   assert.match(sections, /formula-effective-preview/);
-  assert.match(harness, /kind: "settings-formulas"/);
-  assert.match(harness, /settings-formula-editor-page/);
+  assert.doesNotMatch(settings, /formula-custom-card|formulaReferenceLabels|formulaDiagnostics/);
+  assert.match(settings, /formula-builtin-card/);
+  assert.match(settings, /resetBuiltinFormulas/);
+  assert.match(harness, /kind: "build-basic-formulas"/);
+  assert.match(harness, /build-params-tab-formulas/);
+  assert.match(harness, /\.build-formula-panel/);
+  assert.match(app, /id: "formulas", title: "カスタム代入式"/);
+  assert.match(app, /basicFormatTab: "formulas"/);
+  assert.match(persona, /basicFormatTab !== "formulas"[\s\S]*?panel\.scrollIntoView/);
+  assert.match(sections, /const canEdit = Boolean\(state\.personaSrc && state\.personaMode != null && state\.personaNo != null\)/);
+  assert.match(sections, /disabled: !canEdit/);
+  assert.match(settings, /setF\("builtinFormulasOverride", \{\}\)/);
+  assert.doesNotMatch(settings, /setF\("formulas", \[\]\)/);
 });
 
 test("custom formulas and their ordering remain in the active Persona snapshot; shared builtin overrides remain account-level", () => {
