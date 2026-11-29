@@ -38,6 +38,7 @@ export const UI_VIEWS = [
     ["supports", "所持サポパ"], ["spirits", "所持精神"], ["inventory", "所持アイテム"]
   ].map(([id, label]) => ({ kind: "record-tab", id, label: "記録・所持品 / " + label })),
   { kind: "route", route: "詳細設定", label: "詳細設定" },
+  { kind: "settings-formulas", label: "設定 / 代入式" },
   { kind: "route", route: "使い方", label: "使い方" }
 ];
 export const SECTIONS = UI_VIEWS.map((view) => view.label);
@@ -261,6 +262,14 @@ export async function walkSections(page, { onSection } = {}) {
     await closeAuditOverlays(page);
     if (view.kind === "route") {
       await clickMainRoute(page, view.route);
+    } else if (view.kind === "settings-formulas") {
+      await clickMainRoute(page, "詳細設定");
+      const tile = page.locator(".btype-settings-task-list")
+        .getByRole("button", { name: "代入式を編集", exact: true });
+      await tile.waitFor({ state: "visible", timeout: 8000 });
+      await activateAuditTarget(page, tile);
+      await page.locator(".settings-formula-editor-page").waitFor({ state: "visible", timeout: 8000 });
+      await page.waitForTimeout(350);
     } else if (view.kind === "build-tab") {
       await clickMainRoute(page, "ビルド");
       const tab = page.getByRole("tablist", { name: "ビルドセクション" })
