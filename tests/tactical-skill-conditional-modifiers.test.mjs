@@ -913,6 +913,19 @@ test("N社中鎚の狂信はHP条件と前ラウンドのスキル獲得を合�
 });
 
 
+test("自分以外のランダムなキャラクターに付与する固有バフを本人のスキル威力へ加算しない", () => {
+  const { api } = loadHelpers();
+  const persona = {
+    name: "ク事務所代表 アリス",
+    passives: "戦闘開始時、自分以外のランダムなキャラクター1名に私物1を付与",
+    unique: [{ name: "私物", max: 1, desc: "[1R]対象のデバフの種類1につきスキル威力1増加（最大3）" }]
+  };
+  const skill = { name: "遍く全てはこの手の中に", type: "斬撃", dice: [{ effect: "" }] };
+  const result = api.passiveBonus(persona, skill);
+  assert.equal(result.candidates.some(x => /私物/.test(String(x.origin || "")+" "+String(x.source || ""))), false,
+    "私物を保有する受け手がランダムな他者なので、アリス本人のEVへ継承しない");
+});
+
 test("自分を除外した味方への威力付与を評価対象本人の補正に混ぜない", () => {
   const { api } = loadHelpers();
   const dice = [{ effect: "" }, { effect: "" }];
