@@ -444,7 +444,7 @@ test("対象状態・対象数値の段階比例条件も個別フィルター�
 });
 
 
-test("人格・別冊・パッシブ全データを走査し、上限値だけの資源補正を加算しない", () => {
+test("全データの資源比例式を実効値と未確定の上限候補へ分ける", () => {
   const { api } = loadHelpers();
   const embedded = (id) => {
     const open = '<script id="' + id + '" type="application/json">';
@@ -470,8 +470,11 @@ test("人格・別冊・パッシブ全データを走査し、上限値だけ�
         for (const item of api.kindMods(source, skill.type || "", skill.dice || []).reasons) {
           if (item.resourceScaling) {
             resourceScalingCandidates++;
-            if (item.unresolved) assert.equal(item.value, null, persona.name + " / " + (skill.name || skill.rank));
-            else assert.ok(Number.isFinite(item.value), persona.name + " / " + (skill.name || skill.rank));
+            if (item.unresolved) {
+              if (Number.isFinite(item.value)) {
+                assert.ok(api.formatModifierReason(item).includes("上限候補"), persona.name + " / " + (skill.name || skill.rank) + " must label a capped unresolved value as an upper bound");
+              } else assert.equal(item.value, null, persona.name + " / " + (skill.name || skill.rank));
+            } else assert.ok(Number.isFinite(item.value), persona.name + " / " + (skill.name || skill.rank));
           }
           if ((item.targetConditions || []).length) assert.equal(item.conditional, true, persona.name + " / " + (skill.name || skill.rank));
           for (const target of item.targetConditions || []) {
