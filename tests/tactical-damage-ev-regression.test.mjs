@@ -495,7 +495,7 @@ test("unresolved positive conditional bonuses are added as maximum candidates", 
 
   let newlyEnabled = 0, unboundedExcluded = 0;
   for (const r of A.records) for (const field of ["passCandidates", "effectCandidates"]) for (const x of (r[field] || [])) {
-    if (x.unresolved && !Number.isFinite(x.value) && x.resourceScaling && !/最大\\s*\\d+/.test(String(x.source || ""))) {
+    if (x.unresolved && !Number.isFinite(x.value) && x.resourceScaling && !/最大\s*\d+/.test(String(x.source || ""))) {
       assert.equal(A.candidateValue(x), 0, "a per-unit +N without a stated maximum is not itself an upper bound: " + x.source);
       assert.match(A.formatModifierReason(x), /数値未確定・EV対象外/, "unbounded per-unit formulas remain explicitly unquantified: " + x.source);
       assert.equal(A.conditionModifierEnabled(x), false, "unbounded per-unit formulas stay out of selected EV: " + x.source);
