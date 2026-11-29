@@ -4666,7 +4666,7 @@ const DrawLedgerPanel = ({ state }) => {
 
     let sharing;
     try {
-      /* share() 自体は await / Promise callback より前に、クリック処理内で呼ぶ。 */
+      /* share() 自体を Promise の後続処理へ送らず、クリック処理内で呼ぶ。 */
       sharing = navigator.share({
         files: [file],
         title: "抽出証明",
