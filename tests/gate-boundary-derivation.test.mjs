@@ -18,6 +18,7 @@ test("experimental raw-context boundary audit reports incomplete coverage withou
   assert.equal(summary.checked, report.checked);
   assert.equal(summary.matched, report.matched);
   assert.equal(summary.gateCandidates, report.gateCandidates);
+  assert.equal(summary.manualRuleCandidates, report.manualRuleCandidates);
   assert.equal(summary.structuralTransitions, report.structuralTransitions);
   assert.deepEqual(summary.matchedByContextForm, report.matchedByContextForm);
   assert.equal(summary.unmatched, report.unmatched);
@@ -25,7 +26,7 @@ test("experimental raw-context boundary audit reports incomplete coverage withou
   assert.equal(summary.afterMismatch, report.afterMismatch);
   assert.equal(summary.excludedMismatch, report.excludedMismatch);
   assert.equal(summary.unresolvedMismatch, report.unresolvedMismatch);
-  assert.equal(summary.matched + summary.unmatched + summary.structuralTransitions, summary.checked,
+  assert.equal(summary.matched + summary.unmatched + summary.manualRuleCandidates + summary.structuralTransitions, summary.checked,
     "every conditional candidate must be reconstructed, remain unmatched, or be explicitly classified as a structural skill transition");
   assert.ok(summary.structuralTransitions > 0, "empty-context skill replacements must be classified separately");
   assert.ok(summary.structuralTransitions < summary.checked, "structural transitions must not swallow numeric candidates");
@@ -34,6 +35,9 @@ test("experimental raw-context boundary audit reports incomplete coverage withou
   assert.ok(summary.matchedByContextForm.helperWholePrefix + summary.matchedByContextForm.helperClausePrefix > 0,
     "the audit must reconstruct helper-generated prefix contexts as well as local contexts");
   assert.equal(report.structuralSamples.length, summary.structuralTransitions);
+  assert.equal(report.manualRuleSamples.length, summary.manualRuleCandidates);
+  assert.ok(report.manualRuleSamples.every(x => x.candidateOrigin === "リファレンス141-147 (一般規則)" && x.sourceHits.some(hit => hit.startsWith("normalized:skill:") || hit.startsWith("raw-json:skill:"))),
+    "manual general-rule candidates must be separated only when their exact skill source phrase is present");
   assert.ok(report.structuralSamples.every(x => !String(x.ctx || "").trim() && /^「[^」]+」に変更$/.test(String(x.src || ""))),
     "only evidence-backed skill replacement phrases belong in the structural bucket");
 
