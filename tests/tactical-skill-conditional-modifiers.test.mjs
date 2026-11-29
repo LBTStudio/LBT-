@@ -79,6 +79,17 @@ test("最初・最後・銃撃ダイスの適用範囲を個別に識別する",
   assert.equal(last.conditional, true);
   assert.equal(bullet.scope, "matching");
   assert.deepEqual(Array.from(bullet.targets), [0, 2]);
+
+  const bluntBuff = api.kindMods("打撃スキルのダイス威力+2", "打撃", dice).reasons[0];
+  assert.equal(bluntBuff.label, "ダイス威力");
+  assert.equal(bluntBuff.value, 2);
+  assert.deepEqual(Array.from(bluntBuff.targets), [0, 1, 2]);
+
+  const slashPierceBuff = api.kindMods("斬撃・貫通スキルのダイス威力-2", "貫通", dice).reasons[0];
+  assert.equal(slashPierceBuff.label, "ダイス威力");
+  assert.equal(slashPierceBuff.value, -2);
+  assert.deepEqual(Array.from(slashPierceBuff.targets), [0, 1, 2]);
+  assert.equal(api.kindMods("斬撃・貫通スキルのダイス威力-2", "打撃", dice).reasons.length, 0, "対象外の攻撃属性には適用しない");
 });
 
 test("対象側の威力低下・マッチ威力・ダメージ量は攻撃側の威力補正に混入しない", () => {
