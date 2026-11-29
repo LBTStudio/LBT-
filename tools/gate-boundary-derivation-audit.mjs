@@ -1,7 +1,6 @@
-// 現在: 2,262候補中1,253件で原文ウィンドウが完全一致し、
-// 境界フラグは 0 / 0 / 0。残り1,009件は補完系候補または
-// scopeSlotText/uniqueEffectText 後の本文から生成されており、
-// 生JSONの原文だけでは文脈を再現できない（IN PROGRESS）。
+// 現在: 2,262候補中1,593件で原文／加工本文ウィンドウが完全一致し、
+// 境界フラグは 0 / 0 / 0。残り669件は OCR 連結・段階表記・
+// サブスキル付与など生JSONの本文加工では再現できない文脈（IN PROGRESS）。
 // recipientUnresolved 26 mismatches, unmatched 1009.
 // 未対応は deferred（次R）候補、複数人格が連結されたパッシブ、
 // 「自分以外の…味方の」形式の受益者、段階表記など。
@@ -23,6 +22,14 @@ const mrEnd=script.indexOf("\nfunction ",mrStart+10);
 const mrSource=script.slice(mrStart,mrEnd);
 vm.runInContext(mrSource+"\nglobalThis.MR=modifierRecipient;",ctx);
 const MR=ctx.MR;
+for(const fn of ["scopeSlotText","uniqueEffectText","coexistingMatchPower","supplementMatchPower"]){
+ const s=script.indexOf("function "+fn+"(");
+ const e=script.indexOf("\nfunction ",s+10);
+ let src=script.slice(s,e>=0?e:script.length);
+ src=src.replace(/const MP_RESOURCE=[^;]+;/g,"");
+ vm.runInContext(src+"\nglobalThis."+fn+"="+fn+";",ctx);
+}
+const scopeSlotText=ctx.scopeSlotText,uniqueEffectText=ctx.uniqueEffectText;
 
 const normAll=s=>String(s||"").replace(/\s/g,"").replace(/＋/g,"+").replace(/[－−]/g,"-");
 const norm=s=>String(s||"").replace(/＋/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(line=>line.replace(/[ \t　]+/g,"")).join("\n");
@@ -66,7 +73,12 @@ function rawTexts(p,skill){
  if(p.passive_cond||p.passive_effect)out.push({text:String([p.passive_cond,p.passive_effect].filter(Boolean).join("\n")),other:false});
  if(p.passive_always)out.push({text:String(p.passive_always),other:false});
  if(p.passives)out.push({text:String(p.passives),other:false});
- for(const b of [...(p.unique_buffs||[]),...(p.unique||[])])out.push({text:String(b.desc||""),other:false});
+ for(const b of [...(p.unique_buffs||[]),...(p.unique||[])]){
+  const raw=String(b.desc||"");
+  out.push({text:raw,other:false});
+  try{out.push({text:uniqueEffectText(b),other:false});}catch{}
+  try{out.push({text:scopeSlotText(uniqueEffectText(b),skill),other:false});}catch{}
+ }
  out.push({text:String(skill.effect||""),other:false});
  for(const d of (skill.dice||[]))out.push({text:String(d.effect||""),other:false});
  for(const s of (p.skills||[])){
@@ -74,6 +86,13 @@ function rawTexts(p,skill){
   out.push({text:String(s.effect||""),other:true});
   for(const d of (s.dice||[]))out.push({text:String(d.effect||""),other:true});
  }
+ // 補完系コンストラクタが生成した本文も候補文脈の根拠になり得る。
+ try{
+  const dummy=[];
+  coexistingMatchPower(String(skill.effect||""),dummy,[],"",()=>{});
+  supplementMatchPower(String(skill.effect||""),dummy,[],"",()=>{});
+  for(const x of dummy)out.push({text:String(x.context||""),other:false});
+ }catch{}
  return out.map(x=>({text:norm(x.text),other:x.other})).filter(x=>x.text);
 }
 
