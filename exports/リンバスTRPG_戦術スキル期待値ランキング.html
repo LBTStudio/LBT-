@@ -1233,7 +1233,7 @@ function conditionalPerDie(r,index,mode="selected",source="both"){
     const v=x.manualEastShiAim?Math.max(0,Math.min(4,Math.floor(Number(r.manualEastShiAimCount)||0))):candidateValue(x);
     if(x.diceCount){
      const roll=String(r.dieRows[index]?.roll||"");
-     const sub=roll.match(/-(\\d*)d(\\d+)/i),add=roll.match(/(\\d*)d(\\d+)/i);
+     const sub=roll.match(/-(\d*)d(\d+)/i),add=roll.match(/(\d*)d(\d+)/i);
      if(sub)total+=-v*(Number(sub[2])+1)/2;
      else if(add)total+=v*(Number(add[2])+1)/2;
      else total+=v*avgDie/Math.max(1,r.dieRows.length);
