@@ -250,9 +250,9 @@ function stripDiceIndexPrefix(effect) {
    「2-1：マッチ / 2-1：ダメージ / 2-2：マッチ / 2-2：ダメージ」と交互になり、
    どのダイスが高度Mbps を読めない。マッチ行を全部集めてから
    ダメージ行を並べる。各行のラベルは 2-1 のように元のまま残る。 */
-function pushExecRows(out, mahi, label, isDefense) {
+function pushExecRows(out, mahi, label, isDefense, defenseFormula = "DT") {
   if (isDefense) {
-    out.push({ kind: "dt", text: `${mahi}+{DT} ${label}：判定` });
+    out.push({ kind: "dt", text: `${mahi}+{${defenseFormula}} ${label}：判定` });
     return;
   }
   out.push({ kind: "mt", text: `${mahi}+{MT} ${label}：マッチ` });
@@ -427,6 +427,8 @@ const DEF_FMLS = [
   { name: "MT", expr: "{\u30D1\u30EF\u30FC}-{\u865A\u5F31}+{\u5171\u9CF4}+{\u30B9\u30AD\u30EB\u5A01\u529B}+{\u30DE\u30C3\u30C1\u5A01\u529B\u5897\u52A0}-{\u30DE\u30C3\u30C1\u5A01\u529B\u4F4E\u4E0B}", builtin: true },
   { name: "DM", expr: "{\u30D1\u30EF\u30FC}-{\u865A\u5F31}+{\u5171\u9CF4}+{\u30B9\u30AD\u30EB\u5A01\u529B}+{\u30C0\u30E1\u30FC\u30B8\u91CF\u5897\u52A0}-{\u30C0\u30E1\u30FC\u30B8\u91CF\u6E1B\u5C11}", builtin: true },
   { name: "DT", expr: "{\u5171\u9CF4}+{\u5FCD\u8010}-{\u6B66\u88C5\u89E3\u9664}+{\u30B9\u30AD\u30EB\u5A01\u529B}", builtin: true },
+  /* マッチ可能な守備スキルだけ、通常の守備補正にマッチ威力を加える。 */
+  { name: "MDT", expr: "{共鳴}+{忍耐}-{武装解除}+{スキル威力}+{マッチ威力増加}-{マッチ威力低下}", builtin: true },
   { name: "QB", expr: "{\u30AF\u30A4\u30C3\u30AF}-{\u675F\u7E1B}", builtin: true }
 ];
 const DEFAULT_STATUS_LIST = [
@@ -511,7 +513,7 @@ function resolveFormulas(state) {
     }
     /* 守備威力は「進むべき守備」を得たときだけ足す。守備のないキャラクターが
        定義のないラベルを引く式を持たないよう、既定のDTには入れない。 */
-    if (f.name === "DT" && hasDefMod && !expr.includes("{\u5B88\u5099\u5A01\u529B}")) {
+    if ((f.name === "DT" || f.name === "MDT") && hasDefMod && !expr.includes("{\u5B88\u5099\u5A01\u529B}")) {
       expr += "+{\u5B88\u5099\u5A01\u529B}";
     }
     out.push({ name: f.name, expr, builtin: true, overridden: typeof ov[f.name] === "string" });
@@ -574,7 +576,7 @@ function resolveFormulas(state) {
   (state.uniqueBuffs || []).forEach((b) => _scanBuffDesc(b && b.name, b && b.desc, b && b.max));
   if (_mtAdds.length || _dmAdds.length) {
     out.forEach((o) => {
-      if (o.name === "MT") _mtAdds.forEach((a) => { if (!o.expr.includes(a)) o.expr += "+" + a; });
+      if (o.name === "MT" || o.name === "MDT") _mtAdds.forEach((a) => { if (!o.expr.includes(a)) o.expr += "+" + a; });
       if (o.name === "DM") _dmAdds.forEach((a) => { if (!o.expr.includes(a)) o.expr += "+" + a; });
     });
   }
@@ -812,7 +814,9 @@ function buildPalette(state) {
       const aoe = formatAoe(sk.aoe, sk.aoeCount);
       const eff = sk.effect || "";
       const rn = String(rnk).replace("\u30B9\u30AD\u30EB", "") || String(skIdx);
-      const isDefense = typ === "\u9632\u5FA1" || typ === "\u30DE\u30C3\u30C1\u53EF\u80FD\u9632\u5FA1" || typ === "\u56DE\u907F" || typ.includes("\u53CD\u6483");
+      const isMatchableDefense = typ.startsWith("\u30DE\u30C3\u30C1\u53EF\u80FD");
+      const isDefense = isMatchableDefense || typ === "\u9632\u5FA1" || typ === "\u56DE\u907F" || typ.includes("\u53CD\u6483");
+      const defenseFormula = isMatchableDefense ? "MDT" : "DT";
       const hasPerDicePlus = (sk.dice || []).some((d) => d.dPlus);
       const hasPerDiceCnt = (sk.dice || []).some((d) => d.dCnt);
       const auto = detectSkillDiceVariance(sk);
@@ -838,7 +842,7 @@ function buildPalette(state) {
 	        const mahi = buildMahiFormula(roll, dval, "", dPlusVar, dCntVar, dPlusOp);
         if (isDefense) {
           const defLabel = useDiceIdx ? `${rn}-${did}` : `${rn}`;
-          pushExecRows(execRows, mahi, defLabel, true);
+          pushExecRows(execRows, mahi, defLabel, true, defenseFormula);
         } else {
           const label = useDiceIdx ? `${rn}-${did}` : `${rn}`;
           pushExecRows(execRows, mahi, label, false);
@@ -865,7 +869,9 @@ function buildPalette(state) {
           const name = sanitizeInline(sk.name);
           const aoe = formatAoe(sk.aoe, sk.aoeCount);
           const eff = sk.effect || "";
-          const isDefense = typ === "\u9632\u5FA1" || typ === "\u30DE\u30C3\u30C1\u53EF\u80FD\u9632\u5FA1" || typ === "\u56DE\u907F" || typ.includes("\u53CD\u6483");
+          const isMatchableDefense = typ.startsWith("\u30DE\u30C3\u30C1\u53EF\u80FD");
+      const isDefense = isMatchableDefense || typ === "\u9632\u5FA1" || typ === "\u56DE\u907F" || typ.includes("\u53CD\u6483");
+      const defenseFormula = isMatchableDefense ? "MDT" : "DT";
           const headParts = [
             `\u3010\u540C\u5316\uFF5C${rank}\u3011${rnk}\uFF1A${name}`,
             `${typ}${sin ? "\uFF1A" + sin : ""}${aoe ? "\u3000\u5E83\u57DF\uFF1A" + aoe : ""}`
@@ -885,7 +891,7 @@ function buildPalette(state) {
             const mahi = buildMahiFormula(roll, dval, "", null, null);
             if (isDefense) {
               const defLabel = useDiceIdx ? `同化${rn}-${did}` : `同化${rn}`;
-              pushExecRows(execRows, mahi, defLabel, true);
+              pushExecRows(execRows, mahi, defLabel, true, defenseFormula);
             } else {
               const label = useDiceIdx ? `同化${rn}-${did}` : `同化${rn}`;
               pushExecRows(execRows, mahi, label, false);
