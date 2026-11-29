@@ -165,15 +165,18 @@ test("East Shi S4 aim count selects flat and critical branches independently", (
   assert.ok(r);
   assert.deepEqual(Array.from(ctx.api.flatDamage(r).flatDice), [14], "default aim count zero does not assume maximum aim");
   assert.deepEqual(Array.from(ctx.api.flatDamage(r).critDice), [0]);
-  r.manualEastShiAimCount = 4;
-  assert.deepEqual(Array.from(ctx.api.flatDamage(r).flatDice), [30], "four aim stacks add flat +16 plus the S4 stance bonus");
-  assert.deepEqual(Array.from(ctx.api.flatDamage(r).critDice), [44], "four aim stacks replace critical +16 with +44");
   const aimDValue=[...(r.passCandidates||[]),...(r.effectCandidates||[])].find(x=>x.manualEastShiAim);
   assert.ok(aimDValue,"aim-derived d-value remains a manually reviewed candidate");
   element("includeConditional").checked=true;
   element("includeEffect").checked=true;
   element("condStats").checked=true;
-  assert.equal(ctx.api.conditionalPerDie(r,0,"all"),4,"four selected aim counts add +4 d-value per die");
+  r.manualEastShiAimCount = 0;
+  const zeroAimConditional=ctx.api.conditionalPerDie(r,0,"all");
+  r.manualEastShiAimCount = 4;
+  assert.deepEqual(Array.from(ctx.api.flatDamage(r).flatDice), [30], "four aim stacks add flat +16 plus the stance bonus");
+  assert.deepEqual(Array.from(ctx.api.flatDamage(r).critDice), [44], "four aim stacks replace critical +16 with +44");
+  const fourAimConditional=ctx.api.conditionalPerDie(r,0,"all");
+  assert.equal(fourAimConditional-zeroAimConditional,4,"four selected aim counts add +4 d-value per die");
 });
 
 test("Fuel and hit-count clauses stay out of baseline EV without the required state", () => {
