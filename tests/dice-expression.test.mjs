@@ -284,12 +284,19 @@ test("通常守備とマッチ可能守備でDT/MDTを使い分け、マッチ�
     { rank: "スキル4", name: "条件付きマッチ防御", type: "防御", effect: "使用時：防御態勢ならこのスキルをマッチ可能防御に変更", dice: [{ roll: "1d6", effect: "" }] }
   ];
   state.uniqueBuffs = [{ name: "マッチ補正の加護", max: 9, desc: "数値/3だけマッチ威力" }];
+  state.supports = [{ name: "E.G.O同化", effect: "" }];
+  state.egoSlots = { ZAYIN: { sub_skills: [
+    { no: 1, name: "同化マッチ防御", attr: "マッチ可能防御", effect: "", dice: [{ roll: "1d6", effect: "" }] },
+    { no: 2, name: "同化条件付き防御", attr: "防御", effect: "防御態勢ならマッチ可能防御に変更", dice: [{ roll: "1d6", effect: "" }] }
+  ] } };
 
   const formulas = generator.resolveFormulas(state);
   const dt = formulas.find((formula) => formula.name === "DT");
   const mdt = formulas.find((formula) => formula.name === "MDT");
   const palette = generator.buildPalette(state);
 
+  assert.ok(dt.expr.includes("{スキル威力}"));
+  assert.ok(mdt.expr.includes("{スキル威力}"));
   assert.equal(dt.expr.includes("{マッチ威力増加}"), false);
   assert.equal(dt.expr.includes("{マッチ威力低下}"), false);
   assert.match(mdt.expr, /\{マッチ威力増加\}/);
@@ -301,6 +308,9 @@ test("通常守備とマッチ可能守備でDT/MDTを使い分け、マッチ�
   assert.ok(palette.includes("+{MDT} 3：判定"));
   assert.ok(palette.includes("+{DT} 4：判定（通常時）"));
   assert.ok(palette.includes("+{MDT} 4：判定（条件成立時）"));
+  assert.ok(palette.includes("+{MDT} 同化1：判定"));
+  assert.ok(palette.includes("+{DT} 同化2：判定（通常時）"));
+  assert.ok(palette.includes("+{MDT} 同化2：判定（条件成立時）"));
 });
 test("設定画面の組込式と生成器の DEF_FMLS が一致する", () => {
   const fs = readFileSync(new URL("../js/generator.js", import.meta.url), "utf8");
