@@ -589,6 +589,11 @@ function conditionClasses(context){
 }
 function targetsForModifier(scope,count,dice,targetType,skillType,currentDieIndex=null){
  if(scope==="first")return count?[0]:[];
+ if(scope==="firstMatching"){
+  const index=(dice||[]).findIndex(d=>String(d.effect||"").includes(String(targetType||"")));
+  if(index>=0)return [index];
+  return String(skillType||"").includes(String(targetType||""))&&count?[0]:[];
+ }
  if(scope==="last")return count?[count-1]:[];
  if(scope==="current")return currentDieIndex!==null&&currentDieIndex>=0&&currentDieIndex<count?[currentDieIndex]:Array.from({length:count},(_,i)=>i);
  if(scope==="next")return currentDieIndex!==null&&currentDieIndex>=0&&currentDieIndex+1<count?[currentDieIndex+1]:[];
@@ -615,6 +620,7 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null,currentDieIndex
   return types.some(type=>type==="攻撃"?!/防御|回避/.test(skillType):String(skillType||"").includes(type));
  };
  const patterns=[
+  {re:/(?:戦術の)?最初の(斬撃|貫通|打撃|銃撃)ダイス(?:の)?(?:ダイス)?威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"firstMatching",label:"最初の属性ダイス威力",kind:"signed",targetGroup:1,range:true},
   {re:/((?:斬撃|貫通|打撃|銃撃)?)(?:最初の|1番目の|一番目の)ダイス(?:の)?(?:ダイス)?威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"first",label:"最初のダイス威力",kind:"signed",range:true},
   {re:/((?:斬撃|貫通|打撃|銃撃)?)(?:全ての|すべての|全)ダイス(?:の)?(?:ダイス)?威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"全ダイス威力",kind:"signed",range:true},
   {re:/((?:斬撃|貫通|打撃|銃撃)?)(?:最後の|最終)ダイス(?:の)?(?:ダイス)?威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"last",label:"最後のダイス威力",kind:"signed",range:true},
@@ -626,6 +632,8 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null,currentDieIndex
   {re:/(マッチ)威力[^。]{0,24}?(増加|上昇)(?:\s*[（(][^）)]{0,25}最大\s*(\d+)[^）)]*[）)])?/g,scope:"all",label:"式によるマッチ威力増加",kind:"dynamic",matchPower:true,forceAll:true},
   {re:/(マッチ)威力(?:を|が|は)?(?:増加|上昇)/g,scope:"all",label:"数値未確定のマッチ威力増加",kind:"unresolved",matchPower:true,forceAll:true},
   {re:/((?:次の|次)ダイス(?:の)?(?:ダイス)?威力(?:を|が|は)?)([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"next",label:"次のダイス威力",kind:"signed",range:true,forceAll:true},
+  {re:/このダイスの威力(?:が|を)?(?:増加|上昇|減少)/g,scope:"current",label:"このダイスの威力変化",kind:"unresolved",forceAll:true},
+  {re:/(このダイスの威力(?:を|が|は)?)([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"current",label:"このダイスの威力",kind:"signed",range:true,forceAll:true},
   {re:/((?:(?:斬撃|貫通|打撃|銃撃|攻撃)(?:[・、\/／](?:斬撃|貫通|打撃|銃撃|攻撃))*)?)(?:スキル)?(?:の)?(?:ダイスの)?ダイス威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"current",label:"ダイス威力",kind:"signed",range:true},
   {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:スキル)?(?:の)?(?<!ダイス)威力(?:とマッチ威力)?(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"スキル威力",kind:"signed",range:true},
   {re:/((?:斬撃|貫通|打撃|銃撃)?)(?:最後の|最終)ダイス(?:の)?(?:ダイス)?威力(?:が|を)?\s*(\d+)\s*(増加|上昇|減少)/g,scope:"last",label:"最後のダイス威力変動",kind:"change"},
@@ -648,7 +656,7 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null,currentDieIndex
    if(occupied.some(([a,b])=>start<b&&end>a))continue;
    const prefix=p.targetGroup?m[p.targetGroup]:(p.forceAll?"":(m[1]||""));
     if(p.diceValue&&(/^速度d値/.test(m[0])||prefix==="速度"))continue;
-   if(prefix&&!applies(prefix)&&p.scope!=="matching")continue;
+   if(prefix&&!applies(prefix)&&p.scope!=="matching"&&p.scope!=="firstMatching")continue;
    const clauseStart=src.lastIndexOf("。",start)+1;
    const lineStart=src.lastIndexOf("\n",start-1)+1;
    const previousLineEnd=lineStart-1;
@@ -774,7 +782,7 @@ function candidateValue(x){
 function formatModifierReason(x,origin=""){
  const resolved=candidateValue(x);
  const amount=(resolved>=0?"+":"")+resolved;
- const scope=x.scope==="all"?"全ダイス":x.scope==="first"?"最初のダイス":x.scope==="last"?"最終ダイス":x.scope==="matching"?"該当属性ダイス":x.scope==="current"?"このダイス":x.scope==="next"?"次のダイス":"対象ダイス";
+ const scope=x.scope==="all"?"全ダイス":x.scope==="first"?"最初のダイス":x.scope==="firstMatching"?"最初の該当属性ダイス":x.scope==="last"?"最終ダイス":x.scope==="matching"?"該当属性ダイス":x.scope==="current"?"このダイス":x.scope==="next"?"次のダイス":"対象ダイス";
  const target=x.targetConditions?.length?" / 対象:"+x.targetConditions.map(item=>item.value).join("・"):"";
  const recipient=x.recipientUnresolved?"（受け手未確定 +"+resolved+"：EV対象外）":x.recipientScope==="affiliation"?"（"+x.recipientAffiliation+"所属の受け手限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.recipientScope==="team"?"（"+x.recipientTeam+"限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.excludedRecipient?"（評価対象外：他者への付与）":"";
  const supply=x.resourceSupply?"（"+x.resourceName+"供給:"+x.resourceSupply.total+(x.resourceSupply.notes.length?" / "+x.resourceSupply.notes.join("・"):"")+(x.resourceSupply.unknown?.length?" / 供給元未特定 +"+resolved:"")+"）":"";
