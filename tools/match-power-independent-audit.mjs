@@ -8,7 +8,7 @@
 // or scenario-specific interpretation. Those remain covered by separate audits and
 // the manual source-row review. Historical residual counts below in ledger §§41–45
 // describe earlier revisions and are superseded by the current passing regression.
-//import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import vm from "node:vm";
 
 const html=readFileSync("exports/リンバスTRPG_戦術スキル期待値ランキング.html","utf8");
