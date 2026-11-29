@@ -575,7 +575,7 @@ test("damage EV follows checkbox changes instead of returning a stale cache", ()
     createElement: () => ({ click() {} })
   };
   const ctx = { document }; vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,damageValue,dieDamage,dieMetric,flatDamage,matchPowerPerDie,matchOnlyDicePerDie,manualMatchDiceOffsetPerDie,conditionalPerDie};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,damageValue,dieDamage,dieMetric,flatDamage,matchPowerPerDie,matchOnlyDicePerDie,conditionalPerDie,conditionModifierEnabled};", ctx);
   const A = ctx.api;
   const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
   assert.equal(A.damageValue(fur), 202, "default 0% critical probability excludes all critical-only additions");
@@ -594,14 +594,18 @@ test("damage EV follows checkbox changes instead of returning a stale cache", ()
   assert.ok(hank, "Hank's skill exists in the embedded supplement");
   const baseEV = hank.dieRows.reduce((sum, die) => sum + die.base, 0);
   element("critRate").value = "0"; // Furioso's 25% scenario must not leak into Hank's independent case.
+  const matchBranch = [...(hank.passCandidates||[]),...(hank.effectCandidates||[])].find(x=>x.source==="マッチd値+1");
+  const skillBranch = [...(hank.passCandidates||[]),...(hank.effectCandidates||[])].find(x=>x.source==="スキルd値+1");
+  assert.ok(matchBranch?.manualExcluded, "the earlier match-only branch is retained as an excluded reason");
+  assert.equal(A.conditionModifierEnabled(matchBranch), false, "the excluded branch is blocked by the same gate as all selected EV");
+  assert.ok(skillBranch&&!skillBranch.manualExcluded, "the replacement skill d-value branch remains active");
   for (let i = 0; i < hank.dieRows.length; i++) {
     const expectedDValue = Number(hank.dieRows[i].roll.match(/^(\d*)d/i)?.[1]||1)/2;
-    assert.equal(A.matchOnlyDicePerDie(hank, i), expectedDValue, "マッチd値+1 is part of the match comparison only");
-    assert.equal(A.manualMatchDiceOffsetPerDie(hank, i), expectedDValue, "the replaced match-only branch is removed from the selected EV");
+    assert.equal(A.matchOnlyDicePerDie(hank, i), 0, "the replaced match-only branch is excluded from this state");
     assert.equal(A.dieMetric(hank, i).selected, hank.dieRows[i].base + expectedDValue, "at 感情レベル4+, only the replacement スキルd値+1 remains");
   }
   const expectedSkillIncrease = hank.dieRows.reduce((sum,die)=>sum+Number(die.roll.match(/^(\d*)d/i)?.[1]||1)/2,0);
-  const hankDebug = {baseEV,expectedSkillIncrease,damageEV:A.damageValue(hank),manualMatchOffset:hank.manualMatchOffset||0,dice:hank.dieRows.map((die,i)=>({base:die.base,selected:A.dieMetric(hank,i).selected,flat:A.flatDamage(hank).flatDice[i]??A.flatDamage(hank).flat,matchOnly:A.matchOnlyDicePerDie(hank,i),manualOffset:A.manualMatchDiceOffsetPerDie(hank,i),matchPower:A.matchPowerPerDie(hank,i),damage:A.dieDamage(hank,i)}))};
+  const hankDebug = {baseEV,expectedSkillIncrease,damageEV:A.damageValue(hank),manualMatchOffset:hank.manualMatchOffset||0,dice:hank.dieRows.map((die,i)=>({base:die.base,selected:A.dieMetric(hank,i).selected,flat:A.flatDamage(hank).flatDice[i]??A.flatDamage(hank).flat,matchOnly:A.matchOnlyDicePerDie(hank,i),matchPower:A.matchPowerPerDie(hank,i),damage:A.dieDamage(hank,i)}))};
   assert.equal(A.damageValue(hank), baseEV + expectedSkillIncrease, "マッチd値 does not increase post-match damage; スキルd値 changes the full d-count: "+JSON.stringify(hankDebug));
 });
 
