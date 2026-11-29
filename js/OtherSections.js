@@ -4839,7 +4839,7 @@ const DrawLedgerPanel = ({ state }) => {
                   disabled: !P || !!proofBusy,
                   onClick: () => makeProof(batch)
                 }, proofBusy === (batch.batchHash || "batch") ? "作成中…" : "証明画像を準備"),
-              h("span", { className: "ledger-note" }, "先に画像を準備し、次の操作で端末へ保存・コピー・共有します。"))
+              h("span", { className: "ledger-note" }, "先に画像を準備し、次の操作で端末へ保存・コピー・共有します。")))
         );
       }))
     )
