@@ -326,7 +326,7 @@ function targetConditionDetails(context){
 }
 function resourceScalingDetails(context){
  const s=String(context||"");
- const re=/(?:(?:自分|自身|本人)の)?([一-龥ぁ-んァ-ヶーA-ZＡ-Ｚ]+?)\s*(\d+)\s*ごとに/g;
+ const resourceNames=["探求した知識","血に染まった手","自我の欠片","時間貸与","狂信","呼吸","充電","電圧","弾丸","釘","棺","煙","血餐","血闘","高揚","酔い","点穴","振動","火傷","出血","沈潜","破裂","麻痺","毒"].sort((a,b)=>b.length-a.length);\n const re=new RegExp("(?:(?:自分|自身|本人)の)?("+resourceNames.join("|")+")\\\\s*(\\\\d+)\\\\s*ごとに","g");
  const common=/^(?:呼吸|充電|電圧|狂信|弾丸|釘|煙|棺|振動|火傷|出血|沈潜|破裂|麻痺|毒|血餐|血に染まった手)$/;
  for(const match of s.matchAll(re)){
   const before=s.slice(Math.max(0,match.index-18),match.index);
