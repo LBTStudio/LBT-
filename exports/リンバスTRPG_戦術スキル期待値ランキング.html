@@ -1149,9 +1149,15 @@ function conditionModifierEnabled(x,requireMaster=true){
 }
 function diceModifierContribution(r,index,x){
  const value=candidateValue(x);
- if(!x.diceCount)return value;
  const roll=String(r.dieRows[index]?.roll||"");
  const sub=roll.match(/-(\d*)d(\d+)/i),add=roll.match(/(\d*)d(\d+)/i);
+ if(x.diceValue){
+  const count=Number((sub||add||[])[1]||1);
+  // d値 is the number of faces: each physical die's expected value changes by N/2.
+  // A subtractive die reverses the sign because a larger face increases the deduction.
+  return value*count*(sub?-0.5:0.5);
+ }
+ if(!x.diceCount)return value;
  const avgDie=r.dieRows.length?r.dieRows.reduce((a,d)=>a+d.base,0)/r.dieRows.length:0;
  if(sub)return -value*(Number(sub[2])+1)/2;
  if(add)return value*(Number(add[2])+1)/2;
