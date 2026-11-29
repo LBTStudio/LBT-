@@ -137,9 +137,44 @@ function rawTexts(p,skill){
   return expanded.filter(x=>x.text);
 }
 
+function deriveFlags(field,other,clauseStart,at,before,after,persona){
+ const nextR=/次のR|次R/.test(field.slice(clauseStart,at)+before);
+ const afterResolution=!(nextR&&other)&&(AFTER.test(field.slice(clauseStart,at))||AFTER.test(before));
+ const grantExcluded=/^[、。]?(?:追加で[^。]{0,12})?を付与/.test(after)&&(/(?:自分を除く|自分以外|自分を含まない|追加で)/.test(before)||(/対象/.test(before)&&/(?:ランダム|[0-9０-９]+名|追加で)/.test(before)));
+ // 「次に行動する味方が使用するスキル」は直前の文脈が主語で、
+ // 威力句の受益者がその味方とは限らない。文脈末が「の」で終わる
+ // 場合は受益者句として扱わない。
+ const beforeTrim=before.replace(/\s/g,"");
+ const rec=/味方が(?:使用する|使う|使用している)スキルの$/.test(beforeTrim)
+   ? {applies:true,unresolved:false}
+   : MR(before,after,persona);
+ return {afterResolution,excludedRecipient:!rec.applies||grantExcluded,recipientUnresolved:!!rec.unresolved};
+}
+
 function derive(x,persona,skill){
  const src=flat(x.source),xc=flat(x.context);
- for(const {text:field,other} of rawTexts(persona,skill)){
+ const texts=rawTexts(persona,skill);
+
+ // Some candidates store the entire condition clause in context, including
+ // the source phrase itself (e.g. 「対象の振動が特殊振動ならマッチ威力+2」).
+ // Accept this only when that complete context is an exact substring of a
+ // source field; do not use fuzzy or distance-based matching.
+ const sourceInContext=xc.indexOf(src);
+ if(src&&sourceInContext>=0){
+  for(const {text:field,other} of texts){
+   const contextAt=field.indexOf(xc);
+   if(contextAt<0)continue;
+   const at=contextAt+sourceInContext;
+   const clauseStart=field.lastIndexOf("。",at-1)+1;
+   const before=field.slice(clauseStart,at);
+   const lineEnd=field.indexOf("\n",at+src.length),clauseEnd=field.indexOf("。",at+src.length);
+   const nextEnd=[lineEnd,clauseEnd].filter(index=>index>=0).reduce((v,i)=>Math.min(v,i),Math.min(field.length,at+src.length+35));
+   const after=field.slice(at+src.length,nextEnd);
+   return deriveFlags(field,other,clauseStart,at,before,after,persona);
+  }
+ }
+
+ for(const {text:field,other} of texts){
   let from=0;
   while(true){
    const at=field.indexOf(src,from);
@@ -156,22 +191,12 @@ function derive(x,persona,skill){
    const afterEnd=[lineEnd,clauseEnd].filter(index=>index>=0).reduce((v,i)=>Math.min(v,i),Math.min(field.length,at+src.length+35));
    const after=field.slice(at+src.length,afterEnd);
    if((before+after).trim()===xc){
-    const nextR=/次のR|次R/.test(field.slice(clauseStart,at)+before);
-    const afterResolution=!(nextR&&other)&&(AFTER.test(field.slice(clauseStart,at))||AFTER.test(before));
-    const grantExcluded=/^[、。]?(?:追加で[^。]{0,12})?を付与/.test(after)&&(/(?:自分を除く|自分以外|自分を含まない|追加で)/.test(before)||(/対象/.test(before)&&/(?:ランダム|[0-9０-９]+名|追加で)/.test(before)));
-    // 「次に行動する味方が使用するスキル」は直前の文脈が主語で、
-    // 威力句の受益者がその味方とは限らない。文脈末が「の」で終わる
-    // 場合は受益者句として扱わない。
-    const beforeTrim=before.replace(/\s/g,"");
-    const rec=/味方が(?:使用する|使う|使用している)スキルの$/.test(beforeTrim)
-      ? {applies:true,unresolved:false}
-      : MR(before,after,persona);
-    return {afterResolution,excludedRecipient:!rec.applies||grantExcluded,recipientUnresolved:!!rec.unresolved};
+    return deriveFlags(field,other,clauseStart,at,before,after,persona);
    }
    from=at+1;
   }
  }
-  return null;
+ return null;
 }
 
 let checked=0,matched=0;const bad={afterResolution:[],excludedRecipient:[],recipientUnresolved:[],unmatched:[]};
