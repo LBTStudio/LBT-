@@ -781,12 +781,15 @@ function candidateValue(x){
 }
 function formatModifierReason(x,origin=""){
  const resolved=candidateValue(x);
- const amount=(resolved>=0?"+":"")+resolved;
+ const numericSource=/[+＋]\s*\d+|最大\s*\d+/.test(String(x.source||""));
+ const hasResolvedValue=Number.isFinite(x.value);
+ const unknownAmount=!!x.unresolved&&!hasResolvedValue&&!numericSource;
+ const amount=unknownAmount?"数値未確定":(resolved>=0?"+":"")+resolved;
  const scope=x.scope==="all"?"全ダイス":x.scope==="first"?"最初のダイス":x.scope==="firstMatching"?"最初の該当属性ダイス":x.scope==="last"?"最終ダイス":x.scope==="matching"?"該当属性ダイス":x.scope==="current"?"このダイス":x.scope==="next"?"次のダイス":"対象ダイス";
  const target=x.targetConditions?.length?" / 対象:"+x.targetConditions.map(item=>item.value).join("・"):"";
- const recipient=x.recipientUnresolved?"（受け手未確定 +"+resolved+"：EV対象外）":x.recipientScope==="affiliation"?"（"+x.recipientAffiliation+"所属の受け手限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.recipientScope==="team"?"（"+x.recipientTeam+"限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.excludedRecipient?"（評価対象外：他者への付与）":"";
- const supply=x.resourceSupply?"（"+x.resourceName+"供給:"+x.resourceSupply.total+(x.resourceSupply.notes.length?" / "+x.resourceSupply.notes.join("・"):"")+(x.resourceSupply.unknown?.length?" / 供給元未特定 +"+resolved:"")+"）":"";
- const status=x.afterResolution?"（今回の威力計算後：ランキングEV対象外）":x.recipientUnresolved?"":x.conditional?(x.unresolved?"（上限候補 "+amount+" / 実効値未確定）":"（条件付き "+amount+"）"):"";
+ const recipient=x.recipientUnresolved?"（受け手未確定：EV対象外）":x.recipientScope==="affiliation"?"（"+x.recipientAffiliation+"所属の受け手限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.recipientScope==="team"?"（"+x.recipientTeam+"限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.excludedRecipient?"（評価対象外：他者への付与）":"";
+ const supply=x.resourceSupply?"（"+x.resourceName+"供給:"+x.resourceSupply.total+(x.resourceSupply.notes.length?" / "+x.resourceSupply.notes.join("・"):"")+(x.resourceSupply.unknown?.length?" / 供給元未特定 "+(unknownAmount?"":("+"+resolved)):"")+"）":"";
+ const status=x.afterResolution?"（今回の威力計算後：ランキングEV対象外）":x.recipientUnresolved?"":x.unresolved?(unknownAmount?"（数値未確定・EV対象外）":"（上限候補 "+amount+" / 実効値未確定）"):x.conditional?"（条件付き "+amount+"）":"";
  return (origin?origin+": ":"")+String(x.label).replace(/数値未確定の/,"")+" "+amount+" / "+scope+target+recipient+supply+status;
 }
 // 目視監査の結果、内訳だけでは理由が読めないケースに根拠を添える。
