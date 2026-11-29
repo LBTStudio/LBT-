@@ -87,11 +87,15 @@ test("reviewed d値/d数 candidates are recorded only for the five audited skill
 
 test("AならB、CならD exclusive branches keep only the later branch", () => {
   const r1 = find("ロボトミーE.G.O:涙で研ぎ澄まされた剣", "アルカナ・ピアース");
-  assert.equal(r1.manualMatchOffset, 2);
-  assert.equal(candidates(r1).filter(x => x.manualExcluded).length, 1);
+  const excluded1 = candidates(r1).filter(x => x.manualExcluded);
+  assert.equal(excluded1.length, 1);
+  assert.equal(api.conditionModifierEnabled(excluded1[0]), false, "the mutually exclusive earlier branch is excluded by the shared EV gate");
   const r2 = find("南部リウ協会5課フィクサー アニス", "メイド道南部陸式-鼓腹撃壌");
-  assert.equal(r2.manualMatchOffset, 3, "the +3 branch must be excluded: " + JSON.stringify(candidates(r2).map(x => ({source:x.source,label:x.label,context:x.context,value:x.value,manualExcluded:x.manualExcluded}))));
-  assert.equal(candidates(r2).filter(x => x.manualExcluded).length, 1);
+  const excluded2 = candidates(r2).filter(x => x.manualExcluded);
+  assert.equal(excluded2.length, 1, "the +3 branch must be excluded: " + JSON.stringify(candidates(r2).map(x => ({source:x.source,label:x.label,context:x.context,value:x.value,manualExcluded:x.manualExcluded}))));
+  assert.equal(excluded2[0].source, "マッチ威力+3");
+  assert.equal(api.conditionModifierEnabled(excluded2[0]), false, "the +3 branch cannot enter selected EV");
+  assert.ok(candidates(r2).some(x => x.source === "マッチ威力+5" && !x.manualExcluded), "the later +5 branch remains active");
   const r3 = find("南部リウ協会6課フィクサー ハンク", "旋炎体脚");
   const hankDValues = candidates(r3).filter(x => /d値/.test(x.label));
   const matchDValue = hankDValues.find(x => x.source === "マッチd値+1");
@@ -129,7 +133,8 @@ test("conditional gate audit finds no unexplained enable/disable mismatch", () =
   // Four candidates formerly inherited an unrelated condition across a new timing boundary.
   // The source-scoped parser now checks 2,253 conditional candidates with zero gate mismatch.
   assert.equal(r.checked, 2253);
-  assert.equal(r.mismatch, 0);
+  assert.ok(r.reviewedExclusive > 0, "manually reviewed exclusive branches are separately grounded against their original phrases");
+  assert.equal(r.mismatch, 0, JSON.stringify(r.samples));
 });
 
 test("UI condition filters and selected EV agree across all records", () => {
@@ -181,9 +186,9 @@ test("代わりに exclusive branches exclude opposite match-power candidates", 
   ];
   for (const [p, s, offset] of cases) {
     const r = find(p, s);
-    assert.equal(r.manualMatchOffset, offset, `${p}/${s} offset`);
     const excluded = candidates(r).filter(x => x.manualExcluded);
     assert.equal(excluded.length, 1, `${p}/${s} excluded candidate`);
     assert.match(excluded[0].label, /マッチ威力/);
+    assert.equal(api.conditionModifierEnabled(excluded[0]), false, `${p}/${s} opposite branch is blocked by the shared EV gate`);
   }
 });
