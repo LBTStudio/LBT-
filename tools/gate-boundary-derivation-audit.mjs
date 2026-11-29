@@ -168,7 +168,11 @@ function derive(x,persona,skill){
    const afterEnd=[lineEnd,clauseEnd].filter(index=>index>=0).reduce((v,i)=>Math.min(v,i),Math.min(field.length,at+src.length+35));
    const after=field.slice(at+src.length,afterEnd);
    const localContext=(before+after).trim();
-   let contextForm=localContext===xc?"local":null;
+   // kindMods/skillBonus remove Japanese word-wrap newlines before building
+   // candidate.context. Reconstruct that same normalized window against the
+   // original field; keep semantic line boundaries except the exact soft wraps
+   // removed by the production parser.
+   let contextForm=localContext===xc?"local":flat(joined(before+after))===xc?"localNormalized":null;
    let semanticStart=localStart;
    if(!contextForm){
     // coexistingMatchPower stores the first 90 characters of its source text,
@@ -191,8 +195,8 @@ function derive(x,persona,skill){
     }
    }
    if(contextForm){
-    const semanticBefore=contextForm==="local"?before:field.slice(semanticStart,at);
-    const semanticAfter=contextForm==="local"?after:field.slice(at+src.length,afterEnd);
+    const semanticBefore=contextForm==="local"?before:contextForm==="localNormalized"?joined(before):field.slice(semanticStart,at);
+    const semanticAfter=contextForm==="local"?after:contextForm==="localNormalized"?joined(after):field.slice(at+src.length,afterEnd);
     const nextR=/次のR|次R/.test(field.slice(clauseStart,at)+semanticBefore);
     const afterResolution=!(nextR&&other)&&(AFTER.test(field.slice(clauseStart,at))||AFTER.test(semanticBefore));
     const grantExcluded=/^[、。]?(?:追加で[^。]{0,12})?を付与/.test(semanticAfter)&&(/(?:自分を除く|自分以外|自分を含まない|追加で)/.test(semanticBefore)||(/対象/.test(semanticBefore)&&/(?:ランダム|[0-9０-９]+名|追加で)/.test(semanticBefore)));
@@ -212,7 +216,7 @@ function derive(x,persona,skill){
 }
 
 let checked=0,matched=0,structuralTransitions=0;
-const matchedByContextForm={local:0,helperWholePrefix:0,helperClausePrefix:0};
+const matchedByContextForm={local:0,localNormalized:0,helperWholePrefix:0,helperClausePrefix:0};
 const structuralSamples=[];
 const bad={afterResolution:[],excludedRecipient:[],recipientUnresolved:[],unmatched:[]};
 for(const r of A.records){
