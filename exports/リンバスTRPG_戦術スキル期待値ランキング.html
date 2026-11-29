@@ -112,6 +112,7 @@ button:hover{background:#4A4030}
    <div class="field"><label for="type">戦術区分</label><select id="type"><option value="">すべて</option><option value="counter">マッチ可能反撃</option><option value="defense">防御</option><option value="normal">通常戦術（反撃・防御以外）</option></select></div>
    <div class="field"><label for="sin">サン属性</label><select id="sin"><option value="">すべて</option><option>憤怒</option><option>色欲</option><option>暴食</option><option>怠惰</option><option>憂鬱</option><option>傲慢</option><option>嫉妬</option></select></div>
    <div class="field"><label for="sort">並び順</label><select id="sort"><option value="selected">選択中の期待値</option><option value="base">基礎期待値</option><option value="passive">固有・パッシブ込み</option><option value="effect">スキル効果込み</option><option value="both">全補正込み（合計）</option><option value="single">単一ダイス</option></select></div>
+   <div class="field"><label for="critRate">クリティカル成功率（%）</label><input id="critRate" type="number" min="0" max="100" step="1" value="0"><span class="sub">判定率が不明な場合は0%。呼吸数などの資源条件からは自動推定しません。</span></div>
   </div>
   <div class="checks">
    <span class="check-group-label">加算元:</span><label class="check" title="無条件分を加算。対象条件などに依存する分は『条件付き補正も加算』・対象条件カテゴリ・加算元のすべてがONのときだけ反映"><input type="checkbox" id="includePassive"> 固有/パッシブ</label>
@@ -146,6 +147,31 @@ button:hover{background:#4A4030}
      <label class="check"><input type="checkbox" id="condTargetAffiliation" checked> 対象の所属を参照する条件</label>
      <label class="check target-filter">対象条件の文字列で絞り込む <input type="search" id="targetConditionFilter" placeholder="例：出血／HP／速度／貫通耐性／機械融和生命体／N社の釘"></label>
     </div>
+    <div class="filter-group">
+     <span class="filter-group-title">RYU（基本ルールブック掲載版）の排他状態</span>
+     <select id="ryuStateScenario" aria-label="RYUの排他状態"><option value="protect" selected>守る剣（通常状態）</option><option value="pierce">貫く剣（士気低下・混乱状態）</option></select>
+     <span class="sub">戦闘開始時は守る剣。士気低下または混乱なら代わりに貫く剣。排他状態は同時に加算しません。別冊RYUには適用しません。</span>
+    </div>
+    <div class="filter-group">
+     <span class="filter-group-title">提灯エシュカ S4：自身の精神状態</span>
+     <select id="mentalStateScenario" aria-label="提灯エシュカの精神状態"><option value="normal" selected>指定なし（通常）</option><option value="morale">士気低下状態</option><option value="confused">混乱状態</option></select>
+     <span class="sub">本文の「混乱状態ならさらに+2」を保持。士気低下時+2／混乱時+4、未指定時0で計上します。</span>
+    </div>
+    <div class="filter-group">
+     <span class="filter-group-title">別冊RYU：自身の状態</span>
+     <select id="appendixRyuStateScenario" aria-label="別冊RYUの状態"><option value="unknown" selected>未指定</option><option value="guard">守る剣</option><option value="pierce">貫く剣</option></select>
+     <span class="sub">「絶望に笑みが零れ」の的中時固定HP+7は貫く剣状態のときだけ。初期状態を推定しません。</span>
+    </div>
+    <div class="filter-group">
+     <span class="filter-group-title">マッチロック代表エーゲ S4：対象の耐性</span>
+     <select id="matchlockResistanceScenario" aria-label="マッチロックの対象耐性"><option value="unknown" selected>未指定（固定ダメージを計上しない）</option><option value="normal">弱点以下ではない（固定10）</option><option value="weak">弱点以下（固定25）</option></select>
+     <span class="sub">固定ダメージ10と25は「代わりに」の排他分岐。対象耐性が不明な場合は両方加算しません。</span>
+    </div>
+    <div class="filter-group">
+     <span class="filter-group-title">東部シ協会3課「閃弓」：目標照準</span>
+     <input id="eastShiAimCount" type="number" min="0" max="4" step="1" value="0" aria-label="目標照準数">
+     <span class="sub">目標照準0～4を指定。4ではクリティカルダメージ+44が通常の+16に代わって適用されます。</span>
+    </div>
     <div class="filter-group resource-group">
      <span class="filter-group-title">資源比例補正の供給元（スキル威力用）</span>
      <label class="check target-filter">加算するサポートパッシブ名 <input type="search" id="resourceSupportPassiveNames" placeholder="例：釘と金槌、処断の歓喜"></label>
@@ -154,7 +180,7 @@ button:hover{background:#4A4030}
   </div>
   <div class="view-tabs" role="tablist" aria-label="表示する期待値">
     <button type="button" class="view-tab active" id="tabMatch" role="tab" aria-selected="true" data-view="match">マッチ期待値</button>
-    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" data-view="damage" title="威力補正に加えて効果文中のダメージ量を候補として加算。武器はランダム選択なので確率平均を適用。クリティカルは呼吸・クリティカル関連効果を持つ人格のみ100%固定で、成功時は全ダイス+2と明記分を加算（倍化なし）。広域は1体あたりで計算し、対象数・広域指定人数の差分で変動する補正は最大値を加算">スキルダメージ期待値</button>
+    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" data-view="damage" title="威力補正に加えて効果文中のダメージ量を候補として加算。武器はランダム選択なので確率平均を適用。クリティカル成功率は画面上の「クリティカル成功率」入力値を使用し、成功時は全ダイス+2と明記分を加算（倍化なし）。呼吸・成功／失敗条件の記載だけで成功率を100%とは扱いません。広域は1体あたりで計算し、対象数・広域指定人数の差分で変動する補正は最大値を加算">スキルダメージ期待値</button>
    </div>
   <div class="metrics">
    <div class="metric"><b id="mSkills">—</b><span>表示スキル数</span></div>
@@ -770,12 +796,25 @@ const MANUAL_AUDIT_NOTES=[
   "ダイス威力+45 は「ダイスの値が4なら」の条件付きのため通常EVに加算しない",
   "内訳：1d4 の出目期待値 2.50 ＋ クリティカル共通 +2.00 ＝ 4.50"
  ]}
+ ,
+ {persona:"ロボトミーE.G.O::提灯 エシュカ",skill:"強迫性猛襲捕食",notes:["別冊本文pp.304–305は士気低下時+2、混乱時は「さらに」+2。既定状態未指定は0、混乱シナリオは累計+4/ダイス"]},
+ {persona:"炎拳事務所フィクサー",skill:"焼き尽くす",notes:["12区産燃料消費時+1と過熱燃料時の代替+3は排他。燃料状態を計算しない基準EVではどちらも未加算"]},
+ {persona:"W社3級整理要員B",skill:"空間切断",notes:["過半数的中時の+2は最終ダイスだけに適用。命中結果未指定の基準EVでは未加算。充電条件も未入力"]},
+ {persona:"W社3級整理要員C",skill:"次元の狭間",notes:["充電15未満の+1と15以上の代替+2は排他。充電数未入力のためどちらも未加算"]},
+ {persona:"20区ユロージヴィ団長 モモ",skill:"あなたが犯人だね！",notes:["自身の振動15未満のd値+2と15以上の代替+3は未入力のため未加算。対象の振動6ごとのマッチ威力補正とは別条件"]},
+ {persona:"20区ユロージヴィ 隊長",skill:"犯人はあなただな！",notes:["自身の振動15未満のスキル威力+2と15以上の代替+3は未入力のため未加算。対象側の振動条件とは区別"]},
+ {persona:"南部リウ協会6課フィクサー ハンク",skill:"旋炎体脚",notes:["感情レベル2以上のマッチd値+1と4以上で代わりに適用するスキルd値+1は排他。感情レベル未入力のため未加算"]},
+ {persona:"ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU",skill:"絶望に笑みが零れ",notes:["的中時固定HPダメージ+7は貫く剣状態のときだけ。SAN50%以上／未満による状態分岐を推定せず、別状態入力で指定"]},
+ {persona:"マッチロック工房代表 エーゲ",skill:"心臓破りの一撃",notes:["対象が弱点以下でない場合の固定10と、弱点以下の場合の代替25は排他。耐性未指定時はどちらも未加算"]},
+ {persona:"東部シ協会3課フィクサー",skill:"閃弓",notes:["目標照準ごとのダメージ+4（最大16）とクリティカル+4（最大16）。照準4ではクリティカル+44に置換。矢-死／呼吸由来の威力・d値は資源未計算のため未加算"]},
+ {persona:"ロボトミーE.G.O:涙で研ぎ澄まされた剣",skill:"色褪せた信条",notes:["守る剣状態のマッチ威力+1のみを同状態選択時に適用。貫く剣状態の再使用は命中後処理のためEVに加算しない"]},
+ {persona:"ロボトミーE.G.O:涙で研ぎ澄まされた剣",skill:"アルカナ・ピアース",notes:["守る剣状態のマッチ威力+2と貫く剣状態のd数-1は排他。選択した状態の候補だけを反映"]}
 ];
 function manualAuditNotes(r){
  const hit=MANUAL_AUDIT_NOTES.find(x=>x.persona===r.persona.name&&x.skill===r.skill.name);
  return hit?hit.notes:[];
 }
-function damageBreakdown(r){const d=flatDamage(r),rate=critRateValue(r),out=[];const per=[...new Set(d.flatDice.map(x=>Math.round(x*100)/100))];out.push("ダメージ量候補 "+per.map(x=>(x>=0?"+":"")+x).join("/")+" / ダイス");if(rate)out.push("クリティカル +2/ダイス"+(d.critDice.some(x=>x>0)?" + 明記分":""));out.push("ダメージEV(1体) +"+damageValue(r).toFixed(2));if(r.conditionalSkill)out.push("条件成立時に使用するスキル「"+r.conditionalSkill.name+"」ダメージEV +"+r.conditionalSkill.damageEV.toFixed(2));for(const note of manualAuditNotes(r))out.push("【目視監査】"+note);return out;}
+function damageBreakdown(r){const d=flatDamage(r),rate=critRateValue(r),out=[];const per=[...new Set(d.flatDice.map(x=>Math.round(x*100)/100))];out.push("ダメージ量候補 "+per.map(x=>(x>=0?"+":"")+x).join("/")+" / ダイス");if(rate)out.push("クリティカル成功率 "+(rate*100).toFixed(1)+"%：成功時 +2/ダイス"+(d.critDice.some(x=>x>0)?" + 明記分":""));out.push("ダメージEV(1体) +"+damageValue(r).toFixed(2));if(r.conditionalSkill)out.push("条件成立時に使用するスキル「"+r.conditionalSkill.name+"」ダメージEV +"+r.conditionalSkill.damageEV.toFixed(2));for(const note of manualAuditNotes(r))out.push("【目視監査】"+note);return out;}
 function uniqueEffectText(u){
  const name=String(u?.name||"");
  const desc=String(u?.desc||"").replace(/数値/g,name||"数値")
@@ -879,6 +918,10 @@ function skillBonus(skill,persona=null){
    const nextDie=x.diceCount&&/次のダイス/.test(String(x.context||""));
    const targets=x.scope==="all"?(nextDie?[Math.min(i+1,dice.length-1)]:[i]):x.targets;
    const candidate={...x,targets};
+   if(persona?.name==="南部シ協会4課部長 アニス"&&skill?.name==="決死の境界線"&&candidate.label==="スキル威力"&&candidate.source==="威力+45"&&/ダイスの値が4ならダイス/.test(String(candidate.context||""))){
+    candidate.label="ダイス威力";
+    candidate.conditionCategories=["stats"];
+   }
    candidates.push(candidate);
    if(!candidate.excludedRecipient&&!candidate.conditional&&!candidate.unresolved&&Number.isFinite(candidate.value))for(const target of targets)if(target>=0&&target<perDie.length)perDie[target]+=candidate.value;
    reasons.push(`ダイス${i+1}: ${formatModifierReason(candidate)}`);
@@ -941,6 +984,68 @@ function deferredSkillBonus(persona,skill){
 function normalizeDbPersona(p,kind,source){
  return {name:p.name||"名称不明",kind,source,rank:p.rank||"",affiliation:p.affiliation||affiliationFromName(p.name),team:p.team||teamFromName(p.name),bullets:p.bullets??null,pages:[],passive_name:p.passive_name||"",passive_cond:p.passive_cond||"",passive_effect:[p.passive_effect,p.passive_always].filter(Boolean).join("\n"),passive_cond:p.passive_cond||"",unique_buffs:p.unique_buffs||[],skills:normalizeSkillSet(p.skills||[]),raw:p};
 }
+function annotateManualAuditRecord(r){
+ const coreRyu="ロボトミーE.G.O:涙で研ぎ澄まされた剣";
+ const all=[...(r.passCandidates||[]),...(r.effectCandidates||[])];
+ if(r.persona?.name===coreRyu){
+  r.manualStateScenario=r.manualStateScenario||"protect";
+  for(const x of all){
+   const context=String(x.context||"");
+   if((r.skill.name==="色褪せた信条"||r.skill.name==="アルカナ・ピアース")&&/マッチ威力/.test(String(x.label||""))&&/守る剣/.test(context))x.manualStateChoice="protect";
+   if(r.skill.name==="アルカナ・ピアース"&&x.diceCount&&/貫く剣/.test(context))x.manualStateChoice="pierce";
+  }
+  r.effectReasons=r.effectCandidates.map((x,i)=>{
+   const reason=r.effectReasons[i]||formatModifierReason(x);
+   const marker=x.manualStateChoice==="protect"?"【守る剣限定】 ":x.manualStateChoice==="pierce"?"【貫く剣限定】 ":"";
+   return marker+reason;
+  });
+ }
+ if(r.persona?.name==="ロボトミーE.G.O::提灯 エシュカ"&&r.skill.name==="強迫性猛襲捕食")r.manualMentalStateScenario=r.manualMentalStateScenario||"normal";
+ if(r.persona?.name==="ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU"&&r.skill.name==="絶望に笑みが零れ")r.manualAppendixRyuStateScenario=r.manualAppendixRyuStateScenario||"unknown";
+ if(r.persona?.name==="マッチロック工房代表 エーゲ"&&r.skill.name==="心臓破りの一撃")r.manualTargetResistanceScenario=r.manualTargetResistanceScenario||"unknown";
+ if(r.persona?.name==="東部シ協会3課フィクサー"&&r.skill.name==="閃弓"){
+  r.manualEastShiAimCount=Number.isFinite(r.manualEastShiAimCount)?r.manualEastShiAimCount:0;
+  let aim=all.find(x=>x.label==="d値"&&/目標照準/.test(String(x.context||"")+" "+String(x.source||"")));
+  if(!aim){
+   const n=r.dieRows.length||1;
+   aim={label:"d値",value:0,scope:"all",targets:Array.from({length:n},(_,i)=>i),diceValue:true,diceCount:false,conditional:true,afterResolution:false,conditionCategories:["resource"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:false,source:"目標照準1ごとにスキルd値+1（最大4）",context:"目標照準1ごとにスキルd値+1（最大4）",origin:"目視監査・目標照準"};
+   r.effectCandidates.push(aim);
+   r.effectReasons.push("目標照準: d値 +0～4 / 入力した目標照準数に応じて全ダイスに適用");
+  }
+  aim.manualEastShiAim=true;aim.value=0;aim.unresolved=false;aim.conditional=true;aim.manualNotApplied=false;
+ }
+ const rules=[
+  {persona:"W社3級整理要員B",skill:"空間切断",reason:"充電7～14の+3と15以上の代替+4は排他。充電数未入力のため未加算",test:h=>/充電/.test(h)},
+  {persona:"W社3級整理要員C",skill:"次元の狭間",reason:"充電15未満の+1と15以上の代替+2は排他。充電数未入力のため未加算",test:h=>/充電/.test(h)},
+  {persona:"20区ユロージヴィ団長 モモ",skill:"あなたが犯人だね！",reason:"自身の振動分岐は未入力。対象の振動を参照するマッチ威力条件は残す",test:h=>/(?:自分|自身)の振動/.test(h)},
+  {persona:"20区ユロージヴィ 隊長",skill:"犯人はあなただな！",reason:"自身の振動分岐は未入力。対象の振動を参照するマッチ威力条件は残す",test:h=>/(?:自分|自身)の振動/.test(h)},
+  {persona:"南部リウ協会6課フィクサー ハンク",skill:"旋炎体脚",reason:"感情レベル分岐は未入力のため未加算",test:h=>/感情レベル/.test(h)},
+  {persona:"東部シ協会3課フィクサー",skill:"閃弓",reason:"矢-死／呼吸由来のスキル威力・d値は資源未入力のため未加算",test:h=>/呼吸|矢[-−]死/.test(h)}
+ ];
+ for(const rule of rules){
+  if(r.persona?.name!==rule.persona||r.skill?.name!==rule.skill)continue;
+  for(const x of all){
+   const hay=String(x.source||"")+" "+String(x.context||"");
+   if(!rule.test(hay))continue;
+   x.manualNotApplied=true;x.manualNotAppliedReason=rule.reason;
+  }
+ }
+ if(r.persona?.name==="南部シ協会4課部長 アニス"&&r.skill.name==="決死の境界線"){
+  for(const x of r.passCandidates||[]){
+   if(x.origin==="別冊パッシブ"&&/クイックが4以上なら/.test(String(x.context||""))){
+    x.manualNotApplied=true;x.manualNotAppliedReason="供給されるクイック数を確定できないため未加算";
+   }
+  }
+ }
+ for(const field of ["passCandidates","effectCandidates"]){
+  const key=field==="passCandidates"?"passReasons":"effectReasons";
+  r[key]=(r[field]||[]).map((x,i)=>{
+   const base=r[key][i]||formatModifierReason(x);
+   if(x.manualNotApplied)return "【未計算・未加算】 "+base+" / "+(x.manualNotAppliedReason||"必要な条件が未入力");
+   return base;
+  });
+ }
+}
 function addPersona(p){
  const skillset=(p.skills||[]).filter(s=>(s.dice||[]).length);
  for(const skill of skillset){
@@ -970,6 +1075,7 @@ function addPersona(p){
  // 反対側のマッチ威力候補はマッチEVから除外し、ダメージEVは offset で維持する。
  for(const r of records){
   if(r.persona!==p)continue;
+  annotateManualAuditRecord(r);
   const passive=String(r.persona?.passive_effect||"").replace(/\s/g,"");
   const skill=String(r.skill?.effect||"").replace(/\s/g,"");
   const dice=(r.skill?.dice||[]).map(d=>String(d.effect||"").replace(/\s/g,"")).join("");
@@ -1103,10 +1209,11 @@ function targetConditionMatches(item,query){
  const aliases=/血鬼|血袋/.test(value)?["牙狩の血鬼","血鬼","血袋"]:[];
  return aliases.some(alias=>alias.toLocaleLowerCase("ja").includes(query)||query.includes(alias.toLocaleLowerCase("ja")));
 }
-function conditionModifierEnabled(x,requireMaster=true){
+function conditionModifierEnabled(x,requireMaster=true,manualState="protect"){
  const targetFilter=String($("targetConditionFilter")?.value||"").trim().toLocaleLowerCase("ja");
  const targetMatches=!targetFilter||(x.targetConditions||[]).some(item=>targetConditionMatches(item,targetFilter));
- return (!requireMaster||!!$("includeConditional")?.checked)&&!x.afterResolution&&!x.excludedRecipient&&!x.recipientUnresolved&&(Number.isFinite(x.value)||candidateValue(x)>0)&&targetMatches&&
+ const stateMatches=!x.manualStateChoice||x.manualStateChoice===manualState;
+ return (!requireMaster||!!$("includeConditional")?.checked)&&!x.manualNotApplied&&stateMatches&&!x.afterResolution&&!x.excludedRecipient&&!x.recipientUnresolved&&(Number.isFinite(x.value)||candidateValue(x)>0)&&targetMatches&&
   (x.conditionCategories||["other"]).every(k=>$(CONDITION_FILTER_IDS[k]||"condOther")?.checked??true);
 }
 function conditionalPerDie(r,index,mode="selected",source="both"){
@@ -1118,10 +1225,11 @@ function conditionalPerDie(r,index,mode="selected",source="both"){
  for(const [field,toggle] of sources){
   if(mode==="selected"&&!$(toggle).checked)continue;
   for(const x of (r[field]||[])){
-   if(!x.conditional||!conditionModifierEnabled(x,mode!=="potential"))continue;
+   if(!x.conditional||!conditionModifierEnabled(x,mode!=="potential",r.manualStateScenario||"protect"))continue;
    if((x.targets||[]).includes(index)){
-    if(x.diceCount){const v=candidateValue(x),roll=String(r.dieRows[index]?.roll||"");const sub=roll.match(/-(\d*)d(\d+)/i),add=roll.match(/(\d*)d(\d+)/i);if(sub)total+=-v*(Number(sub[2])+1)/2;else if(add)total+=v*(Number(add[2])+1)/2;else total+=v*avgDie/Math.max(1,r.dieRows.length);}
-    else total+=candidateValue(x);
+    const v=x.manualEastShiAim?Math.max(0,Math.min(4,Math.floor(Number(r.manualEastShiAimCount)||0))):candidateValue(x);
+    if(x.diceCount){const roll=String(r.dieRows[index]?.roll||"");const sub=roll.match(/-(\d*)d(\d+)/i),add=roll.match(/(\d*)d(\d+)/i);if(sub)total+=-v*(Number(sub[2])+1)/2;else if(add)total+=v*(Number(add[2])+1)/2;else total+=v*avgDie/Math.max(1,r.dieRows.length);}
+    else total+=v;
    }
   }
  }
@@ -1137,8 +1245,8 @@ function targetConditionalStats(rows){
       for(const x of (r[field]||[])){
         if(!x.conditional||!candidateValue(x)||!(x.conditionCategories||[]).some(k=>String(k).startsWith("target")))continue;
         const hits=(x.targets||[]).length;
-        if(conditionModifierEnabled(x,false))cand+=candidateValue(x)*hits;
-        if($(toggle).checked&&conditionModifierEnabled(x,true))applied+=candidateValue(x)*hits;
+        if(conditionModifierEnabled(x,false,r.manualStateScenario||"protect"))cand+=candidateValue(x)*hits;
+        if($(toggle).checked&&conditionModifierEnabled(x,true,r.manualStateScenario||"protect"))applied+=candidateValue(x)*hits;
       }
     }
   }
@@ -1147,7 +1255,7 @@ function targetConditionalStats(rows){
 function friendFoe(r){const all=[r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>String(b.desc||""))].join(" ");return /敵味方識別不可/.test(all);}
 function aoeLabel(r){const t=String(r.skill?.effect||"").replace(/\n/g,"");const kind=/広域乱射/.test(t)?"広域乱射":/広域指定人数|広域：対象/.test(t)?"広域指定":/\[広域\]|広域に変化/.test(t)?"広域":r.skill?.aoe?"広域":"";const n=String(r.skill?.aoe||"").trim();return kind?(n&&!n.includes(kind)?kind+" "+n:kind):n;}
 const critCache=new Map();
-function critRateValue(r){const all=[r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>String(b.name)+" "+String(b.desc||""))].join(" ");const hit=critCache.get(all);if(hit!==undefined)return hit;const v=(/呼吸/.test(all)||/クリティカル/.test(all))?1:0;critCache.set(all,v);return v;}
+function critRateValue(){const value=Number($("critRate")?.value);return Number.isFinite(value)?Math.max(0,Math.min(100,value))/100:0;}
 function targetCountValue(){return 1;}
 const flatCache=new WeakMap();
 function roundDie(x){return Math.round(x);}
@@ -1185,12 +1293,53 @@ function scopeSlotText(text,skill){
   }
   return lines.filter((_,i)=>keep.has(i)).join("\n");
 }
-function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(cached)return cached;
+function flatDamage(r){
+ const manualCoreRyuStateSensitive=r.persona?.name==="ロボトミーE.G.O:涙で研ぎ澄まされた剣"&&r.skill?.name==="悲痛の宿る剣";
+ const manualEshkaStateSensitive=r.persona?.name==="ロボトミーE.G.O::提灯 エシュカ"&&r.skill?.name==="強迫性猛襲捕食";
+ const manualAppendixRyuStateSensitive=r.persona?.name==="ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU"&&r.skill?.name==="絶望に笑みが零れ";
+ const manualMatchlockResistanceSensitive=r.persona?.name==="マッチロック工房代表 エーゲ"&&r.skill?.name==="心臓破りの一撃";
+ const manualEastShiAimSensitive=r.persona?.name==="東部シ協会3課フィクサー"&&r.skill?.name==="閃弓";
+ const manualFlameFuelSensitive=r.persona?.name==="炎拳事務所フィクサー"&&r.skill?.name==="焼き尽くす";
+ const manualWCorpBHitSensitive=r.persona?.name==="W社3級整理要員B"&&r.skill?.name==="空間切断";
+ const selectedManualState=String(r.manualStateScenario||"protect");
+ const selectedMentalState=String(r.manualMentalStateScenario||"normal");
+ const selectedAppendixRyuState=String(r.manualAppendixRyuStateScenario||"unknown");
+ const selectedResistance=String(r.manualTargetResistanceScenario||"unknown");
+ const selectedAim=Math.max(0,Math.min(4,Math.floor(Number(r.manualEastShiAimCount)||0)));
+ const stateSensitive=manualCoreRyuStateSensitive||manualEshkaStateSensitive||manualAppendixRyuStateSensitive||manualMatchlockResistanceSensitive||manualEastShiAimSensitive;
+ const cacheKey=r.skill,cached=stateSensitive?null:flatCache.get(cacheKey);if(cached)return cached;
   const norm=t=>String(t||"").replace(/([^\d\s])\n(?=[^\d\s])/g,"$1");
-  const skillText=norm(r.skill?.effect),dieTexts=(r.skill?.dice||[]).map(d=>norm(d.effect));
+  let skillText=norm(r.skill?.effect);
+  if(manualEshkaStateSensitive){
+   const branch=/自分が士気低下状態なら脆弱3を得てダメージ量\+2。混乱状態ならさらに脆弱2を得てダメージ量\+2/;
+   if(!branch.test(skillText))throw new Error("Eshka S4 source text changed; manual state branch requires re-review");
+   const replacement=selectedMentalState==="normal"?"":selectedMentalState==="morale"?"ダメージ量+2":selectedMentalState==="confused"?"ダメージ量+4":null;
+   if(replacement===null)throw new Error("Eshka mental-state selection is invalid");
+   skillText=skillText.replace(branch,replacement);
+  }
+  if(manualFlameFuelSensitive){
+   const branch=/12区産燃料を消費するとき、ダメージ量\+1。過熱燃料状態なら代わりにダメージ量\+3/;
+   if(!branch.test(skillText))throw new Error("Flame Fist fuel wording changed; manual review required");
+   skillText=skillText.replace(branch,"");
+  }
+  if(manualEastShiAimSensitive){
+   const damageBranch=/目標照準1ごとにダメージ量\+4（最大16）/;
+   const critBranch=/目標照準1ごとにクリティカルダメージ量\+4（最大16）目標照準が4なら代わりにクリティカルダメージ量\+44/;
+   if(!damageBranch.test(skillText)||!critBranch.test(skillText))throw new Error("East Shi aim wording changed; manual review required");
+   skillText=skillText.replace(damageBranch,"").replace(critBranch,"");
+  }
+  let dieTexts=(r.skill?.dice||[]).map(d=>norm(d.effect));
+  if(manualAppendixRyuStateSensitive&&selectedAppendixRyuState!=="pierce")dieTexts=dieTexts.map(t=>t.replace(/自分が貫く剣状態なら対象に7の固定HPダメージを与える/g,""));
+  if(manualMatchlockResistanceSensitive){
+   const branch=/的中時、固定ダメージ10を与える。対象が弱点以下の耐性なら代わりに固定ダメージ25を与える/;
+   if(!dieTexts.some(t=>branch.test(t)))throw new Error("Matchlock resistance wording changed; manual review required");
+   const replacement=selectedResistance==="normal"?"的中時、固定ダメージ10を与える":selectedResistance==="weak"?"的中時、固定ダメージ25を与える":"";
+   dieTexts=dieTexts.map(t=>t.replace(branch,replacement));
+  }
+  if(manualWCorpBHitSensitive)dieTexts=dieTexts.map(t=>t.replace(/過半数的中時、最終ダイスのダメージ量\+2/g,""));
   const buffs=r.persona?.unique_buffs||[];
   const other=[norm(r.persona?.passive_effect),...buffs.filter(b=>b.name!=="武器").map(b=>norm(scopeSlotText(b.desc,r.skill)))];
-  const dmgRe=/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g,critRe=/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g,fixedRe=/固定(?:HP)?ダメ[ー―]?ジ\s*(\d+)/g;const one=(re,t)=>{const m=String(t).match(new RegExp(re.source));return m?Number(m[1]):0;};const times=(t,m)=>{const x=t.slice(m.index+m[0].length).match(/^\s*を\s*(\d+)\s*回/);return x?Number(x[1]):1;};const dealt=(t,i,len)=>{const near=t.slice(i,i+len+30);if(/を受け|軽減|無効|防ぐ|耐える/.test(near))return false;if(/自分(?:自身)?に[^。]{0,10}固定|固定[^。]{0,10}自分(?:自身)?に/.test(t.slice(Math.max(0,i-20),i+len+30)))return false;if(/与え/.test(near))return true;const clause=t.slice(Math.max(0,i-50),i+len+30);return /的中時|対象に/.test(clause);};
+  const dmgRe=/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g,critRe=/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g,fixedRe=/固定(?:HP)?ダメ[ー―]?ジ\s*(\d+)/g;const one=(re,t)=>{const m=String(t).match(new RegExp(re.source));return m?Number(m[1]):0;};const times=(t,m)=>{const x=t.slice(m.index+m[0].length).match(/^\s*を\s*(\d+)\s*回/);return x?Number(x[1]):1;};const dealt=(t,i,len)=>{const near=t.slice(i,i+len+30),clause=t.slice(Math.max(0,i-50),i+len+30);if(manualCoreRyuStateSensitive&&/自分が貫く剣状態なら/.test(clause))return selectedManualState==="pierce";if(manualAppendixRyuStateSensitive&&/自分が貫く剣状態なら/.test(clause))return selectedAppendixRyuState==="pierce";if(/を受け|軽減|無効|防ぐ|耐える/.test(near))return false;if(/自分(?:自身)?に[^。]{0,10}固定|固定[^。]{0,10}自分(?:自身)?に/.test(clause))return false;if(/与え/.test(near))return true;return /的中時|対象に/.test(clause);};
   let common=0,critCommon=0;
   const passive=norm(r.persona?.passive_effect);
   const capped=(raw)=>{const t=raw.replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(critRe,"").replace(/次のR[にて][^。]{0,40}味方[^。]{0,40}ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,10}を付与/g,"").replace(/次のRに[^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[%％]/g,"").replace(/被ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/(?:受ける|から受ける)\s*ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/クリティカル成功時[^。]{0,40}味方[^。]{0,20}ダメージ量\s*(?:\+|＋)\s*\d+/g,"").replace(/マッチ勝利時[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+/g,"");let v=0;for(const m of t.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[2])-Number(m[1]))/2;for(const m of t.matchAll(dmgRe)){if(/対象数\d+名ごとに\s*$/.test(t.slice(Math.max(0,m.index-25),m.index)))continue;v+=Number(m[1]);}for(const m of t.matchAll(new RegExp(dmgRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(fixedRe))if(dealt(t,m.index,m[0].length))v+=Number(m[1])*times(t,m);for(const m of t.matchAll(/(?<![\d~～〜])(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){if(!dealt(t,m.index,m[0].length))continue;const near=t.slice(m.index,m.index+m[0].length+30);const capm=near.match(/[（(]\s*最大\s*(\d+)\s*[）)]/);v+=(capm?Number(capm[1]):Number(m[1]))*times(t,m);}for(const m of t.matchAll(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g))if(dealt(t,m.index,m[0].length))v+=(Number(m[2])-Number(m[1]))/2*times(t,m);for(const m of t.matchAll(new RegExp(fixedRe.source+"\\s*[^。]{0,8}[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))if(dealt(t,m.index,m[0].length))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/ダメージ量\s*[-−]\s*(\d+)/g)){const c=t.slice(Math.max(0,m.index-30),m.index+m[0].length+30);if(/被ダメージ|与ダメージ|味方に攻撃|クリティカル失敗|マッチ敗北|複製品|サブターゲット|受ける|同じ攻撃属性の武器|それ以外の場合/.test(c))continue;v-=Number(m[1]);}for(const m of t.matchAll(/敵の数だけダメージ量\s*(?:\+|＋|増加)\s*(\d+)[^。]{0,12}最大\s*(\d+)/g))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/対象数\d+名ごとにダメージ量\s*(?:\+|＋)\s*(\d+)/g)){const cap=t.slice(m.index,m.index+m[0].length+20).match(/最大\s*(\d+)/);v+=cap?Number(cap[1]):Number(m[1]);}
@@ -1281,15 +1430,21 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
       flatDice[i]+=Number(capMatch[1])*mult;
     }
   });
-  const out={flat:common,flatDice,critDice};flatCache.set(cacheKey,out);return out;
+  if(manualEastShiAimSensitive&&n){
+   const critAimBonus=selectedAim===4?44:selectedAim*4;
+   for(let i=0;i<n;i++){flatDice[i]+=selectedAim*4;critDice[i]+=critAimBonus;}
+  }
+  const out={flat:common,flatDice,critDice};if(!stateSensitive)flatCache.set(cacheKey,out);return out;
 }
 function matchPowerPerDie(r,index){
  let total=0;
  for(const [field,toggle] of [["passCandidates","includePassive"],["effectCandidates","includeEffect"]]){
   if(!$(toggle).checked)continue;
   for(const x of (r[field]||[])){
-   if(!/マッチ威力/.test(String(x.label||""))||x.excludedRecipient||!(x.targets||[]).includes(index))continue;
-   if(x.conditional){if(conditionModifierEnabled(x))total+=candidateValue(x);}
+   if(!/マッチ威力/.test(String(x.label||""))||x.excludedRecipient||x.manualNotApplied||!(x.targets||[]).includes(index))continue;
+   const state=r.manualStateScenario||"protect";
+   if(x.manualStateChoice&&x.manualStateChoice!==state)continue;
+   if(x.conditional){if(conditionModifierEnabled(x,true,state))total+=candidateValue(x);}
    else if(!x.unresolved&&Number.isFinite(x.value))total+=x.value;
   }
  }
@@ -1342,7 +1497,7 @@ function updateSortHeaders(){
  });
 }
 function filterKey(){
- return ["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther","condDeferred"].map(id=>$(id).type==="checkbox"?$(id).checked:$(id).value).join("|")+"|column:"+customSortColumn+"|direction:"+customSortDirection+"|view:"+(typeof viewMode==="string"?viewMode:"match")+"|crit:"+$("critRate")?.value+"|targets:"+$("targetCount")?.value;
+ return ["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther","condDeferred","critRate","ryuStateScenario","mentalStateScenario","appendixRyuStateScenario","matchlockResistanceScenario","eastShiAimCount"].map(id=>$(id).type==="checkbox"?$(id).checked:$(id).value).join("|")+"|column:"+customSortColumn+"|direction:"+customSortDirection+"|view:"+(typeof viewMode==="string"?viewMode:"match")+"|crit:"+$("critRate")?.value+"|targets:"+$("targetCount")?.value;
 }
 function filteredRecords(){
  const key=filterKey();if(resultCache&&resultCacheKey===key)return resultCache;
@@ -1404,7 +1559,27 @@ function exportCsv(){
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="limbus-tactical-skill-ev.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 let inputTimer=null;
-["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther","condDeferred"].forEach(id=>$(id).addEventListener("input",()=>{
+["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther","condDeferred","critRate","ryuStateScenario","mentalStateScenario","appendixRyuStateScenario","matchlockResistanceScenario","eastShiAimCount"].forEach(id=>$(id).addEventListener("input",()=>{
+  if(id==="ryuStateScenario"){
+   const chosen=String($("ryuStateScenario")?.value||"protect");
+   for(const r of records)if(r.persona?.name==="ロボトミーE.G.O:涙で研ぎ澄まされた剣")r.manualStateScenario=chosen;
+  }
+  if(id==="mentalStateScenario"){
+   const chosen=String($("mentalStateScenario")?.value||"normal");
+   for(const r of records)if(r.persona?.name==="ロボトミーE.G.O::提灯 エシュカ"&&r.skill?.name==="強迫性猛襲捕食")r.manualMentalStateScenario=chosen;
+  }
+  if(id==="appendixRyuStateScenario"){
+   const chosen=String($("appendixRyuStateScenario")?.value||"unknown");
+   for(const r of records)if(r.persona?.name==="ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU"&&r.skill?.name==="絶望に笑みが零れ")r.manualAppendixRyuStateScenario=chosen;
+  }
+  if(id==="matchlockResistanceScenario"){
+   const chosen=String($("matchlockResistanceScenario")?.value||"unknown");
+   for(const r of records)if(r.persona?.name==="マッチロック工房代表 エーゲ"&&r.skill?.name==="心臓破りの一撃")r.manualTargetResistanceScenario=chosen;
+  }
+  if(id==="eastShiAimCount"){
+   const chosen=Math.max(0,Math.min(4,Math.floor(Number($("eastShiAimCount")?.value)||0)));
+   for(const r of records)if(r.persona?.name==="東部シ協会3課フィクサー"&&r.skill?.name==="閃弓")r.manualEastShiAimCount=chosen;
+  }
   if(id==="q"||id==="targetConditionFilter"||id==="resourceSupportPassiveNames"){
    if(typeof clearTimeout==="function")clearTimeout(inputTimer);
    inputTimer=setTimeout(()=>{currentPage=1;resultCache=null;render();},120);
