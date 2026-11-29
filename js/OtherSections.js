@@ -8128,12 +8128,15 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
     if (formulas.some((other) => other.id !== formula.id && String(other.name || "").trim() === name)) return "同じ名前のカスタム式があります。名前を分けてください。";
     const withoutVariables = expr.replace(/\{[^{}]+\}/g, "");
     if (/[{}]/.test(withoutVariables)) return "変数は {項目名} の形で囲んでください。";
+    const arithmetic = withoutVariables.replace(/(?:floor|int|trunc|truncate|切り捨て|切捨)\s*/gi, "");
+    if (/[^0-9+\-*/().\s]/.test(arithmetic)) return "数値・{項目名}・四則演算・括弧で式を作ってください。";
     let depth = 0;
-    for (const char of withoutVariables) {
+    for (const char of arithmetic) {
       if (char === "(") depth++;
       if (char === ")" && --depth < 0) return "括弧の対応を確認してください。";
     }
     if (depth !== 0) return "括弧の対応を確認してください。";
+    if (/[+\-*/]$/.test(arithmetic.trim())) return "式の末尾に演算子があります。続きの項目を入力してください。";
     return "";
   };
   const appendFormulaToken = (formula, label) => {
@@ -8218,10 +8221,10 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
       ),
       h("details", { className: "formula-reference-disclosure" },
         h("summary", null, "参照項目を式へ追加"),
-        h("p", null, "項目を選ぶと、式の末尾へ {項目名} を加算項として挿入します。必要に応じて演算子を編集してください。"),
+        h("p", null, "項目を選ぶと、式の末尾へ {項目名} を挿入します。必要に応じて演算子を編集してください。"),
         h("div", { className: "formula-reference-list" },
           formulaReferenceLabels.length
-            ? formulaReferenceLabels.map((label) => h("button", { key: label, type: "button", className: "formula-reference-chip", onClick: () => appendFormulaToken(formula, label) }, `+${label}`))
+            ? formulaReferenceLabels.map((label) => h("button", { key: label, type: "button", className: "formula-reference-chip", onClick: () => appendFormulaToken(formula, label) }, `{${label}}`))
             : h("span", { className: "formula-reference-empty" }, "参照できる項目がありません")
         )
       )
@@ -8245,7 +8248,7 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
     ),
     h("div", { className: "formula-scope-note" },
       h("strong", null, "保存範囲"),
-      h("p", null, "カスタム代入式は現在の人格ごとに保存されます。組込式の上書き・非表示は、このキャラクター全体に適用されます。入力内容は自動保存されます。")
+      h("p", null, "カスタム代入式は装備中の人格のビルドに保存されます。組込式の上書き・非表示は、このキャラクター全体に適用されます。入力内容は自動保存されます。")
     ),
     h("section", { className: "formula-editor-section", "aria-labelledby": "formula-builtin-heading" },
       h("div", { className: "formula-editor-section-head" },
