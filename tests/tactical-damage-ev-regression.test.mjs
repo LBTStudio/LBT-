@@ -632,7 +632,7 @@ test("a per-N consumption bonus uses the stated consumption cap", () => {
   assert.ok(consumption, "the per-5 tear consumption candidate is detected");
   assert.equal(A.candidateValue(consumption), 4, "20 is the maximum possible spend, giving an upper bound of +4");
   assert.equal(consumption.unresolved, true, "the maximum spend does not prove that 20 deep tears are consumed");
-  assert.match(A.formatModifierReason(consumption), /上限候補 \\+4 \\/ 実効値未確定/);
+  assert.ok(A.formatModifierReason(consumption).includes("上限候補 +4 / 実効値未確定"));
   assert.equal(A.conditionalPerDie(r, 0), 7, "3 from 沈潜 plus 4 from consumption");
 
   const bloodMeal = A.records.find(x => x.persona.name === "ラ・マンチャランド第二区画血鬼 クロム" && x.skill.name === "耐え難きに耐え");
@@ -641,7 +641,7 @@ test("a per-N consumption bonus uses the stated consumption cap", () => {
   assert.ok(bloodMealConsumption, "the blood-meal per-25 consumption formula is detected");
   assert.equal(bloodMealConsumption.value, 2, "maximum 50 consumed / 25 = +2 even when the source omits まで");
   assert.equal(bloodMealConsumption.unresolved, true, "the source states a maximum of 50, not a guaranteed consumption of 50");
-  assert.match(A.formatModifierReason(bloodMealConsumption), /上限候補 \\+2 \\/ 実効値未確定/);
+  assert.ok(A.formatModifierReason(bloodMealConsumption).includes("上限候補 +2 / 実効値未確定"));
   assert.equal(A.conditionalPerDie(bloodMeal, 0), 2, "the resolved +2 applies to each die");
 });
 
