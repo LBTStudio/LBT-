@@ -4655,9 +4655,8 @@ function appReducer(state, action) {
         });
       }
       const hist = [uniqKey, ...state.historyRecent.filter((k) => k !== uniqKey)].slice(0, 20);
-      // New Persona starts from factory defaults and its own source-derived statuses.
-      // Do not let custom ST rows, user-added default ST rows, or formulas from the
-      // previously equipped Persona leak into an identity with no saved build.
+      // 保存ビルドがない人格は、工場初期値とその人格自身の根拠から開始する。
+      // 前人格のカスタムST・既定ST・代入式を持ち込まない。
       const personaStatusEntries = collectSelfManagedStatusEntries(src);
       const personaDefaultStatuses = mergeDefaultSelfStatusEntries(getFactoryDefaultStatuses(), personaStatusEntries);
       const personaSelfStatusCandidates = detectSelfStatusCandidates(src, [
