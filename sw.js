@@ -21,11 +21,8 @@
 "use strict";
 
 /* ==== GENERATED (tools/sync-asset-versions.mjs) ==== */
-const CACHE_NAME = "lbt-601d6bfb";
+const CACHE_NAME = "lbt-5a15482c";
 const PRECACHE_URLS = [
-  "index.html",
-  "share.html",
-  "mobile-preview.html",
   "assets/b-type-ui-parity.css?v=eafe7886",
   "assets/b-type-workbench.css?v=e376f9b4",
   "assets/cloud-backup.css?v=e566fbbd",
@@ -60,13 +57,14 @@ const PRECACHE_URLS = [
   "data/gacha-theme-packs.json?v=8d4dced2",
   "data/items.json?v=b185394a",
   "data/special-items.json?v=aaa21cfb",
-  "js/App.js?v=2e605941",
+  "index.html",
+  "js/App.js?v=1defceca",
   "js/DataQuality.js?v=a8365c72",
   "js/InlineEffectGlossary.js?v=b6e306c8",
   "js/ItemCodex.js?v=3c394422",
   "js/LivePreview.js?v=69b4d6d2",
-  "js/OtherSections.js?v=e4b8447e",
-  "js/PersonaCodex.js?v=3fddf984",
+  "js/OtherSections.js?v=8aebe0d1",
+  "js/PersonaCodex.js?v=888964f4",
   "js/SkillDeck.js?v=f01e2426",
   "js/accounts-ui.js?v=e5adf26e",
   "js/cloud-backup.js?v=32acbafe",
@@ -95,6 +93,8 @@ const PRECACHE_URLS = [
   "js/share-viewer.js?v=dd2eec38",
   "js/state.js?v=759aadee",
   "js/ui.js?v=e66a7ae3",
+  "mobile-preview.html",
+  "share.html",
   "vendor/react-dom.min.js?v=35f4f974",
   "vendor/react.min.js?v=d949f1c3",
 ];
