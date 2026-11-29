@@ -71,6 +71,43 @@ test("CRC32: 既知ベクタと一致する（PNG の整合性検査の土台）
   assert.equal(P._internals.crc32(new Uint8Array(0)), 0);
 });
 
+test("描画: 40件の証明画像もモバイルCanvasの寸法・画素数上限内に収める", () => {
+  const noop = () => {};
+  const ctx = {
+    scale: noop,
+    fillRect: noop,
+    fillText: noop,
+    measureText: (value) => ({ width: String(value).length * 8 }),
+    beginPath: noop,
+    roundRect: noop,
+    fill: noop,
+    stroke: noop
+  };
+  const canvas = {
+    width: 0,
+    height: 0,
+    getContext: () => ctx
+  };
+  const records = Array.from({ length: 40 }, (_, index) => ({
+    kind: "ego",
+    item: { name: `テストE.G.O ${index + 1}`, rank: "HE", no: index + 1 },
+    cost: { lp: 1 }
+  }));
+  const result = P.drawProofCard(canvas, {
+    batch: { kind: "ego", records, commit: "commit", batchHash: "batch-hash" },
+    assessment: { state: "unverified", reasons: ["モバイルCanvas上限テスト"] },
+    chain: null,
+    generatedAt: Date.now(),
+    url: "https://example.test/"
+  });
+
+  assert.ok(canvas.width <= P._internals.maxCanvasSide);
+  assert.ok(canvas.height <= P._internals.maxCanvasSide);
+  assert.ok(canvas.width * canvas.height <= P._internals.maxCanvasPixels);
+  assert.ok(result.scale < 2, "最大件数では必要な場合にだけ倍率を下げる");
+  assert.ok(result.scale > 1, "40件でも文字を読みやすい解像度を保つ");
+});
+
 /* --- 埋め込みと抽出 ----------------------------------------------------- */
 
 test("埋め込み: 日本語を含む検証データを PNG から取り出せる", () => {
