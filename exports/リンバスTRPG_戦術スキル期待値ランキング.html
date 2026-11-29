@@ -553,6 +553,10 @@ function modifierRecipient(before,after,persona){
   return {scope:"affiliation",affiliation:required,applies:!!own&&(own===required||own.startsWith(required))};
  }
  if(/(?:自分|自身|本人)を含む/.test(activeSource))return {scope:"self",applies:true};
+ // Randomly selected ally/persona who owns or uses the modified skill is not a guaranteed self-recipient.
+ // Example: 「ランダムなR社人格の味方1名の充電を獲得/消費するスキルの最終ダイス威力+1」.
+ const randomAllySkill=activeSource.match(/(?:ランダムな|抽選(?:された)?|優先して|優先的に)[^、。\n]{0,40}味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人|[一二三四五六七八九]+名|[一二三四五六七八九]+人)?の[^、。\n]{0,24}(?:スキル|ダイス)/);
+ if(randomAllySkill)return {scope:"allySelection",applies:true,unresolved:true};
  const grantRecipientMatch=activeSource.match(/((?:(?:両隣|前方|後方|ランダムな|優先して|優先的に|最も[^、。]{0,20}?)の?)?味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人|[一二三四五六七八九]+名|[一二三四五六七八九]+人)?に)[^、。]{0,24}$/);
  const grantRemainder=grantRecipientMatch?activeSource.slice(grantRecipientMatch.index+grantRecipientMatch[1].length):"";
  const grantSuperseded=/\n[ \t　]*(?:戦闘開始時|R開始時|次のRに|次Rに|使用時|使用前|攻撃前|攻撃後|攻撃時|的中時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|敵討伐時|被攻撃時|相殺時|クリティカル)/.test(grantRemainder);
