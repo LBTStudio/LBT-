@@ -42,6 +42,7 @@ test("reviewed dice whitelist is scoped and does not inflate every skill", () =>
   assert.equal(api.damageValue(r), 72, "zero critical probability excludes the critical-only component and unrelated d値 clauses");
   api.element("critRate").value = "100";
   assert.equal(api.damageValue(r), 85, "explicit 100% reproduces the former full-critical scenario without admitting unrelated d値 clauses");
+  api.element("critRate").value = "0"; // 次の独立ケースへクリティカル前提を持ち越さない。
   const aedd = find("LCE E.G.O::AEDD", "とぐろを巻く");
   assert.equal(api.damageValue(aedd), 16, "resource-dependent d値 must stay out of EV");
 });
