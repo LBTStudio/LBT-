@@ -8129,19 +8129,19 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
     const withoutVariables = expr.replace(/\{[^{}]+\}/g, "1");
     if (/[{}]/.test(withoutVariables)) return "変数は {項目名} の形で囲んでください。";
     const arithmetic = withoutVariables.replace(/(?:truncate|trunc|floor|int|切り捨て|切捨)\s*/gi, "");
-    if (/[^0-9+\-*/().\s]/.test(arithmetic)) return "数値・{項目名}・四則演算・括弧で式を作ってください。";
+    if (/[^0-9+\-*\/().\s]/.test(arithmetic)) return "数値・{項目名}・四則演算・括弧で式を作ってください。";
     let depth = 0;
     for (const char of arithmetic) {
       if (char === "(") depth++;
       if (char === ")" && --depth < 0) return "括弧の対応を確認してください。";
     }
     if (depth !== 0) return "括弧の対応を確認してください。";
-    if (/[+\-*/]$/.test(arithmetic.trim())) return "式の末尾に演算子があります。続きの項目を入力してください。";
+    if (/[+\-*\/]$/.test(arithmetic.trim())) return "式の末尾に演算子があります。続きの項目を入力してください。";
     return "";
   };
   const appendFormulaToken = (formula, label) => {
     const current = String(formula.expr || "").trimEnd();
-    const separator = current && !/[+\-*/(]$/.test(current) ? "+" : "";
+    const separator = current && !/[+\-*\/(]$/.test(current) ? "+" : "";
     patchFml(formula.id, { expr: current + separator + `{${label}}` });
   };
   const builtinRow = (formula) => {
