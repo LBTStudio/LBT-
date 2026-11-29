@@ -1,13 +1,10 @@
-// IN PROGRESS — NOT A PASSING GATE.
-// 2,262候補中1,707件で原文／加工本文／原典コーパスが完全一致し、
-// 境界フラグは 0 / 0 / 0。残り555件は OCR 結合・段階表記・
-// 人格カード連結など本文加工では再現できない文脈。
-// recipientUnresolved 26 mismatches, unmatched 1009.
-// 未対応は deferred（次R）候補、複数人格が連結されたパッシブ、
-// 「自分以外の…味方の」形式の受益者、段階表記など。
+// IN PROGRESS — DIAGNOSTIC, NOT A PASSING GATE.
+// Candidate counts, context coverage, and boundary mismatches are emitted per run.
+// Zero mismatches applies only to candidates whose source context was reconstructed.
+// Unmatched candidates remain unverified; this report must not imply full audit completion.
 // Independent derivation of conditional gate boundary flags.
-// Uses only raw JSON text fields (via the normalized record objects) and the
-// candidate's source/context strings; the stored boundary flags are never read.
+// Uses raw JSON text fields, source/context strings, and provenance corpus;
+// stored boundary flags are compared only after deriving the expected flags.
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import vm from "node:vm";
 
