@@ -575,7 +575,7 @@ test("damage EV follows checkbox changes instead of returning a stale cache", ()
     createElement: () => ({ click() {} })
   };
   const ctx = { document }; vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,damageValue,dieDamage,matchPowerPerDie,conditionalPerDie};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,damageValue,dieDamage,dieMetric,matchPowerPerDie,matchOnlyDicePerDie,manualMatchDiceOffsetPerDie,conditionalPerDie};", ctx);
   const A = ctx.api;
   const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
   assert.equal(A.damageValue(fur), 202, "default 0% critical probability excludes all critical-only additions");
@@ -589,6 +589,16 @@ test("damage EV follows checkbox changes instead of returning a stale cache", ()
   assert.equal(fur.dieRows.reduce((sum, _, i) => sum + A.dieDamage(fur, i), 0), 208.5);
   assert.equal(A.conditionalPerDie(fur, 0), 3, "the d-value/d-count conversion has no supply, so only the two match-power bonuses remain");
   assert.equal(A.matchPowerPerDie(fur, 0), 3, "two match-power bonuses (+1 and +2) must not enter the damage EV");
+
+  const hank = A.records.find(r => r.persona.name === "南部リウ協会6課フィクサー ハンク" && r.skill.name === "旋炎体脚");
+  assert.ok(hank, "Hank's skill exists in the embedded supplement");
+  const baseEV = hank.dieRows.reduce((sum, die) => sum + die.base, 0);
+  for (let i = 0; i < hank.dieRows.length; i++) {
+    assert.equal(A.matchOnlyDicePerDie(hank, i), 1, "マッチd値+1 is part of the match comparison only");
+    assert.equal(A.manualMatchDiceOffsetPerDie(hank, i), 1, "the replaced match-only branch is removed from the selected EV");
+    assert.equal(A.dieMetric(hank, i).selected, hank.dieRows[i].base + 1, "at 感情レベル4+, only the replacement スキルd値+1 remains");
+  }
+  assert.equal(A.damageValue(hank), baseEV + hank.dieRows.length, "マッチd値 does not increase post-match damage; スキルd値 does");
 });
 
 test("a per-N consumption bonus uses the stated consumption cap", () => {
