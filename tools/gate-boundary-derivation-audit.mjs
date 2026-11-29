@@ -307,6 +307,12 @@ function derive(x,persona,skill){
 let checked=0,matched=0,structuralTransitions=0,manualRuleCandidates=0;
 const matchedByContextForm={local:0,localNormalized:0,helperWholePrefix:0,helperClausePrefix:0};
 const matchedByInputVariant={raw:0,kind:0,norm:0,joined:0,flat:0};
+const candidateGenerationSamples={kindMods:[],coexistingMatchPower:[],supplementMatchPower:[]};
+const boundaryMismatchesByGeneration={
+ kindMods:{afterResolution:0,excludedRecipient:0,recipientUnresolved:0},
+ coexistingMatchPower:{afterResolution:0,excludedRecipient:0,recipientUnresolved:0},
+ supplementMatchPower:{afterResolution:0,excludedRecipient:0,recipientUnresolved:0}
+};
 const structuralSamples=[],manualRuleSamples=[];
 const bad={afterResolution:[],excludedRecipient:[],recipientUnresolved:[],unmatched:[]};
 for(const r of A.records){
@@ -323,7 +329,7 @@ for(const r of A.records){
   }
   const d=derive(x,r.persona,r.skill);
   if(d.unmatchedReason){
-   const details={p:r.persona.name,s:r.skill.name,src:x.source,ctx:x.context||"",candidateOrigin:x.origin||null,candidateFlags:{afterResolution:!!x.afterResolution,excludedRecipient:!!x.excludedRecipient,recipientUnresolved:!!x.recipientUnresolved},conditionCategories:x.conditionCategories||[],reason:d.unmatchedReason,sourceHits:d.sourceHits};
+   const details={p:r.persona.name,s:r.skill.name,src:x.source,ctx:x.context||"",candidateOrigin:x.origin||null,candidateLabel:x.label||"",candidateValue:Number.isFinite(x.value)?x.value:null,candidateFlags:{afterResolution:!!x.afterResolution,excludedRecipient:!!x.excludedRecipient,recipientUnresolved:!!x.recipientUnresolved},conditionCategories:x.conditionCategories||[],reason:d.unmatchedReason,sourceHits:d.sourceHits};
    // These five candidates are explicit general-rule applications from the
    // terminology reference, not auto-generated local-context candidates.
    // Keep them visible in their own evidence bucket only when their source
@@ -339,8 +345,16 @@ for(const r of A.records){
   matched++;
   matchedByContextForm[d.contextForm]=(matchedByContextForm[d.contextForm]||0)+1;
   matchedByInputVariant[d.inputVariant]=(matchedByInputVariant[d.inputVariant]||0)+1;
+  const generator=d.contextForm==="helperWholePrefix"?"coexistingMatchPower"
+    :d.contextForm==="helperClausePrefix"?"supplementMatchPower":"kindMods";
+  if(candidateGenerationSamples[generator].length<6)candidateGenerationSamples[generator].push({
+   p:r.persona.name,s:r.skill.name,src:x.source,contextForm:d.contextForm,inputVariant:d.inputVariant
+  });
   for(const k of ["afterResolution","excludedRecipient","recipientUnresolved"]){
-   if(d[k]!==!!x[k])bad[k].push({p:r.persona.name,s:r.skill.name,src:x.source,stored:!!x[k],derived:d[k],ctx:norm(x.context).slice(0,90)});
+   if(d[k]!==!!x[k]){
+    boundaryMismatchesByGeneration[generator][k]++;
+    bad[k].push({p:r.persona.name,s:r.skill.name,src:x.source,stored:!!x[k],derived:d[k],generator,contextForm:d.contextForm,ctx:norm(x.context).slice(0,90)});
+   }
   }
  }
 }
@@ -351,6 +365,26 @@ for(const x of bad.unmatched){
  const key=x.candidateOrigin||"(origin missing)";
  unmatchedByOrigin[key]=(unmatchedByOrigin[key]||0)+1;
 }
-const out={checked,gateCandidates,matched,manualRuleCandidates,structuralTransitions,matchedByContextForm,matchedByInputVariant,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons,unmatchedByOrigin,samples:bad,structuralSamples,manualRuleSamples};
+const gateBoundaryAfter=/マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|守備成功時|回避成功時/;
+const excludedRecipientCue=/自分以外|自分を除く|自分を含まない|自分を含まず|自分を含めない|対象[^。]{0,24}(?:を付与|に付与)|ランダム[^。]{0,24}味方[^。]{0,16}付与/;
+const candidateGeneration={
+ kindMods:matchedByContextForm.local+matchedByContextForm.localNormalized,
+ coexistingMatchPower:matchedByContextForm.helperWholePrefix,
+ supplementMatchPower:matchedByContextForm.helperClausePrefix,
+ manualDefinition:manualRuleCandidates
+};
+const manualRuleBoundaryValidation={
+ checked:manualRuleSamples.length,
+ exactSkillSource:manualRuleSamples.filter(x=>x.sourceHits.some(hit=>hit.startsWith("normalized:skill:")||hit.startsWith("raw-json:skill:"))).length,
+ actionTimingOnly:manualRuleSamples.filter(x=>x.ctx==="使用時").length,
+ clearStoredFlags:manualRuleSamples.filter(x=>!x.candidateFlags.afterResolution&&!x.candidateFlags.excludedRecipient&&!x.candidateFlags.recipientUnresolved).length,
+ noAfterResolutionCue:manualRuleSamples.filter(x=>!gateBoundaryAfter.test(String(x.src)+" "+String(x.ctx))).length,
+ noExcludedRecipientCue:manualRuleSamples.filter(x=>!excludedRecipientCue.test(String(x.src)+" "+String(x.ctx))).length,
+ statedCapMatchesValue:manualRuleSamples.filter(x=>{
+  const cap=String(x.src||"").match(/最大\s*(\d+)/);
+  return !!cap&&Number(cap[1])===Number(x.candidateValue);
+ }).length
+};
+const out={checked,gateCandidates,matched,manualRuleCandidates,structuralTransitions,matchedByContextForm,matchedByInputVariant,candidateGeneration,candidateGenerationSamples,boundaryMismatchesByGeneration,manualRuleBoundaryValidation,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons,unmatchedByOrigin,samples:bad,structuralSamples,manualRuleSamples};
 writeFileSync("tmp/gate-boundary-derivation.json",JSON.stringify(out,null,1),"utf8");
-console.log(JSON.stringify({checked,gateCandidates,matched,manualRuleCandidates,structuralTransitions,matchedByContextForm,matchedByInputVariant,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons,unmatchedByOrigin}));
+console.log(JSON.stringify({checked,gateCandidates,matched,manualRuleCandidates,structuralTransitions,matchedByContextForm,matchedByInputVariant,candidateGeneration,boundaryMismatchesByGeneration,manualRuleBoundaryValidation,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.unresolvedMismatch,unmatched:bad.unmatched.length,unmatchedReasons,unmatchedByOrigin}));
