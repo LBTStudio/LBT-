@@ -21,6 +21,7 @@ test("experimental raw-context boundary audit reports incomplete coverage withou
   assert.equal(summary.structuralTransitions, report.structuralTransitions);
   assert.deepEqual(summary.matchedByContextForm, report.matchedByContextForm);
   assert.equal(summary.unmatched, report.unmatched);
+  assert.deepEqual(summary.unmatchedReasons, report.unmatchedReasons);
   assert.equal(summary.afterMismatch, report.afterMismatch);
   assert.equal(summary.excludedMismatch, report.excludedMismatch);
   assert.equal(summary.unresolvedMismatch, report.unresolvedMismatch);
