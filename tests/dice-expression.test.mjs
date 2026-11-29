@@ -116,12 +116,15 @@ test("固有バフ由来の自動代入式は四則演算だけで出力し、�
   const formulas = generator.resolveFormulas(state);
   const dm = formulas.find((formula) => formula.name === "DM");
   const mt = formulas.find((formula) => formula.name === "MT");
+  const mdt = formulas.find((formula) => formula.name === "MDT");
 
   assert.match(dm.expr, /\(\{指令の加護\}\/3\)/);
   assert.doesNotMatch(dm.expr, /floor|>=|<=|>|</);
   // 閾値条件は比較演算子ではなく、切り捨て除算の商（0か1）で表現する。
   assert.match(mt.expr, /\(\{指令の加護\}\/9\)/);
+  assert.match(mdt.expr, /\(\{指令の加護\}\/9\)/);
   assert.doesNotMatch(mt.expr, /floor|>=|<=|>|</);
+  assert.doesNotMatch(mdt.expr, /floor|>=|<=|>|</);
 });
 
 
@@ -192,10 +195,12 @@ test("守備威力は「進むべき守備」を得たときだけ DT が参照�
   const json = generator.buildCcfoliaJSON(state);
   const paramLabels = json.data.params.map((entry) => entry.label);
   const dt = generator.resolveFormulas(state).find((formula) => formula.name === "DT");
+  const mdt = generator.resolveFormulas(state).find((formula) => formula.name === "MDT");
 
   /* 補強が無いのに守備威力を引く式を持たない。0 で補完すると
      「使うことのないラベル」が利用者をurve 表示AMA ため、参照もラベルも出さない。 */
   assert.equal(dt.expr.includes("{守備威力}"), false, "補強が無いのに DT が守備威力を参照する");
+  assert.equal(mdt.expr.includes("{守備威力}"), false, "補強が無いのに MDT が守備威力を参照する");
   assert.equal(paramLabels.includes("守備威力"), false, "補強が無いのに params へ守備威力が出る");
 
   /* 参照ラベルは必ず定義されている、という安全網は残す。 */
@@ -214,7 +219,9 @@ test("「進むべき守備」を得ると DT が守備威力を参照し、ラ�
 
   const json = generator.buildCcfoliaJSON(state);
   const dt = generator.resolveFormulas(state).find((formula) => formula.name === "DT");
+  const mdt = generator.resolveFormulas(state).find((formula) => formula.name === "MDT");
   assert.equal(dt.expr.includes("{守備威力}"), true, "補強があれば DT が守備威力を引く");
+  assert.equal(mdt.expr.includes("{守備威力}"), true, "補強があれば MDT も守備威力を引く");
   assert.equal(json.data.params.find((entry) => entry.label === "守備威力") !== undefined, true, "ラベルも出る");
 });
 
@@ -266,12 +273,38 @@ test("指令の加護は計算式の互換化後も固有バフ本体と出力�
 /* 組込式は generator.js の DEF_FMLS と OtherSections.js の DEFAULT_FMLs に
    二重に定義されている。片方だけ直すと、設定画面の表示と実際の出力が
    食い違う（この不具合で一度取りこぼした）。同じ内容に保たせる。 */
+test("通常守備とマッチ可能守備でDT/MDTを使い分け、マッチ威力補正を限定適用する", () => {
+  const generator = loadGenerator();
+  const state = createState();
+  state.skills = [
+    { rank: "スキル0", name: "通常防御", type: "防御", effect: "", dice: [{ roll: "1d6", effect: "" }] },
+    { rank: "スキル1", name: "通常反撃", type: "斬撃反撃", effect: "", dice: [{ roll: "1d6", effect: "" }] },
+    { rank: "スキル2", name: "マッチ可能防御", type: "マッチ可能防御", effect: "", dice: [{ roll: "1d6", effect: "" }] },
+    { rank: "スキル3", name: "マッチ可能反撃", type: "マッチ可能斬撃反撃", effect: "", dice: [{ roll: "1d6", effect: "" }] }
+  ];
+  state.uniqueBuffs = [{ name: "マッチ補正の加護", max: 9, desc: "数値/3だけマッチ威力" }];
+
+  const formulas = generator.resolveFormulas(state);
+  const dt = formulas.find((formula) => formula.name === "DT");
+  const mdt = formulas.find((formula) => formula.name === "MDT");
+  const palette = generator.buildPalette(state);
+
+  assert.equal(dt.expr.includes("{マッチ威力増加}"), false);
+  assert.equal(dt.expr.includes("{マッチ威力低下}"), false);
+  assert.match(mdt.expr, /\{マッチ威力増加\}/);
+  assert.match(mdt.expr, /\{マッチ威力低下\}/);
+  assert.match(mdt.expr, /\(\{マッチ補正の加護\}\/3\)/);
+  assert.match(palette, /1d6\+\{DT\} 0：判定/);
+  assert.match(palette, /1d6\+\{DT\} 1：判定/);
+  assert.match(palette, /1d6\+\{MDT\} 2：判定/);
+  assert.match(palette, /1d6\+\{MDT\} 3：判定/);
+});
 test("設定画面の組込式と生成器の DEF_FMLS が一致する", () => {
   const fs = readFileSync(new URL("../js/generator.js", import.meta.url), "utf8");
   const os = readFileSync(new URL("../js/OtherSections.js", import.meta.url), "utf8");
   const grab = (src, marker) => {
     const body = src.slice(src.indexOf(marker));
-    const names = ["MT", "DM", "DT", "QB"];
+    const names = ["MT", "DM", "DT", "MDT", "QB"];
     return names.map((n) => {
       const i = body.indexOf(`name: "${n}"`);
       return body.slice(i, i + 260).match(/expr:\s*"([^"]+)"/)?.[1] || "";
