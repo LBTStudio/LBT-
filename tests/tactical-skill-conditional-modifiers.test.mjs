@@ -828,6 +828,33 @@ test("固有資源のR開始時「数値が増加」も本人の供給量へ反�
   const scaled = api.kindMods("自分のデリバリーキャリア-アレクセイ10ごとにスキル威力+1", "打撃", skill.dice, persona, skill).reasons[0];
   assert.equal(scaled.value, 1, "11 attainable resource gives +1 at the 10-per-unit threshold");
   assert.equal(scaled.unresolved, false);
+
+  // 内蔵実データにも同じ読み取りを適用し、原文の固有バフを供給根拠として拾う。
+  const marker = '<script id="persona-data" type="application/json">';
+  const dataStart = html.indexOf(marker);
+  assert.notEqual(dataStart, -1);
+  const jsonStart = dataStart + marker.length;
+  const jsonEnd = html.indexOf("</script>", jsonStart);
+  const db = JSON.parse(html.slice(jsonStart, jsonEnd));
+  const appendixMarker = '<script id="appendix-data" type="application/json">';
+  const appendixStart = html.indexOf(appendixMarker);
+  const appendixJsonStart = appendixStart + appendixMarker.length;
+  const appendixJsonEnd = html.indexOf("</script>", appendixJsonStart);
+  const appendix = JSON.parse(html.slice(appendixJsonStart, appendixJsonEnd));
+  const actual = [...(db.normal_personas || []), ...(db.tokui_personas || []), ...appendix]
+    .find(item => item.name === "北部ヂェーヴィチ協会3課フィクサー アレクセイ");
+  assert.ok(actual, "the reviewed Alexei persona is present in embedded source data");
+  const actualSkill = actual.skills.find(item => item.name === "デリバリーキャリア-出力上昇");
+  assert.ok(actualSkill);
+  const actualSupply = api.resourceSupplyFor(actual, actualSkill, resource);
+  assert.ok(actualSupply.notes.some(note => note.includes("固有パッシブ:デリバリーキャリア-アレクセイ") && note.includes("+3")),
+    "the R-start unique-resource increment is sourced from the actual buff text");
+  assert.ok(actualSupply.total >= 3);
+  assert.equal(actualSupply.unresolved, false);
+  const actualScaled = api.kindMods(actualSkill.effect, actualSkill.type, actualSkill.dice, actual, actualSkill).reasons
+    .find(item => item.resourceScaling && item.resourceName === resource);
+  assert.ok(actualScaled);
+  assert.equal(actualScaled.resourceSupply.total, actualSupply.total);
 });
 
 test("初期弾丸数を資源供給に含め、効果側の最大値で加算量を制限する", () => {
