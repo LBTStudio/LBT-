@@ -11,7 +11,7 @@ const els=new Map();
 const el=id=>{if(!els.has(id))els.set(id,{id,type:"text",value:"",checked:["includePassive","includeEffect","includeConditional",...Object.values(FILTERS)].includes(id),textContent:"",innerHTML:"",hidden:false,nextElementSibling:{textContent:""},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},dataset:{}});return els.get(id);};
 const document={getElementById:id=>(id==="persona-data"||id==="appendix-data")?{textContent:html.match(new RegExp('<script id="'+id+'" type="application\\/json">([\\s\\S]*?)<\\/script>'))[1]}:el(id),querySelector:s=>el(s.replace(/^#/,"")),querySelectorAll:()=>[],createElement:()=>({click(){}})};
 const ctx={document};vm.createContext(ctx);
-vm.runInContext(script+"\nglobalThis.api={records,conditionalPerDie,conditionalBonus,dieMetric,candidateValue,conditionModifierEnabled,manualMatchDiceOffsetPerDie};",ctx);
+vm.runInContext(script+"\nglobalThis.api={records,conditionalPerDie,conditionalBonus,dieMetric,candidateValue,conditionModifierEnabled};",ctx);
 const A=ctx.api;
 
 let checked=0,mismatch=0;const bad=[];
@@ -46,7 +46,7 @@ for(const r of A.records){
   }
  }
  // 全ON時の selected は base+passive+effect+conditional と一致するはず
- const d0=r.dieRows[0];const want=d0.base+d0.passive+d0.effect+all-(r.manualMatchOffset||0)-A.manualMatchDiceOffsetPerDie(r,idx);
+ const d0=r.dieRows[0];const want=d0.base+d0.passive+d0.effect+all;
  if(Math.abs(first-want)>0.051){mismatch++;if(bad.length<40)bad.push({p:r.persona.name,s:r.skill.name,cat:"all-on",delta:first-want});}
 }
 const out={checked,mismatch,samples:bad};
