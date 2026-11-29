@@ -587,7 +587,7 @@ test("共有方法の推奨バッジは320px幅でも文字単位に分断され
 
 test("代入式編集は設定ハブから直接開き、操作監査・アクセシビリティ巡回にも含める", () => {
   assert.ok(sections.includes('settingsView: "formulas"'));
-  assert.match(sections, /className: "settings-formula-editor-page(?:\\s|")/);
+  assert.match(sections, /className: "settings-formula-editor-page(?:\s|")/);
   assert.ok(uiHarness.includes('kind: "settings-formulas"'));
   assert.ok(uiHarness.includes('getByRole("button", { name: "代入式を編集", exact: true })'));
   assert.ok(uiHarness.includes('page.locator(".settings-formula-editor-page")'));
