@@ -807,6 +807,29 @@ test("所有者が省略された呼吸式は自己資源として扱い、対�
   assert.equal(api.resourceScalingDetails("自分の呼吸と対象の破裂の合計10ごとにスキル威力+1"), null);
 });
 
+test("固有資源のR開始時「数値が増加」も本人の供給量へ反映する", () => {
+  const { api } = loadHelpers();
+  const resource = "デリバリーキャリア-アレクセイ";
+  const persona = {
+    name: "北部ヂェーヴィチ協会3課フィクサー アレクセイ",
+    unique: [{ name: resource, max: 99, type: "バフ", desc: "R開始時、数値が3増加" }],
+    skills: [
+      { name: "前ラウンドの搬送", effect: "", dice: [{ effect: "的中時、デリバリーキャリア-アレクセイ8を得る" }] },
+      { name: "デリバリーキャリア-出力上昇", effect: "自分のデリバリーキャリア-アレクセイ10ごとにスキル威力+1", dice: [{ effect: "" }] }
+    ]
+  };
+  const skill = persona.skills[1];
+  const detail = api.resourceScalingDetails("自分のデリバリーキャリア-アレクセイ10ごとにスキル威力+1");
+  assert.equal(detail.resource, resource);
+  assert.equal(detail.per, 10);
+  const supply = api.resourceSupplyFor(persona, skill, resource);
+  assert.equal(supply.total, 11, "R-start +3 and one previous skill's hit gain +8 are combined");
+  assert.equal(supply.unresolved, false);
+  const scaled = api.kindMods("自分のデリバリーキャリア-アレクセイ10ごとにスキル威力+1", "打撃", skill.dice, persona, skill).reasons[0];
+  assert.equal(scaled.value, 1, "11 attainable resource gives +1 at the 10-per-unit threshold");
+  assert.equal(scaled.unresolved, false);
+});
+
 test("初期弾丸数を資源供給に含め、効果側の最大値で加算量を制限する", () => {
   const { api } = loadHelpers();
   const persona = { name: "ロボトミーE.G.O:厳粛な哀悼", bullets: 20 };
