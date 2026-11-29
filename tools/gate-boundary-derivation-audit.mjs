@@ -280,8 +280,12 @@ function derive(x,persona,skill){
     }
    }
    if(contextForm){
-    const semanticBefore=contextForm==="local"||contextForm==="localNormalized"?joined(before):joined(field.slice(helperOriginStart,at));
-    const semanticAfter=contextForm==="local"||contextForm==="localNormalized"?joined(after):joined(field.slice(endAt,contextForm==="helperClausePrefix"?helperOriginEnd:afterEnd));
+    // Helper contexts are only a matching representation. They may include
+    // earlier clauses (coexistingMatchPower stores the first 90 characters).
+    // Derive timing and recipient from the candidate's own local source clause,
+    // exactly as kindMods does; never let a helper's broad prefix leak old triggers.
+    const semanticBefore=joined(before);
+    const semanticAfter=joined(after);
     const contextPrefix=field.slice(clauseStart,at)+semanticBefore;
     const nextR=/次のR|次R/.test(contextPrefix);
     const afterResolution=!(nextR&&other)
@@ -294,7 +298,7 @@ function derive(x,persona,skill){
     const inheritedExcludedAllyGrant=/(?:自分|自身|本人)(?:以外|を除く|を除き|を除いて|を除いた|を除外(?:して|した)?)[^、。\n]{0,24}味方(?:全体|全員|一人|一名|複数名|[0-9０-９]+名|[0-9０-９]+人)?(?:に|へ)[^。\n]{0,50}(?:増加|威力\s*[+-])[^。\n]{0,24}付与/.test(previousClause)
       &&/(?:追加で|さらに)/.test(semanticBefore)&&/(?:付与|与える)/.test(semanticAfter);
     const rec=inheritedExcludedAllyGrant?{applies:false,unresolved:false}:MR(semanticBefore,semanticAfter,persona);
-    return {afterResolution,excludedRecipient:inheritedExcludedAllyGrant||!rec.applies||grantExcluded,recipientUnresolved:!!rec.unresolved,contextForm,origin};
+    return {afterResolution,excludedRecipient:inheritedExcludedAllyGrant||!rec.applies||grantExcluded,recipientUnresolved:!!rec.unresolved,contextForm,origin,inputVariant:variant};
    }
    from=atFlat+1;
   }
