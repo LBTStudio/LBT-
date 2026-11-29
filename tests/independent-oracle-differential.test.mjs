@@ -145,7 +145,7 @@ dice.forEach((d,i)=>{const t=scopeSlot(d.effect||"",r.skill);const fv=flatFrom(t
  if(r.persona.name==="ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU"&&r.skill.name==="絶望に笑みが零れ")for(let i=0;i<n;i++)flat[i]-=7; // Pierce-only
  if(r.persona.name==="マッチロック工房代表 エーゲ"&&r.skill.name==="心臓破りの一撃")for(let i=0;i<n;i++)flat[i]-=25; // weak-or-worse target only
  if(r.persona.name==="炎拳事務所フィクサー"&&r.skill.name==="焼き尽くす")for(let i=0;i<n;i++)flat[i]-=4; // fuel +1 / overheated +3 are excluded
- if(r.persona.name==="東部シ協会3課フィクサー"&&r.skill.name==="閃弓"){for(let i=0;i<n;i++){flat[i]-=16;crit[i]-=44;}} // target aim default 0; retain 狙撃姿勢
+ if(r.persona.name==="東部シ協会3課フィクサー"&&r.skill.name==="閃弓"){for(let i=0;i<n;i++){flat[i]-=16;crit[i]-=60;}} // target aim defaults to 0; +44 replaces +16 at aim 4
  return {flat,crit};
 }
 const bad=[];
