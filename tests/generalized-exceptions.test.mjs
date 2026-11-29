@@ -90,7 +90,7 @@ test("AならB、CならD exclusive branches keep only the later branch", () => 
   assert.equal(r1.manualMatchOffset, 2);
   assert.equal(candidates(r1).filter(x => x.manualExcluded).length, 1);
   const r2 = find("南部リウ協会5課フィクサー アニス", "メイド道南部陸式-鼓腹撃壌");
-  assert.equal(r2.manualMatchOffset, 3);
+  assert.equal(r2.manualMatchOffset, 3, "the +3 branch must be excluded: " + JSON.stringify(candidates(r2).map(x => ({source:x.source,label:x.label,context:x.context,value:x.value,manualExcluded:x.manualExcluded}))));
   assert.equal(candidates(r2).filter(x => x.manualExcluded).length, 1);
   const r3 = find("南部リウ協会6課フィクサー ハンク", "旋炎体脚");
   const hankDValues = candidates(r3).filter(x => /d値/.test(x.label));
