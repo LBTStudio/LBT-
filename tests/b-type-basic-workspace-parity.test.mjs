@@ -51,14 +51,15 @@ test("Basic workspace keeps the pawn image preview visible while the URL editor 
   assert.ok(persona.includes('className: "baseinfo-workspace piece-workspace"'));
 });
 
-test("Basic format workspace has only ST and label tabs; its preview action opens the shared panel", () => {
+test("Basic format workspace combines ST, labels and custom formulas; preview uses the shared panel", () => {
   const start = sections.indexOf("const BuildParamsPanel =");
   const end = sections.indexOf("\n};", start);
   const panel = sections.slice(start, end);
-  assert.ok(panel.includes('const buildParamTabIds = ["statuses", "labels"]'));
+  assert.ok(panel.includes('const buildParamTabIds = ["statuses", "labels", "formulas"]'));
   assert.ok(panel.includes("previewOpen: true, previewTab: \"token\""));
   assert.ok(panel.includes("プレビューを開く"));
-  for (const id of ["statuses", "labels"]) {
+  assert.ok(panel.includes('h(CustomFormulaEditorPanel, { state, dispatch })'), "custom formulas render inside the same Basic output workspace");
+  for (const id of ["statuses", "labels", "formulas"]) {
     assert.ok(panel.includes('id: "build-params-panel-' + id + '"'));
     assert.ok(panel.includes('hidden: activeBuildParamsTab !== "' + id + '"'));
   }
