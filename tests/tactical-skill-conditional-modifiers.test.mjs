@@ -128,12 +128,26 @@ test("対象側の威力低下・マッチ威力・ダメージ量は攻撃側�
   }
 });
 
-test("句点を越えて別の条件を引き継がない", () => {
+test("句点と新しい発動タイミングを越えて比例条件を引き継がず、式が続く改行は保持する", () => {
   const { api } = loadHelpers();
-  const reasons = api.kindMods("自分の呼吸が7以上ならスキル威力+2。スキル威力+1", "斬撃", [{ effect: "" }]).reasons;
-  assert.equal(reasons.length, 2);
-  assert.equal(reasons[0].conditional, true);
-  assert.equal(reasons[1].conditional, false);
+  const period = api.kindMods("自分の呼吸が7以上ならスキル威力+2。スキル威力+1", "斬撃", [{ effect: "" }]).reasons;
+  assert.equal(period.length, 2);
+  assert.equal(period[0].conditional, true);
+  assert.equal(period[1].conditional, false);
+
+  const gio = api.kindMods("対象の沈潜5ごとにダメージ量+1（最大3）\\n一方攻撃時：スキル威力-3", "斬撃", [{ effect: "" }]).reasons;
+  assert.equal(gio.length, 1);
+  assert.equal(gio[0].value, -3, "the previous damage formula must not turn a later fixed power penalty into a per-unit formula");
+  assert.equal(gio[0].unresolved, false);
+  assert.equal(gio[0].resourceScaling, false);
+
+  const wrapped = api.kindMods("使用時：自分の呼吸が7以上なら\\nスキル威力+2", "斬撃", [{ effect: "" }]).reasons[0];
+  assert.equal(wrapped.value, 2);
+  assert.equal(wrapped.conditional, true, "a condition ending with なら continues across the line wrap");
+
+  const rank = api.kindMods("使用時：ランダムなスキルを2つ捨てる。捨てたスキルのランク/2\\nだけスキル威力増加", "斬撃", [{ effect: "" }]).reasons[0];
+  assert.equal(rank.value, null);
+  assert.equal(rank.unresolved, true, "the random discarded-skill rank formula continues across the line wrap but remains unquantified");
 });
 
 test("数値を確定できない可変量は候補として残し、加算値を捏造しない", () => {
@@ -1892,7 +1906,7 @@ test("実データの火力集中にある捨てたスキルのランク比例�
   const skill = (persona.skills || []).find(s => s.name === "火力集中");
   assert.ok(skill, "火力集中が登録されている");
   assert.match(skill.effect, /ランダムなスキルを2つ捨てる/);
-  assert.match(skill.effect, /捨てたスキルのランク\/2だけスキル威力増加/);
+  assert.match(skill.effect, /捨てたスキルのランク\/2\s*だけスキル威力増加/);
   const result = api.skillBonus(skill, persona);
   const candidate = result.candidates.find(x => /捨てたスキルのランク\/2だけ/.test(String(x.context || "")));
   assert.ok(candidate, "捨てたスキルのランクを参照する式を抽出する");
