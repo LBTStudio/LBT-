@@ -1079,11 +1079,13 @@ function addPersona(p){
   effect.candidates.push(...deferred.candidates);effect.reasons.push(...deferred.reasons);
   for(const m of MANUAL_DICE_CANDIDATES){
     if(p.name!==m.persona||skill.name!==m.skill)continue;
-    const normManualSource=x=>String(x||"").replace(/\\s/g,"");
-    const existing=effect.candidates.find(x=>normManualSource(x.source)===normManualSource(m.source));
+    const normManualSource=x=>String(x||"").replace(/\s/g,"");
+    const existing=m.manualEastShiAim
+      ? effect.candidates.find(x=>x.label==="d値"&&/目標照準/.test(String(x.source||"")+" "+String(x.context||"")))
+      : effect.candidates.find(x=>normManualSource(x.source)===normManualSource(m.source));
     if(existing){
      if(m.manualEastShiAim){
-      existing.manualEastShiAim=true;existing.value=0;existing.manualNotApplied=false;
+      existing.manualEastShiAim=true;existing.source=m.source;existing.value=0;existing.manualNotApplied=false;
       existing.resourceScaling=false;existing.resourceName=null;existing.resourceSupply=null;
       existing.conditionCategories=["stats"];
      }
@@ -1106,6 +1108,7 @@ function addPersona(p){
  // 反対側のマッチ威力候補はマッチEVから除外し、ダメージEVは offset で維持する。
  for(const r of records){
   if(r.persona!==p)continue;
+  if(r.persona?.name==="ロボトミーE.G.O:涙で研ぎ澄まされた剣")continue;
   const passive=String(r.persona?.passive_effect||"").replace(/\s/g,"");
   const skill=String(r.skill?.effect||"").replace(/\s/g,"");
   const dice=(r.skill?.dice||[]).map(d=>String(d.effect||"").replace(/\s/g,"")).join("");
@@ -1132,6 +1135,7 @@ function addPersona(p){
 // 前件の補正は内訳に残すが EV から除外し、マッチ威力は offset でダメージ側の減算を維持する。
 for(const r of records){
   if(r.persona!==p)continue;
+  if(r.persona?.name==="ロボトミーE.G.O:涙で研ぎ澄まされた剣")continue;
   if(!/代わりに|へ変更|に変更/.test(String(r.skill?.effect||"")))continue;
   const clauses=String(r.skill?.effect||"").replace(/\s/g,"").split("。");
   for(let i=0;i<clauses.length-1;i++){
