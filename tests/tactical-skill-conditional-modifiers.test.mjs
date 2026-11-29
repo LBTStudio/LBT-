@@ -1738,3 +1738,26 @@ test("ダイス効果に記載された次のダイス威力は次のダイス�
   assert.equal(candidate.conditional, true, "前のダイスの破壊を発動条件として保持する");
   assert.equal(candidate.afterResolution, false, "スキル全体の攻撃終了後ではなく、次のダイスへの補正");
 });
+
+
+test("弾丸を消費できなかった場合のダイス威力低下は記載されたダイスだけに適用する", () => {
+  const { api } = loadHelpers();
+  const dice = [
+    { effect: "" },
+    { effect: "弾丸を消費できなかった場合、ダイス威力-5" },
+    { effect: "" }
+  ];
+  const result = api.skillBonus({ type: "打撃", effect: "", dice }, {
+    name: "東部親指ソルダートIIII バベル",
+    passive_effect: "",
+    passive_always: "",
+    unique_buffs: []
+  });
+  assert.equal(result.bonus, 0, "弾丸未消費という条件付き補正は基礎値に混ぜない");
+  const candidate = result.candidates.find(x => x.label === "ダイス威力");
+  assert.ok(candidate);
+  assert.equal(candidate.value, -5);
+  assert.equal(candidate.scope, "current");
+  assert.deepEqual(Array.from(candidate.targets), [1], "-5は2つ目のダイスだけに適用する");
+  assert.equal(candidate.conditional, true);
+});
