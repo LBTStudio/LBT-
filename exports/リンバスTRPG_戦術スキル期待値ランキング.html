@@ -326,7 +326,7 @@ function targetConditionDetails(context){
 }
 function resourceScalingDetails(context){
  const s=String(context||"");
- const re=/(?:(?:自分|自身|本人)の)?(探求した知識|血に染まった手|自我の欠片|時間貸与|狂信|呼吸|充電|電圧|弾丸|釘|棺|煙|血餐|血闘|高揚|酔い|点穴|振動|火傷|出血|沈潜|破裂|麻痺|毒)\s*(\d+)\s*ごとに/g;
+ const re=/(?:(?:自分|自身|本人)の)?(デリバリーキャリア-アレクセイ|デリバリーキャリア-アラキ|中指-怨恨|中指式強化刺青|月下青刀|赤糸の棺|探求した知識|血に染まった手|自我の欠片|時間貸与|狂信|呼吸|充電|電圧|弾丸|釘|棺|煙|血餐|血闘|高揚|酔い|点穴|振動|火傷|出血|沈潜|破裂|麻痺|毒)\s*(\d+)\s*ごとに/g;
  const common=/^(?:呼吸|充電|電圧|狂信|弾丸|釘|煙|棺|振動|火傷|出血|沈潜|破裂|麻痺|毒|血餐|血に染まった手)$/;
  for(const match of s.matchAll(re)){
   const before=s.slice(Math.max(0,match.index-18),match.index);
@@ -340,7 +340,7 @@ function resourceScalingDetails(context){
 }
 function resourceConditionDetails(context){
  const s=String(context||"");
- const names=["探求した知識","血に染まった手","自我の欠片","時間貸与","狂信","呼吸","充電","電圧","弾丸","釘","棺","煙","血餐","血闘","高揚","酔い","点穴","振動","火傷","出血","沈潜","破裂","麻痺","毒"];
+ const names=["デリバリーキャリア-アレクセイ","デリバリーキャリア-アラキ","中指-怨恨","中指式強化刺青","月下青刀","赤糸の棺","探求した知識","血に染まった手","自我の欠片","時間貸与","狂信","呼吸","充電","電圧","弾丸","釘","棺","煙","血餐","血闘","高揚","酔い","点穴","振動","火傷","出血","沈潜","破裂","麻痺","毒"];
  const pattern=names.sort((a,b)=>b.length-a.length).join("|");
  const numeric=new RegExp("(?:(自分|自身|本人|対象|敵|相手|味方)(?:の|に|が))?("+pattern+")(?:が)?\\s*(\\d+)\\s*(以上|超|より多い|より高い)","g");
  for(const match of s.matchAll(numeric)){
@@ -434,6 +434,29 @@ function resourceSupplyFor(persona,skill,resource){
    if(!timely){unknownSources.push(label);continue;}
    const battleStart=/(?:舞台|戦闘)開始時/.test(timingBefore);
    target.push({amount:Number(m[2]||m[4]||m[6]),source:label+(battleStart?"（初回R）":""),mode,conditional:battleStart||/なら|ならば|であれば|の場合|以上|以下|保有|共鳴/.test(before)});
+  }
+  // 固有資源は「数値がN増加」と記される場合もある。
+  // uniqueEffectText() が「数値」を固有バフ名へ戻した後、本人の開始時供給だけを取得する。
+  if(mode==="passive"){
+   const increasePattern=new RegExp(escaped+"(?:が)?\\s*(\\d+)\\s*(?:増加|上昇)","g");
+   for(const m of source.matchAll(increasePattern)){
+    const clauseStart=Math.max(source.lastIndexOf("。",m.index),source.lastIndexOf("\\n",m.index))+1;
+    const before=source.slice(clauseStart,m.index);
+    const lookback=source.slice(Math.max(0,m.index-120),m.index);
+    const timingTokens=[...lookback.matchAll(/(?:舞台|戦闘|R)開始時|使用前|使用時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|過半数的中時|クリティカル|敵討伐時|対象を倒した時|攻撃前|攻撃後|攻撃時|守備成功時|回避成功時|被攻撃時|R終了時/g)];
+    const timingBefore=timingTokens.length?lookback.slice(timingTokens[timingTokens.length-1].index):before;
+    const selfRecipient=/(?:自分|自身|本人)に/.test(before);
+    const otherRecipient=/(?:味方|対象|敵|相手|前方|後方|両隣)に/.test(before);
+    if(otherRecipient&&!selfRecipient)continue;
+    if(/味方|自分を含めて|生存している|編成|人数|[一二三四五六七八九十\\d]+名以上|同じ所属/.test(before)){
+     excludedSources.push(label+"（味方編成条件）");
+     continue;
+    }
+    const timely=/(?:舞台|戦闘|R)開始時|なら|ならば|であれば|の場合/.test(before)||/(?:舞台|戦闘|R)開始時/.test(timingBefore);
+    if(!timely){unknownSources.push(label);continue;}
+    const battleStart=/(?:舞台|戦闘)開始時/.test(timingBefore);
+    target.push({amount:Number(m[1]),source:label+(battleStart?"（初回R）":""),mode,conditional:battleStart||/なら|ならば|であれば|の場合|以上|以下|保有|共鳴/.test(before)});
+   }
   }
  };
  const ownSources=[["パッシブ",persona?.passive_effect],["常時パッシブ",persona?.passive_always],["別冊パッシブ",persona?.passives],
