@@ -157,18 +157,44 @@ function derive(x,persona,skill){
    const lineEnd=field.indexOf("\n",at+src.length),clauseEnd=field.indexOf("。",at+src.length);
    const afterEnd=[lineEnd,clauseEnd].filter(index=>index>=0).reduce((v,i)=>Math.min(v,i),Math.min(field.length,at+src.length+35));
    const after=field.slice(at+src.length,afterEnd);
-   if((before+after).trim()===xc){
-    const nextR=/次のR|次R/.test(field.slice(clauseStart,at)+before);
-    const afterResolution=!(nextR&&other)&&(AFTER.test(field.slice(clauseStart,at))||AFTER.test(before));
-    const grantExcluded=/^[、。]?(?:追加で[^。]{0,12})?を付与/.test(after)&&(/(?:自分を除く|自分以外|自分を含まない|追加で)/.test(before)||(/対象/.test(before)&&/(?:ランダム|[0-9０-９]+名|追加で)/.test(before)));
+   const localContext=(before+after).trim();
+   let contextForm=localContext===xc?"local":null;
+   let semanticStart=localStart;
+   if(!contextForm){
+    // coexistingMatchPower stores the first 90 characters of its source text,
+    // while supplementMatchPower stores the first 90 characters of its clause.
+    // Reconstruct either shape only from the same source field that contains
+    // the candidate phrase; do not trust the candidate's saved boundary flags.
+    const flatWhole=flat(field);
+    if(flatWhole.slice(0,90)===xc||flat(field.slice(0,90))===xc){
+     contextForm="helperWholePrefix";
+     semanticStart=0;
+    }else{
+     const helperBoundary=Math.max(field.lastIndexOf("。",at-1)+1,field.lastIndexOf("\n",at-1)+1);
+     const helperBefore=field.slice(helperBoundary,at);
+     const helperTriggers=[...helperBefore.matchAll(/(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時)[:：]/g)];
+     const helperStart=helperTriggers.length?helperBoundary+helperTriggers[helperTriggers.length-1].index:helperBoundary;
+     const flatClause=flat(field.slice(helperStart));
+     if(flatClause.slice(0,90)===xc||flat(field.slice(helperStart,helperStart+90))===xc){
+      contextForm="helperClausePrefix";
+      semanticStart=helperStart;
+     }
+    }
+   }
+   if(contextForm){
+    const semanticBefore=contextForm==="local"?before:field.slice(semanticStart,at);
+    const semanticAfter=contextForm==="local"?after:field.slice(at+src.length,afterEnd);
+    const nextR=/次のR|次R/.test(field.slice(clauseStart,at)+semanticBefore);
+    const afterResolution=!(nextR&&other)&&(AFTER.test(field.slice(clauseStart,at))||AFTER.test(semanticBefore));
+    const grantExcluded=/^[、。]?(?:追加で[^。]{0,12})?を付与/.test(semanticAfter)&&(/(?:自分を除く|自分以外|自分を含まない|追加で)/.test(semanticBefore)||(/対象/.test(semanticBefore)&&/(?:ランダム|[0-9０-９]+名|追加で)/.test(semanticBefore)));
     // 「次に行動する味方が使用するスキル」は直前の文脈が主語で、
     // 威力句の受益者がその味方とは限らない。文脈末が「の」で終わる
     // 場合は受益者句として扱わない。
-    const beforeTrim=before.replace(/\s/g,"");
+    const beforeTrim=semanticBefore.replace(/\s/g,"");
     const rec=/味方が(?:使用する|使う|使用している)スキルの$/.test(beforeTrim)
       ? {applies:true,unresolved:false}
-      : MR(before,after,persona);
-    return {afterResolution,excludedRecipient:!rec.applies||grantExcluded,recipientUnresolved:!!rec.unresolved};
+      : MR(semanticBefore,semanticAfter,persona);
+    return {afterResolution,excludedRecipient:!rec.applies||grantExcluded,recipientUnresolved:!!rec.unresolved,contextForm};
    }
    from=at+1;
   }
@@ -176,19 +202,32 @@ function derive(x,persona,skill){
   return null;
 }
 
-let checked=0,matched=0;const bad={afterResolution:[],excludedRecipient:[],recipientUnresolved:[],unmatched:[]};
+let checked=0,matched=0,structuralTransitions=0;
+const matchedByContextForm={local:0,helperWholePrefix:0,helperClausePrefix:0};
+const structuralSamples=[];
+const bad={afterResolution:[],excludedRecipient:[],recipientUnresolved:[],unmatched:[]};
 for(const r of A.records){
  for(const field of ["passCandidates","effectCandidates"])for(const x of (r[field]||[])){
   if(!x.conditional)continue;
   checked++;
+  // Skill replacement phrases are structural transformations, not numeric modifier
+  // candidates. Keep them visible in a separate bucket instead of treating their
+  // intentionally empty context as a failed numeric-boundary reconstruction.
+  if(!String(x.context||"").trim()&&/^「[^」]+」に変更$/.test(String(x.source||""))){
+   structuralTransitions++;
+   structuralSamples.push({p:r.persona.name,s:r.skill.name,src:x.source,ctx:x.context||""});
+   continue;
+  }
   const d=derive(x,r.persona,r.skill);
-  if(!d){bad.unmatched.push({p:r.persona.name,s:r.skill.name,src:x.source,ctx:x.context});continue;}
+  if(!d){bad.unmatched.push({p:r.persona.name,s:r.skill.name,src:x.source,ctx:x.context||""});continue;}
   matched++;
+  matchedByContextForm[d.contextForm]=(matchedByContextForm[d.contextForm]||0)+1;
   for(const k of ["afterResolution","excludedRecipient","recipientUnresolved"]){
    if(d[k]!==!!x[k])bad[k].push({p:r.persona.name,s:r.skill.name,src:x.source,stored:!!x[k],derived:d[k],ctx:norm(x.context).slice(0,90)});
   }
  }
 }
-const out={checked,matched,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,samples:bad};
+const gateCandidates=matched+bad.unmatched.length;
+const out={checked,gateCandidates,matched,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,samples:bad,structuralSamples};
 writeFileSync("tmp/gate-boundary-derivation.json",JSON.stringify(out,null,1),"utf8");
-console.log(JSON.stringify({checked,matched,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length}));
+console.log(JSON.stringify({checked,gateCandidates,matched,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length}));
