@@ -1,9 +1,9 @@
-// IN PROGRESS — NOT A PASSING GATE.
-// Latest CI diagnostic: 2,252 checked; 1,604 matched; 648 unmatched.
-// Among matched candidates, afterResolution / excludedRecipient / recipientUnresolved mismatches = 0 / 0 / 0.
-// The 648 unmatched candidates remain unverified; zero mismatches do not imply full coverage.
-// 未対応は deferred（次R）候補、複数人格が連結されたパッシブ、
-// 「自分以外の…味方の」形式の受益者、段階表記など。
+// CURRENT AUTOMATED DIAGNOSTIC — SOURCE-ROW HAND AUDIT REMAINS OPEN.
+// Latest verified CI run 46307374938: 2,252 checked; 2,223 contexts reconstructed;
+// 5 explicit general-rule candidates and 24 structural transitions classified separately;
+// 0 unmatched numeric contexts; afterResolution / excludedRecipient / recipientUnresolved mismatches = 0 / 0 / 0.
+// Input-form breakdown: raw 2,087; kindMods-normalized 19; joined 117; norm/flat 0.
+// This is a candidate-context audit, not a line-by-line manual audit of all 2,467 ranking records.
 // Independent derivation of conditional gate boundary flags.
 // Uses only raw JSON text fields (via the normalized record objects) and the
 // candidate's source/context strings; the stored boundary flags are never read.
