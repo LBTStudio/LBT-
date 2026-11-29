@@ -839,12 +839,11 @@ const MANUAL_AUDIT_NOTES=[
   "内訳：1d4 の出目期待値 2.50 ＋ クリティカル成功時の追加2.00×想定成功率。既定0%なら2.50、100%なら4.50"
  ]},
  {persona:"ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU",skill:"アルカナ・ピアース",notes:[
-  "深い涙/2だけダメージ量増加（最大7）は実消費量未確定の上限候補。通常EVには加算せず、資源条件付き候補として表示",
-  "条件成立時の「アルカナ・ティアー・アンド・ピアース」も同じ資源量条件。条件成立時の基本EVは資源上限を除いた値"
+  "深い涙の消費量に比例するダメージ量補正は、資源量を評価しない方針のためEV対象外",
+  "条件成立時の「アルカナ・ティアー・アンド・ピアース」も同じ資源条件。資源由来のダメージ量・スキル威力は基礎EVへ加算しない"
  ]},
  {persona:"ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU",skill:"アルカナ・ティアー・アンド・ピアース",notes:[
-  "深い涙/2だけダメージ量増加（最大8）は実消費量未確定の上限候補。通常EVには加算せず、資源条件付き候補として表示",
-  "深い涙5ごとのスキル威力+1（最大+4）も実消費量未確定の上限候補"
+  "深い涙の消費量に比例するダメージ量補正・スキル威力補正は、資源量を評価しない方針のためEV対象外"
  ]}
 ];
 function manualAuditNotes(r){
@@ -971,10 +970,7 @@ const MANUAL_DICE_CANDIDATES=[
  {persona:"ヴィリーブ工房フィクサー ガブナー",skill:"蒸気圧力臨界点",label:"d数",value:2,diceCount:true,source:"対象の煙5ごとにスキルd数増加（最大2）"},
  {persona:"ダンダダダダ工房所属フィクサー ヴェリテ",skill:"集中射撃",label:"d値",value:3,diceCount:false,source:"使う味方の数だけd値増加（最大3）"}
 ];
-const MANUAL_RESOURCE_DAMAGE_CANDIDATES=[
- {persona:"ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU",skill:"アルカナ・ピアース",value:7,source:"深い涙/2だけダメージ量増加（最大7）"},
- {persona:"ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU",skill:"アルカナ・ティアー・アンド・ピアース",value:8,source:"深い涙/2だけダメージ量増加（最大8）"}
-];
+
 // 目視監査: 原文全体を一度に渡すと後続句の威力増加がこぼれるため、
 // リファレンス88行の該当3件を明示的に候補として登録する。
 function deferredSkillBonus(persona,skill){
@@ -1026,14 +1022,6 @@ function addPersona(p){
     const n=dice.length||1;
     effect.candidates.push({label:m.label,value:m.value,scope:"all",targets:Array.from({length:n},(_,i)=>i),diceValue:false,diceCount:!!m.diceCount,conditional:true,afterResolution:false,conditionCategories:["stats"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,resourceScaling:false,resourceName:null,resourceSupply:null,unresolved:false,source:m.source,context:"使用時",origin:"リファレンス141-147 (一般規則)"});
     effect.reasons.push("d増加 "+m.label+" +"+m.value+" / "+m.source);
-   }
-   for(const m of MANUAL_RESOURCE_DAMAGE_CANDIDATES){
-    if(p.name!==m.persona||skill.name!==m.skill)continue;
-    if(effect.candidates.some(x=>x.source===m.source))continue;
-    const n=dice.length||1;
-    const candidate={label:"ダメージ量",value:m.value,scope:"all",targets:Array.from({length:n},(_,i)=>i),diceValue:false,diceCount:false,matchOnlyDice:false,conditional:true,afterResolution:false,conditionCategories:["resource"],targetConditions:[],recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,resourceScaling:true,resourceName:"深い涙",resourceSupply:null,unresolved:true,source:m.source,context:"使用時：深い涙が10以上なら深い涙を最大20まで消費",origin:"目視監査・深い涙の消費上限"};
-    effect.candidates.push(candidate);
-    effect.reasons.push(formatModifierReason(candidate,"目視監査"));
    }
    const dieRows=dice.map((d,i)=>({roll:d.roll,base:evRoll(d.roll)??0,passive:pass.perDie[i]||0,effect:effect.perDie[i]||0}));
   const row={persona:p,skill,base,passive:pass.bonus,effect:effect.bonus,all:base+pass.bonus+effect.bonus,dieRows,searchText:[p.name,p.affiliation,skill.name,skill.type,skill.effect,skill.sin].join(" ").toLowerCase(),
