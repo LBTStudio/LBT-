@@ -135,17 +135,17 @@ test("句点と新しい発動タイミングを越えて比例条件を引き�
   assert.equal(period[0].conditional, true);
   assert.equal(period[1].conditional, false);
 
-  const gio = api.kindMods("対象の沈潜5ごとにダメージ量+1（最大3）\\n一方攻撃時：スキル威力-3", "斬撃", [{ effect: "" }]).reasons;
+  const gio = api.kindMods("対象の沈潜5ごとにダメージ量+1（最大3）\n一方攻撃時：スキル威力-3", "斬撃", [{ effect: "" }]).reasons;
   assert.equal(gio.length, 1);
   assert.equal(gio[0].value, -3, "the previous damage formula must not turn a later fixed power penalty into a per-unit formula");
   assert.equal(gio[0].unresolved, false);
   assert.equal(gio[0].resourceScaling, false);
 
-  const wrapped = api.kindMods("使用時：自分の呼吸が7以上なら\\nスキル威力+2", "斬撃", [{ effect: "" }]).reasons[0];
+  const wrapped = api.kindMods("使用時：自分の呼吸が7以上なら\nスキル威力+2", "斬撃", [{ effect: "" }]).reasons[0];
   assert.equal(wrapped.value, 2);
   assert.equal(wrapped.conditional, true, "a condition ending with なら continues across the line wrap");
 
-  const rank = api.kindMods("使用時：ランダムなスキルを2つ捨てる。捨てたスキルのランク/2\\nだけスキル威力増加", "斬撃", [{ effect: "" }]).reasons[0];
+  const rank = api.kindMods("使用時：ランダムなスキルを2つ捨てる。捨てたスキルのランク/2\nだけスキル威力増加", "斬撃", [{ effect: "" }]).reasons[0];
   assert.equal(rank.value, null);
   assert.equal(rank.unresolved, true, "the random discarded-skill rank formula continues across the line wrap but remains unquantified");
 });
