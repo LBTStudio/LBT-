@@ -250,9 +250,10 @@ function stripDiceIndexPrefix(effect) {
    「2-1：マッチ / 2-1：ダメージ / 2-2：マッチ / 2-2：ダメージ」と交互になり、
    どのダイスが高度Mbps を読めない。マッチ行を全部集めてから
    ダメージ行を並べる。各行のラベルは 2-1 のように元のまま残る。 */
-function pushExecRows(out, mahi, label, isDefense, defenseFormula = "DT") {
+function pushExecRows(out, mahi, label, isDefense, defenseFormula = "DT", conditionalMatchable = false) {
   if (isDefense) {
-    out.push({ kind: "dt", text: `${mahi}+{${defenseFormula}} ${label}：判定` });
+    out.push({ kind: "dt", text: `${mahi}+{${defenseFormula}} ${label}：判定${conditionalMatchable ? "（通常時）" : ""}` });
+    if (conditionalMatchable) out.push({ kind: "dt", text: `${mahi}+{MDT} ${label}：判定（条件成立時）` });
     return;
   }
   out.push({ kind: "mt", text: `${mahi}+{MT} ${label}：マッチ` });
@@ -817,6 +818,8 @@ function buildPalette(state) {
       const isMatchableDefense = typ.startsWith("\u30DE\u30C3\u30C1\u53EF\u80FD");
       const isDefense = isMatchableDefense || typ === "\u9632\u5FA1" || typ === "\u56DE\u907F" || typ.includes("\u53CD\u6483");
       const defenseFormula = isMatchableDefense ? "MDT" : "DT";
+      const isConditionalMatchable = !isMatchableDefense && isDefense
+        && `${eff} ${(sk.dice || []).map((d) => d.effect || "").join(" ")}`.includes("マッチ可能");
       const hasPerDicePlus = (sk.dice || []).some((d) => d.dPlus);
       const hasPerDiceCnt = (sk.dice || []).some((d) => d.dCnt);
       const auto = detectSkillDiceVariance(sk);
@@ -842,7 +845,7 @@ function buildPalette(state) {
 	        const mahi = buildMahiFormula(roll, dval, "", dPlusVar, dCntVar, dPlusOp);
         if (isDefense) {
           const defLabel = useDiceIdx ? `${rn}-${did}` : `${rn}`;
-          pushExecRows(execRows, mahi, defLabel, true, defenseFormula);
+          pushExecRows(execRows, mahi, defLabel, true, defenseFormula, isConditionalMatchable);
         } else {
           const label = useDiceIdx ? `${rn}-${did}` : `${rn}`;
           pushExecRows(execRows, mahi, label, false);
@@ -872,6 +875,8 @@ function buildPalette(state) {
           const isMatchableDefense = typ.startsWith("\u30DE\u30C3\u30C1\u53EF\u80FD");
           const isDefense = isMatchableDefense || typ === "\u9632\u5FA1" || typ === "\u56DE\u907F" || typ.includes("\u53CD\u6483");
           const defenseFormula = isMatchableDefense ? "MDT" : "DT";
+      const isConditionalMatchable = !isMatchableDefense && isDefense
+        && `${eff} ${(sk.dice || []).map((d) => d.effect || "").join(" ")}`.includes("マッチ可能");
           const headParts = [
             `\u3010\u540C\u5316\uFF5C${rank}\u3011${rnk}\uFF1A${name}`,
             `${typ}${sin ? "\uFF1A" + sin : ""}${aoe ? "\u3000\u5E83\u57DF\uFF1A" + aoe : ""}`
@@ -891,7 +896,7 @@ function buildPalette(state) {
             const mahi = buildMahiFormula(roll, dval, "", null, null);
             if (isDefense) {
               const defLabel = useDiceIdx ? `同化${rn}-${did}` : `同化${rn}`;
-              pushExecRows(execRows, mahi, defLabel, true, defenseFormula);
+              pushExecRows(execRows, mahi, defLabel, true, defenseFormula, isConditionalMatchable);
             } else {
               const label = useDiceIdx ? `同化${rn}-${did}` : `同化${rn}`;
               pushExecRows(execRows, mahi, label, false);
