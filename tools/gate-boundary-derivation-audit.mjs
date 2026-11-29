@@ -108,7 +108,9 @@ function rawTexts(p,skill){
   const value=String(text||"");
   if(value)out.push({text:value,other,origin});
  };
- add([p.passive_cond,p.passive_effect].filter(Boolean).join("\n"),"normalized:passive");
+ // Mirror passiveBonus(): the passive condition and its combined effect are
+ // separated by a sentence boundary, not by a soft-wrap newline.
+ add([p.passive_cond,p.passive_effect].filter(Boolean).join("。"),"normalized:passive");
  add(p.passive_always,"normalized:passive-always");
  add(p.passives,"normalized:appendix-passives");
  for(const b of [...(p.unique_buffs||[]),...(p.unique||[])]){
@@ -132,13 +134,23 @@ function rawTexts(p,skill){
   const label=String(otherSkill.name||otherSkill.rank||"unknown");
   add(otherSkill.effect,"normalized:sibling:"+label+":effect",true);
   (otherSkill.dice||[]).forEach((d,i)=>add(d.effect,"normalized:sibling:"+label+":die"+(i+1),true));
+  // deferredSkillBonus strips whitespace and parses each timing/period segment
+  // independently before calling kindMods(); reconstruct those exact segments.
+  const deferredSplit=/(?=(?:使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|攻撃後|攻撃前|敵討伐時|R終了時|R開始時|戦闘開始時|回避時|回避成功時|防御時|守備時)[:：])|[。]/;
+  const effectSegments=String(otherSkill.effect||"").replace(/\s/g,"").split(deferredSplit).filter(Boolean);
+  effectSegments.forEach((segment,i)=>add(segment,"deferred-source:"+label+":effect:"+i,true));
+  (otherSkill.dice||[]).forEach((die,dieIndex)=>{
+   const segments=String(die.effect||"").replace(/\s/g,"").split(deferredSplit).filter(Boolean);
+   segments.forEach((segment,i)=>add(segment,"deferred-source:"+label+":die"+(dieIndex+1)+":"+i,true));
+  });
  }
  // Keep the source JSON alongside its normalized view. This is especially
  // important where normalizeSkillSet or appendix recovery changes line-wraps,
  // labels, or derived-skill metadata before candidates are constructed.
  const raw=p.raw&&typeof p.raw==="object"?p.raw:null;
  if(raw){
-  add([raw.passive_cond,raw.passive_effect].filter(Boolean).join("\n"),"raw-json:passive");
+  const rawPassiveEffect=[raw.passive_effect,raw.passive_always].filter(Boolean).join("\n");
+  add([raw.passive_cond,rawPassiveEffect].filter(Boolean).join("。"),"raw-json:passive");
   add(raw.passive_always,"raw-json:passive-always");
   add(raw.passives,"raw-json:appendix-passives");
   for(const b of [...(raw.unique_buffs||[]),...(raw.unique||[])]){
@@ -285,9 +297,9 @@ function derive(x,persona,skill){
  return {unmatchedReason:sourceHits.size?"source-found-context-mismatch":"source-not-found",sourceHits:[...sourceHits].slice(0,12)};
 }
 
-let checked=0,matched=0,structuralTransitions=0;
+let checked=0,matched=0,structuralTransitions=0,manualRuleCandidates=0;
 const matchedByContextForm={local:0,localNormalized:0,helperWholePrefix:0,helperClausePrefix:0};
-const structuralSamples=[];
+const structuralSamples=[],manualRuleSamples=[];
 const bad={afterResolution:[],excludedRecipient:[],recipientUnresolved:[],unmatched:[]};
 for(const r of A.records){
  for(const field of ["passCandidates","effectCandidates"])for(const x of (r[field]||[])){
@@ -302,7 +314,20 @@ for(const r of A.records){
    continue;
   }
   const d=derive(x,r.persona,r.skill);
-  if(d.unmatchedReason){bad.unmatched.push({p:r.persona.name,s:r.skill.name,src:x.source,ctx:x.context||"",candidateOrigin:x.origin||null,candidateFlags:{afterResolution:!!x.afterResolution,excludedRecipient:!!x.excludedRecipient,recipientUnresolved:!!x.recipientUnresolved},conditionCategories:x.conditionCategories||[],reason:d.unmatchedReason,sourceHits:d.sourceHits});continue;}
+  if(d.unmatchedReason){
+   const details={p:r.persona.name,s:r.skill.name,src:x.source,ctx:x.context||"",candidateOrigin:x.origin||null,candidateFlags:{afterResolution:!!x.afterResolution,excludedRecipient:!!x.excludedRecipient,recipientUnresolved:!!x.recipientUnresolved},conditionCategories:x.conditionCategories||[],reason:d.unmatchedReason,sourceHits:d.sourceHits};
+   // These five candidates are explicit general-rule applications from the
+   // terminology reference, not auto-generated local-context candidates.
+   // Keep them visible in their own evidence bucket only when their source
+   // phrase is independently present in this exact skill's text.
+   if(x.origin==="リファレンス141-147 (一般規則)"&&d.sourceHits?.some(hit=>hit.startsWith("normalized:skill:")||hit.startsWith("raw-json:skill:"))){
+    manualRuleCandidates++;
+    manualRuleSamples.push(details);
+    continue;
+   }
+   bad.unmatched.push(details);
+   continue;
+  }
   matched++;
   matchedByContextForm[d.contextForm]=(matchedByContextForm[d.contextForm]||0)+1;
   for(const k of ["afterResolution","excludedRecipient","recipientUnresolved"]){
@@ -310,13 +335,13 @@ for(const r of A.records){
   }
  }
 }
-const gateCandidates=matched+bad.unmatched.length;
+const gateCandidates=matched+manualRuleCandidates+bad.unmatched.length;
 const unmatchedReasons={},unmatchedByOrigin={};
 for(const x of bad.unmatched){
  unmatchedReasons[x.reason]=(unmatchedReasons[x.reason]||0)+1;
  const key=x.candidateOrigin||"(origin missing)";
  unmatchedByOrigin[key]=(unmatchedByOrigin[key]||0)+1;
 }
-const out={checked,gateCandidates,matched,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons,unmatchedByOrigin,samples:bad,structuralSamples};
+const out={checked,gateCandidates,matched,manualRuleCandidates,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons,unmatchedByOrigin,samples:bad,structuralSamples,manualRuleSamples};
 writeFileSync("tmp/gate-boundary-derivation.json",JSON.stringify(out,null,1),"utf8");
-console.log(JSON.stringify({checked,gateCandidates,matched,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons,unmatchedByOrigin}));
+console.log(JSON.stringify({checked,gateCandidates,matched,manualRuleCandidates,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons,unmatchedByOrigin}));
