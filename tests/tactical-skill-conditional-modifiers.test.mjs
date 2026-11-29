@@ -2081,6 +2081,7 @@ test("実データのアニス「決死の境界線」のダイス威力+45は�
   assert.equal(candidate.scope, "current");
   assert.equal(candidate.conditional, true, "補正後のダイス値4という条件を維持する");
   assert.deepEqual(Array.from(candidate.targets), [0], "条件は1d4だけに適用する");
+  assert.deepEqual(Array.from(candidate.conditionCategories), ["status"], "補正後の値を成立させるバフ・デバフ条件は状態フィルターに分類する");
   assert.match(candidate.context, /バフ・デバフを差し引いたダイスの値が4なら/);
   assert.equal(result.bonus, 0, "条件付き+45は無条件のスキル威力へ混ぜない");
   assert.ok(!result.candidates.some(x => /-44/.test(String(x.source || ""))), "クリティカル失敗時ダメージ-44を威力候補にしない");
@@ -2094,6 +2095,10 @@ test("実データのアニス「決死の境界線」のダイス威力+45は�
   controls.includeConditional.checked = false;
   assert.equal(api.conditionalBonus(row, "selected", "effect"), 0, "条件補正フィルターOFFでは+45をEVへ入れない");
   controls.includeConditional.checked = true;
-  assert.equal(api.conditionalBonus(row, "selected", "effect"), 45, "条件補正フィルターONでのみ+45候補を適用する");
+  controls.condOther.checked = false;
+  controls.condStatus.checked = false;
+  assert.equal(api.conditionalBonus(row, "selected", "effect"), 0, "状態フィルターOFFでは+45をEVへ入れない");
+  controls.condStatus.checked = true;
+  assert.equal(api.conditionalBonus(row, "selected", "effect"), 45, "状態フィルターONで+45候補を適用する");
 });
 
