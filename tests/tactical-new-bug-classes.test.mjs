@@ -105,6 +105,9 @@ test("core RYU treats Guard and Pierce as mutually exclusive selectable scenario
   const s4 = find(A, persona, "アルカナ・ピアース");
   assert.ok(s1 && s2 && s4);
 
+  element("includeConditional").checked = true;
+  element("includePassive").checked = true;
+  element("includeEffect").checked = true;
   element("ryuStateScenario").value = "protect";
   assert.equal(A.matchPowerPerDie(s1, 0), 1, "Guard S1 match power only");
   assert.equal(A.matchPowerPerDie(s4, 0), 2, "Guard S4 match power only");
@@ -157,7 +160,7 @@ test("Matchlock Ege fixed damage uses one resistance branch, never both", () => 
 });
 
 test("East Shi S4 aim count selects flat and critical branches independently", () => {
-  const { ctx } = load();
+  const { ctx, element } = load();
   const r = find(ctx.api, "東部シ協会3課フィクサー", "閃弓");
   assert.ok(r);
   assert.deepEqual(Array.from(ctx.api.flatDamage(r).flatDice), [14], "default aim count zero does not assume maximum aim");
@@ -166,11 +169,11 @@ test("East Shi S4 aim count selects flat and critical branches independently", (
   assert.deepEqual(Array.from(ctx.api.flatDamage(r).flatDice), [30], "four aim stacks add flat +16 plus the S4 stance bonus");
   assert.deepEqual(Array.from(ctx.api.flatDamage(r).critDice), [44], "four aim stacks replace critical +16 with +44");
   const aimDValue=[...(r.passCandidates||[]),...(r.effectCandidates||[])].find(x=>x.manualEastShiAim);
-  assert.ok(aimDValue,"aim-derived d-value remains an explicit candidate");
+  assert.ok(aimDValue,"aim-derived d-value remains a manually reviewed candidate");
   element("includeConditional").checked=true;
   element("includeEffect").checked=true;
   element("condStats").checked=true;
-  assert.equal(ctx.api.conditionalPerDie(r,0,"all"),4,"four aim stacks add +4 d-value per die");
+  assert.equal(ctx.api.conditionalPerDie(r,0,"all"),4,"four selected aim counts add +4 d-value per die");
 });
 
 test("Fuel and hit-count clauses stay out of baseline EV without the required state", () => {
