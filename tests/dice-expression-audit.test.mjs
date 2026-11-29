@@ -120,7 +120,7 @@ test("DB全人格のPALETTE代入式・ダイス式に生の変数名や非対�
           return;
         }
         // ダイス実行行は「<ダイス式>+{MT} ラベル」の形。式部分だけを検査する。
-        const executed = line.match(/^([0-9(][^\s]*?)\+\{(?:MT|DM|DT|QB)\}/u);
+        const executed = line.match(/^([0-9(][^\s]*?)\+\{(?:MT|DM|DT|MDT|QB)\}/u);
         if (executed) {
           const error = diceError(executed[1]);
           if (error) problems.push(`${label} ${executed[1]} → ${error}`);
