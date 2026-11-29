@@ -587,9 +587,11 @@ function conditionClasses(context){
  if(/マッチ|クリティカル|敵討伐|攻撃的中|被攻撃|マッチ勝利時|マッチ敗北時|一方攻撃時|使用時|戦闘開始時|R開始時|R終了時|ターン終了時|攻撃前|攻撃後|次のR|次R|的中時|相殺時|守備成功時|回避成功時/.test(s))tags.push("trigger");
  return tags.length?tags:["other"];
 }
-function targetsForModifier(scope,count,dice,targetType,skillType){
+function targetsForModifier(scope,count,dice,targetType,skillType,currentDieIndex=null){
  if(scope==="first")return count?[0]:[];
  if(scope==="last")return count?[count-1]:[];
+ if(scope==="current")return currentDieIndex!==null&&currentDieIndex>=0&&currentDieIndex<count?[currentDieIndex]:Array.from({length:count},(_,i)=>i);
+ if(scope==="next")return currentDieIndex!==null&&currentDieIndex>=0&&currentDieIndex+1<count?[currentDieIndex+1]:[];
  if(scope==="matching"){
   const found=(dice||[]).map((d,i)=>({d,i})).filter(x=>String(x.d.effect||"").includes(targetType)).map(x=>x.i);
   return found.length?found:(String(skillType||"").includes(String(targetType||""))?Array.from({length:count},(_,i)=>i):[]);
@@ -604,7 +606,7 @@ function diceIncreaseSupply(persona,skill){
  if(/戦術選択ダイスロールに含まれない/.test(String(skill?.effect||"")))return hits.some(m=>!/戦術選択/.test(own.slice(Math.max(0,m.index-30),m.index)));
  return true;
 }
-function kindMods(text,skillType,dice=[],persona=null,skill=null){
+function kindMods(text,skillType,dice=[],persona=null,skill=null,currentDieIndex=null){
  const src=String(text||"").replace(/[＋]/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(line=>line.replace(/[ \t\u3000]+/g,"").replace(/(^|[。\n])[-・](?=[^\d\s])/g,"$1").replace(/(?<=[\d、。])[-−]+(?=[^\d\s])/g,"")).join("\n");
  const reasons=[],occupied=[];
  const applies=prefix=>!prefix||(prefix==="攻撃"?!/防御|回避/.test(skillType):String(skillType||"").includes(prefix));
@@ -619,8 +621,9 @@ function kindMods(text,skillType,dice=[],persona=null,skill=null){
   {re:/(マッチ)威力(?:を|が|は)?(\d+)\s*(増加|上昇)/g,scope:"all",label:"マッチ威力変動",kind:"change",matchPower:true,forceAll:true},
   {re:/(マッチ)威力[^。]{0,24}?(増加|上昇)(?:\s*[（(][^）)]{0,25}最大\s*(\d+)[^）)]*[）)])?/g,scope:"all",label:"式によるマッチ威力増加",kind:"dynamic",matchPower:true,forceAll:true},
   {re:/(マッチ)威力(?:を|が|は)?(?:増加|上昇)/g,scope:"all",label:"数値未確定のマッチ威力増加",kind:"unresolved",matchPower:true,forceAll:true},
-  {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:スキル)?(?:の)?威力(?:とマッチ威力)?(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"スキル威力",kind:"signed",range:true},
-  {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:の)?(?:ダイスの)?ダイス威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"ダイス威力",kind:"signed",range:true},
+  {re:/(?:次の|次)ダイス(?:の)?(?:ダイス)?威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"next",label:"次のダイス威力",kind:"signed",range:true},
+  {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:の)?(?:ダイスの)?ダイス威力(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"current",label:"ダイス威力",kind:"signed",range:true},
+  {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:スキル)?(?:の)?(?<!ダイス)威力(?:とマッチ威力)?(?:を|が|は)?\s*([+-]\s*\d+)(?:\s*(?:~|〜|～)\s*(\d+))?(?:\s*[（(]最大\s*(\d+)[）)])?/g,scope:"all",label:"スキル威力",kind:"signed",range:true},
   {re:/((?:斬撃|貫通|打撃|銃撃)?)(?:最後の|最終)ダイス(?:の)?(?:ダイス)?威力(?:が|を)?\s*(\d+)\s*(増加|上昇|減少)/g,scope:"last",label:"最後のダイス威力変動",kind:"change"},
   {re:/((?:斬撃|貫通|打撃|銃撃)?)(?:最初の|1番目の)ダイス(?:の)?(?:ダイス)?威力(?:が|を)?\s*(\d+)\s*(増加|上昇|減少)/g,scope:"first",label:"最初のダイス威力変動",kind:"change"},
   {re:/((?:斬撃|貫通|打撃|銃撃|攻撃)?)(?:スキル)?威力(?:が|を)?\s*(\d+)\s*(増加|上昇|減少)/g,scope:"all",label:"威力変動",kind:"change"},
@@ -743,7 +746,7 @@ const grantExcluded=/^[、。]?を付与/.test(after)&&(/(?:自分を除く|自�
     }
    }
    const excludedRecipient=!recipient.applies||grantExcluded;
-   const conditional=unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態/.test(context)||event||afterResolution;
+   const conditional=unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態|破壊された時/.test(context)||event||afterResolution;
    const targetType=p.targetGroup?m[p.targetGroup]:null;
    const targets=targetsForModifier(p.scope,dice.length,dice,targetType,skillType);
    reasons.push({label:p.label,value,scope:p.scope,targets,diceValue:!!p.diceValue,diceCount:!!p.diceCount,conditional:conditional||!!resourceSupply?.conditional,afterResolution,conditionCategories:conditionClasses(context).concat(/次のR|次R/.test(context)?["deferred"]:[]),targetConditions,recipientScope:recipient.scope,recipientAffiliation:recipient.affiliation||null,recipientTeam:recipient.team||null,recipientUnresolved,excludedRecipient,resourceScaling:perUnit,resourceName:resourceScaling?.resource||resourceCondition?.resource||null,resourceSupply,unresolved,source:m[0],context});
@@ -767,7 +770,7 @@ function candidateValue(x){
 function formatModifierReason(x,origin=""){
  const resolved=candidateValue(x);
  const amount=(resolved>=0?"+":"")+resolved;
- const scope=x.scope==="all"?"全ダイス":x.scope==="first"?"最初のダイス":x.scope==="last"?"最終ダイス":x.scope==="matching"?"該当属性ダイス":"対象ダイス";
+ const scope=x.scope==="all"?"全ダイス":x.scope==="first"?"最初のダイス":x.scope==="last"?"最終ダイス":x.scope==="matching"?"該当属性ダイス":x.scope==="current"?"このダイス":x.scope==="next"?"次のダイス":"対象ダイス";
  const target=x.targetConditions?.length?" / 対象:"+x.targetConditions.map(item=>item.value).join("・"):"";
  const recipient=x.recipientUnresolved?"（受け手未確定 +"+resolved+"：EV対象外）":x.recipientScope==="affiliation"?"（"+x.recipientAffiliation+"所属の受け手限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.recipientScope==="team"?"（"+x.recipientTeam+"限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.excludedRecipient?"（評価対象外：他者への付与）":"";
  const supply=x.resourceSupply?"（"+x.resourceName+"供給:"+x.resourceSupply.total+(x.resourceSupply.notes.length?" / "+x.resourceSupply.notes.join("・"):"")+(x.resourceSupply.unknown?.length?" / 供給元未特定 +"+resolved:"")+"）":"";
@@ -885,7 +888,7 @@ function skillBonus(skill,persona=null){
   reasons.push(formatModifierReason(x));
  }
  dice.forEach((d,i)=>{
-  const m=kindMods(String(d.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力"),skill.type||"",dice,persona,skill);
+  const m=kindMods(String(d.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力"),skill.type||"",dice,persona,skill,i);
   for(const x of m.reasons){
    if(/マッチ威力/.test(String(x.label||""))&&/次のR|次R/.test(String(x.context||"")))continue;
    const nextDie=x.diceCount&&/次のダイス/.test(String(x.context||""));
