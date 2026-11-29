@@ -489,19 +489,27 @@ test("unresolved positive conditional bonuses are added as maximum candidates", 
     createElement: () => ({ click() {} })
   };
   const ctx = { document }; vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,conditionModifierEnabled,candidateValue,conditionalPerDie};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,conditionModifierEnabled,candidateValue,conditionalPerDie,formatModifierReason};", ctx);
   const A = ctx.api;
   for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther", "condDeferred"]) element(id).checked = true;
 
-  let newlyEnabled = 0;
+  let newlyEnabled = 0, unboundedExcluded = 0;
   for (const r of A.records) for (const field of ["passCandidates", "effectCandidates"]) for (const x of (r[field] || [])) {
+    if (x.unresolved && !Number.isFinite(x.value) && x.resourceScaling && !/最大\\s*\\d+/.test(String(x.source || ""))) {
+      assert.equal(A.candidateValue(x), 0, "a per-unit +N without a stated maximum is not itself an upper bound: " + x.source);
+      assert.match(A.formatModifierReason(x), /数値未確定・EV対象外/, "unbounded per-unit formulas remain explicitly unquantified: " + x.source);
+      assert.equal(A.conditionModifierEnabled(x), false, "unbounded per-unit formulas stay out of selected EV: " + x.source);
+      unboundedExcluded++;
+      continue;
+    }
     if (!A.conditionModifierEnabled(x)) continue;
     if (x.unresolved && !Number.isFinite(x.value)) {
-      assert.ok(A.candidateValue(x) > 0, "only positive maximum candidates are added: " + x.source);
+      assert.ok(A.candidateValue(x) > 0, "only explicit positive maximum candidates are added: " + x.source);
       assert.ok(!x.afterResolution && !x.excludedRecipient && !x.recipientUnresolved, "post-resolution and other-recipient effects stay excluded");
       newlyEnabled++;
     }
   }
+  assert.ok(unboundedExcluded > 0, "real unbounded per-unit formulas are found and excluded without a numeric ceiling");
   assert.ok(newlyEnabled >= 600, "previously unresolved bonuses are now treated as maximum candidates, got " + newlyEnabled);
 
   const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
