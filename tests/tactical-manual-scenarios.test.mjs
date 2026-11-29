@@ -119,13 +119,13 @@ test("East Shi aim count applies damage, replacement critical damage, and d-valu
   assert.ok(r);
   r.manualEastShiAimCount = 4;
   const damage = api.flatDamage(r);
-  assert.deepEqual(arr(damage.flatDice), [16]);
-  assert.deepEqual(arr(damage.critDice), [44]);
+  assert.deepEqual(arr(damage.flatDice), [30], "base 狙撃姿勢 +14 plus aim +16");
+  assert.deepEqual(arr(damage.critDice), [60], "base critical +16 plus replacement aim +44");
   assert.equal(api.conditionalPerDie(r, 0), 4, "skill d値+4 adds four to the skill die value");
   r.manualEastShiAimCount = 0;
   const zero = api.flatDamage(r);
-  assert.deepEqual(arr(zero.flatDice), [0]);
-  assert.deepEqual(arr(zero.critDice), [0]);
+  assert.deepEqual(arr(zero.flatDice), [14]);
+  assert.deepEqual(arr(zero.critDice), [16]);
   assert.equal(api.conditionalPerDie(r, 0), 0);
 });
 
@@ -183,7 +183,7 @@ test("Flame Fist fuel replacement and W Corp B hit-count branch stay out of base
   const { api } = load();
   const flame = find(api, "炎拳事務所フィクサー", "焼き尽くす");
   assert.ok(flame);
-  assert.deepEqual(arr(api.flatDamage(flame).flatDice), [0, 0]);
+  assert.deepEqual(arr(api.flatDamage(flame).flatDice), [5, 5], "independent fixed damage remains; fuel +1/+3 replacement is excluded");
 
   const wcorp = find(api, "W社3級整理要員B", "空間切断");
   assert.ok(wcorp);
