@@ -2016,3 +2016,37 @@ test("実データの火力集中にある捨てたスキルのランク比例�
   };
   assert.equal(api.conditionalBonus(row, "all", "effect"), 0, "ランク不明の式を通常EVへ加算しない");
 });
+
+
+test("DEBUG ジェフタ戦術4の実データ補正内訳", () => {
+  const { api } = loadHelpers();
+  const open = '<script id="appendix-data" type="application/json">';
+  const start = html.indexOf(open);
+  assert.notEqual(start, -1);
+  const body = start + open.length;
+  const end = html.indexOf("</script>", body);
+  const appendix = JSON.parse(html.slice(body, end));
+  const persona = appendix.find(item => item.name === "終止符事務所フィクサー ジェフタ");
+  assert.ok(persona);
+  const summarize = skill => {
+    const pass = api.passiveBonus(persona, skill);
+    const effect = api.skillBonus(skill, persona);
+    const explain = x => ({
+      label:x.label,value:x.value,source:x.source,context:x.context,conditional:x.conditional,
+      unresolved:x.unresolved,afterResolution:x.afterResolution,categories:x.conditionCategories,
+      target:x.targetConditions,resourceScaling:x.resourceScaling,resourceName:x.resourceName,
+      resourceSupply:x.resourceSupply
+    });
+    const row = {dieRows:skill.dice.map(()=>({base:15})),passCandidates:pass.candidates,effectCandidates:effect.candidates};
+    return {
+      name:skill.name,rank:skill.rank,roll:skill.dice.map(d=>d.roll),
+      passBonus:pass.bonus,skillBonus:effect.bonus,
+      passCandidates:pass.candidates.map(explain),effectCandidates:effect.candidates.map(explain),
+      allConditional:api.conditionalBonus(row,"all","both"),
+      totalWithAll:15+pass.bonus+effect.bonus+api.conditionalBonus(row,"all","both")
+    };
+  };
+  console.log("[JEFTA-MATCH-AUDIT]",JSON.stringify({
+    persona:persona.name,passives:persona.passives,skills:persona.skills.filter(s=>String(s.rank).startsWith("スキル4")).map(summarize)
+  }));
+});
