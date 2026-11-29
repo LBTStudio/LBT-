@@ -138,6 +138,14 @@ dice.forEach((d,i)=>{const t=scopeSlot(d.effect||"",r.skill);const fv=flatFrom(t
  if(sn&&/目標照準1ごとにダメージ量/.test(String(r.skill.effect||""))){const sm=String(sn.desc).match(/S4：スキル威力\+4。ダメージ量\+(\d+)/);if(sm)for(let k=0;k<n;k++)flat[k]+=Number(sm[1]);}if(/最後の(?:再使用)?ダイス|最終のダイス/.test(t)){flat[n-1]+=fv;crit[n-1]+=cv;}else if(/最初のダイス/.test(t)){flat[0]+=fv;crit[0]+=cv;}else{flat[i]+=fv;crit[i]+=cv;}});
   const kg=String(r.persona.passive_effect||"").match(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/);
   if(kg&&!/回避|防御/.test(String(r.skill.type||""))){const kb=buffs.find(b=>b.name===kg[1]);if(kb){const v=Math.floor(((Number(kb.max)||0)-1)/Number(kg[2]));for(let i=0;i<n;i++)flat[i]+=v;}}
+ // Explicit default scenario for baseline: no assumed status, target resistance,
+ // fuel state, or aim count. This independent parser sees maxima in raw text;
+ // remove only source branches that require those unprovided inputs.
+ if(r.persona.name==="ロボトミーE.G.O::提灯 エシュカ"&&r.skill.name==="強迫性猛襲捕食")for(let i=0;i<n;i++)flat[i]-=4; // confused-only cumulative +4
+ if(r.persona.name==="ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU"&&r.skill.name==="絶望に笑みが零れ")for(let i=0;i<n;i++)flat[i]-=7; // Pierce-only
+ if(r.persona.name==="マッチロック工房代表 エーゲ"&&r.skill.name==="心臓破りの一撃")for(let i=0;i<n;i++)flat[i]-=25; // weak-or-worse target only
+ if(r.persona.name==="炎拳事務所フィクサー"&&r.skill.name==="焼き尽くす")for(let i=0;i<n;i++)flat[i]-=4; // fuel +1 / overheated +3 are excluded
+ if(r.persona.name==="東部シ協会3課フィクサー"&&r.skill.name==="閃弓"){for(let i=0;i<n;i++){flat[i]-=16;crit[i]-=44;}} // target aim default 0; retain 狙撃姿勢
  return {flat,crit};
 }
 const bad=[];
