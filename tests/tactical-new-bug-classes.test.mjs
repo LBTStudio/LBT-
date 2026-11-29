@@ -71,6 +71,14 @@ test("d数-1 on a subtractive die adds half the die face; 守る剣/貫く剣 ar
   const { ctx } = load();
   const r = find(ctx.api, "ロボトミーE.G.O:涙で研ぎ澄まされた剣", "アルカナ・ピアース");
   assert.ok(r);
+    const dbg = {
+    scenario:r.manualStateScenario, offset:r.manualMatchOffset,
+    rows:r.dieRows,
+    metric:r.dieRows.map((_,i)=>ctx.api.dieMetric(r,i)),
+    conditional:r.dieRows.map((_,i)=>ctx.api.conditionalPerDie(r,i,"all","both")),
+    candidates:[...(r.passCandidates||[]),...(r.effectCandidates||[])].map(x=>({label:x.label,value:x.value,source:x.source,context:x.context,conditional:x.conditional,categories:x.conditionCategories,state:x.manualStateChoice,notApplied:x.manualNotApplied,diceCount:x.diceCount,targets:x.targets})),
+  };
+  console.log("RYU DEBUG "+JSON.stringify(dbg));
   const per = Array.from(r.dieRows, (_, i) => ctx.api.dieMetric(r, i).all);
   // 目視監査: この人格の平坦ダメージは貫く剣側（悲痛の宿る剣 固定HPダメージ7x2）を採用。
   // 守る剣側のマッチ威力+2 は排他のため加算しない（従来の 20.5 は両方を数えていた）。
