@@ -249,12 +249,13 @@ test("UI監査はSINNER SELECTの初期画面を含むダイアログをaxe診�
   assert.ok(axeDetail.includes("window.axe.run"));
 });
 
-test("320px設定画面の標準式入力はラベル・操作と分離し、入力欄を全幅で確保する", () => {
-  assert.ok(sections.includes("settings-builtin-formula-row"));
-  assert.ok(sections.includes("settings-builtin-formula-expression"));
-  assert.ok(mobileAuditCss.includes("@media (max-width: 400px)"));
-  assert.ok(mobileAuditCss.includes('"expression expression"'));
-  assert.ok(mobileAuditCss.includes("settings-builtin-formula-expression"));
+test("320px幅の代入式編集は式入力を全幅で確保し、項目チップを折り返せる", () => {
+  assert.ok(sections.includes("formula-builtin-card"));
+  assert.ok(sections.includes("formula-expression-input"));
+  assert.ok(workbenchCss.includes("@media (max-width: 420px)"));
+  assert.match(workbenchCss, /\.formula-expression-input\s*\{[\s\S]*?width: 100%/);
+  assert.match(workbenchCss, /\.formula-reference-list\s*\{[\s\S]*?flex-wrap: wrap/);
+  assert.match(workbenchCss, /\.formula-reference-chip\s*\{[\s\S]*?min-height: 36px/);
 });
 
 test("スマホの検索・プレビュー操作は最低40pxのタップ幅を確保する", () => {
