@@ -633,8 +633,8 @@ test("a per-N consumption bonus uses the stated consumption cap", () => {
   assert.equal(A.candidateValue(consumption), 4, "20 is the maximum possible spend, giving an upper bound of +4");
   assert.equal(consumption.unresolved, true, "the maximum spend does not prove that 20 deep tears are consumed");
   assert.ok(A.formatModifierReason(consumption).includes("上限候補 +4 / 実効値未確定"));
-  assert.equal(r.effectCandidates.some(x => /深い涙\/2だけダメージ量増加/.test(String(x.source || ""))), false, "resource-based damage scaling is not calculated or added as a candidate");
-  assert.equal(A.conditionalPerDie(r, 0), 7, "only the already-supported target/status and skill-power candidates remain; deep-tears damage scaling is excluded");
+  assert.equal(r.effectCandidates.some(x => /深い涙/.test(String(x.source || "") + " " + String(x.context || ""))), false, "deep-tears-based damage and skill-power scaling are excluded from candidate evaluation");
+  assert.equal(A.conditionalPerDie(r, 0), 3, "only the target Sinking condition remains; deep-tears consumption is outside ranking scope");
 
   const bloodMeal = A.records.find(x => x.persona.name === "ラ・マンチャランド第二区画血鬼 クロム" && x.skill.name === "耐え難きに耐え");
   assert.ok(bloodMeal, "the Crohm blood-meal consumption skill exists");

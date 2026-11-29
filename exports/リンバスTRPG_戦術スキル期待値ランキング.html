@@ -1010,6 +1010,14 @@ function addPersona(p){
  for(const skill of skillset){
   const dice=skill.dice||[], base=dice.reduce((a,d)=>a+(evRoll(d.roll)??0),0);
   const pass=passiveBonus(p,skill), effect=skillBonus(skill,p), deferred=deferredSkillBonus(p,skill);
+  // このランキングでは資源量を評価しない。RYUの深い涙消費量に依存する候補はEVにも条件候補にも含めない。
+  if(p.name==="ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU"&&["アルカナ・ピアース","アルカナ・ティアー・アンド・ピアース"].includes(skill.name)){
+   const deepTears=x=>/深い涙/.test(String(x.source||"")+" "+String(x.context||""));
+   pass.candidates=pass.candidates.filter(x=>!deepTears(x));
+   pass.reasons=pass.reasons.filter(x=>!/深い涙/.test(String(x)));
+   effect.candidates=effect.candidates.filter(x=>!deepTears(x));
+   effect.reasons=effect.reasons.filter(x=>!/深い涙/.test(String(x)));
+  }
   // 同一原文句がパッシブ/スキル効果の両方から候補化された場合は一方に残す。
   const normSrc=x=>String(x.source||"").replace(/\s/g,"");
   pass.candidates=pass.candidates.filter(x=>!effect.candidates.some(y=>normSrc(x)===normSrc(y)&&x.value===y.value));
