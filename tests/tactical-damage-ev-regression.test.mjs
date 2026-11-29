@@ -628,11 +628,7 @@ test("a per-N consumption bonus uses the stated consumption cap", () => {
   for (const id of ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther", "condDeferred"]) element(id).checked = true;
   const r = A.records.find(x => x.skill.name === "アルカナ・ティアー・アンド・ピアース");
   assert.ok(r, "the derived tear skill exists");
-  const consumption = r.effectCandidates.find(x => /消費した深い涙5ごとに/.test(String(x.context || "")));
-  assert.ok(consumption, "the per-5 tear consumption candidate is detected");
-  assert.equal(A.candidateValue(consumption), 4, "20 is the maximum possible spend, giving an upper bound of +4");
-  assert.equal(consumption.unresolved, true, "the maximum spend does not prove that 20 deep tears are consumed");
-  assert.ok(A.formatModifierReason(consumption).includes("上限候補 +4 / 実効値未確定"));
+
   assert.equal(r.effectCandidates.some(x => /深い涙/.test(String(x.source || "") + " " + String(x.context || ""))), false, "deep-tears-based damage and skill-power scaling are excluded from candidate evaluation");
   assert.equal(A.conditionalPerDie(r, 0), 3, "only the target Sinking condition remains; deep-tears consumption is outside ranking scope");
 
