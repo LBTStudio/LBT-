@@ -310,7 +310,7 @@ test("switching views preserves the chosen sort mode", () => {
   assert.equal(element("sort").value, "single", "the user's sort choice must survive the view switch");
 });
 
-test("critical probability is controlled by the scenario input, AoE remains per-target, and no unresolved text remains", () => {
+test("critical probability uses the scenario input, AoE remains per-target, and unquantified formulas are explicitly audited", () => {
   const defaults = { critRate: { type: "number", value: "0" }, targetCount: { type: "number", value: "1" }, sort: { type: "select-one", value: "selected" }, includePassive: { type: "checkbox", checked: false }, includeEffect: { type: "checkbox", checked: false }, includeExtra: { type: "checkbox", checked: true }, includeConditional: { type: "checkbox", checked: false } };
   const elements = new Map();
   const element = id => {
@@ -340,10 +340,24 @@ test("critical probability is controlled by the scenario input, AoE remains per-
   assert.equal(ctx.api.critRateValue(fur), 0, "values below zero are clamped");
   assert.equal(ctx.api.targetCountValue(), 1, "AoE is not multiplied by target count");
   assert.ok(ctx.api.records.filter(x => ctx.api.friendFoe(x)).length > 10, "friend/foe effects are detected for annotation");
+  const unresolvedBreakdowns = [];
   for (const r of ctx.api.records) for (const k of ["passCandidates", "effectCandidates"]) for (const x of r[k] || []) {
     const formatted = ctx.api.formatModifierReason(x);
-    assert.ok(!/数値未確定|条件式・実効値未確定/.test(formatted), "unresolved breakdown: " + [r.persona?.name, r.skill?.name, k, x.source, x.context, formatted].join(" | "));
+    if (/数値未確定|条件式・実効値未確定/.test(formatted)) {
+      unresolvedBreakdowns.push([
+        r.persona?.name || "",
+        r.skill?.name || "",
+        k,
+        String(x.source || "").replace(/\s+/g, " ").trim(),
+        String(x.context || "").replace(/\s+/g, " ").trim()
+      ]);
+    }
   }
+  assert.deepEqual(
+    unresolvedBreakdowns,
+    [["南部親指カポIII ロンド", "火力集中", "effectCandidates", "スキル威力増加", "捨てたスキルのランク/2だけ"]],
+    "Only the manually reviewed discarded-skill-rank formula may remain unquantified; it must stay outside EV."
+  );
   assert.ok(html.includes(".diceconf,.diceev{white-space:nowrap"), "dice and EV columns share alignment");
   assert.ok(html.includes(".diceconf .dierow,.diceev .dierow{display:block"), "each die is one row in both columns");
   const confCell = html.match(/<td class="diceconf">([\s\S]{0,420}?)<\/td>/)?.[1] || "";
