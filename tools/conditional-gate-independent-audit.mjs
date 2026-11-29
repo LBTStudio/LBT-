@@ -60,7 +60,9 @@ function rawClause(p,x){
  }
  return ctx;
 }
-function expectedGate(raw,x,persona){
+function expectedGate(raw,x,persona,manualState="pierce"){
+  if(x.manualNotApplied){globalThis.__gr='manual-unresolved';return false;}
+  if(x.manualStateChoice&&x.manualStateChoice!==manualState){globalThis.__gr='manual-state';return false;}
   if((x.conditionCategories||[]).includes("deferred")){globalThis.__gr='deferred';return !x.afterResolution&&!x.excludedRecipient&&!x.recipientUnresolved;}
   if(x.afterResolution||x.excludedRecipient||x.recipientUnresolved){globalThis.__gr='toolgate';return false;}
   const src=String(x.source||"").replace(/\s/g,"");
@@ -88,7 +90,7 @@ for(const r of ctx.api.records){
   for(const field of ["passCandidates","effectCandidates"])for(const x of (r[field]||[])){
     if(!x.conditional)continue;
     checked++;
-    globalThis.__gr='';const want=expectedGate(raw,x,r.persona);const reason=globalThis.__gr;
+    globalThis.__gr='';const want=expectedGate(raw,x,r.persona,r.manualStateScenario||"pierce");const reason=globalThis.__gr;
     const got=!!ctx.api.conditionModifierEnabled(x);
     // candidates with non-finite non-positive value are never applied (ref 190/193)
     const valueOk=ctx.api.candidateValue(x)>0;
