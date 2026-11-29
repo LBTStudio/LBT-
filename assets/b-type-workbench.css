@@ -692,7 +692,8 @@
 
 
 /* Formula editor: a dedicated, task-first workspace shared by desktop and mobile. */
-.settings-formula-editor-page {
+.settings-formula-editor-page,
+.build-formula-panel {
   display: grid;
   align-content: start;
   width: 100%;
@@ -702,6 +703,7 @@
   gap: 14px;
 }
 .settings-formula-editor-page .btype-page-heading { margin-bottom: 0; }
+.build-formula-panel .btype-page-heading { margin-bottom: 0; }
 .formula-scope-note {
   display: grid;
   grid-template-columns: 100px minmax(0, 1fr);
@@ -878,7 +880,8 @@
   .formula-builtin-footer .btn { justify-self: start; }
 }
 @media (max-width: 420px) {
-  .settings-formula-editor-page { gap: 10px; }
+  .settings-formula-editor-page,
+  .build-formula-panel { gap: 10px; }
   .formula-scope-note { grid-template-columns: minmax(0,1fr); gap: 4px; padding: 10px; }
   .formula-editor-section { padding: 10px; gap: 10px; }
   .formula-editor-section-head { align-items: stretch; flex-direction: column; }
