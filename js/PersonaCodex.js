@@ -554,6 +554,14 @@ const BaseInfoPanel = ({ state, dispatch }) => {
 const BaseInfoWorkspace = ({ state, dispatch }) => {
   const h = React.createElement;
   const equipped = !!state.personaSrc;
+  /* クイック検索・設定のショートカット・基本タブ内の式タブ選択では、
+     下部にある編集パネルへ直接フォーカスを移して操作開始点を揃える。 */
+  React.useEffect(() => {
+    if (state.ui?.currentSection !== "baseinfo" || state.ui?.basicFormatTab !== "formulas") return;
+    if (typeof document === "undefined") return;
+    const panel = document.getElementById("build-params-panel-formulas");
+    if (panel && !panel.hidden) panel.scrollIntoView({ block: "start", behavior: "auto" });
+  }, [state.ui?.currentSection, state.ui?.basicFormatTab]);
   return h("div", { className: "baseinfo-workspace piece-workspace" },
     h("div", { className: "equipped-unified" }, h(BaseInfoPanel, { state, dispatch })),
     !equipped && h("p", { className: "ledger-note", style: { marginTop: "var(--s-2)" } },
