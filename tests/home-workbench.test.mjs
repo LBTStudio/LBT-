@@ -206,3 +206,10 @@ test("初回キャラクター作成は名前だけで進め、用途タグと�
   assert.match(accountsCss, /\.acct-optional-settings/);
   assert.match(accountsCss, /\.acct-panel-accounts > \.acct-grid:has\(\.acct-card--add:only-child\)/);
 });
+
+
+test("モバイルのその他シートから詳細設定へ移動すると、内部ビューを設定ハブへ戻す", () => {
+  assert.match(app, /onNavigate: \(id\) => dispatch\(\{ type: "SET_UI", ui: \{ currentSection: id, \...\(id === "settings" \? \{ settingsView: "overview" \} : \{\}\)/);
+  assert.match(app, /id === "shop" \? \{ shopView: "overview" \}/);
+  assert.match(app, /id === "roster" \? \{ libraryTab: "home" \}/);
+});

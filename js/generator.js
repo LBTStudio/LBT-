@@ -250,9 +250,10 @@ function stripDiceIndexPrefix(effect) {
    「2-1：マッチ / 2-1：ダメージ / 2-2：マッチ / 2-2：ダメージ」と交互になり、
    どのダイスが高度Mbps を読めない。マッチ行を全部集めてから
    ダメージ行を並べる。各行のラベルは 2-1 のように元のまま残る。 */
-function pushExecRows(out, mahi, label, isDefense) {
+function pushExecRows(out, mahi, label, isDefense, defenseFormula = "DT", conditionalMatchable = false) {
   if (isDefense) {
-    out.push({ kind: "dt", text: `${mahi}+{DT} ${label}：判定` });
+    out.push({ kind: "dt", text: `${mahi}+{${defenseFormula}} ${label}：判定${conditionalMatchable ? "（通常時）" : ""}` });
+    if (conditionalMatchable) out.push({ kind: "dt", text: `${mahi}+{MDT} ${label}：判定（条件成立時）` });
     return;
   }
   out.push({ kind: "mt", text: `${mahi}+{MT} ${label}：マッチ` });
@@ -427,6 +428,8 @@ const DEF_FMLS = [
   { name: "MT", expr: "{\u30D1\u30EF\u30FC}-{\u865A\u5F31}+{\u5171\u9CF4}+{\u30B9\u30AD\u30EB\u5A01\u529B}+{\u30DE\u30C3\u30C1\u5A01\u529B\u5897\u52A0}-{\u30DE\u30C3\u30C1\u5A01\u529B\u4F4E\u4E0B}", builtin: true },
   { name: "DM", expr: "{\u30D1\u30EF\u30FC}-{\u865A\u5F31}+{\u5171\u9CF4}+{\u30B9\u30AD\u30EB\u5A01\u529B}+{\u30C0\u30E1\u30FC\u30B8\u91CF\u5897\u52A0}-{\u30C0\u30E1\u30FC\u30B8\u91CF\u6E1B\u5C11}", builtin: true },
   { name: "DT", expr: "{\u5171\u9CF4}+{\u5FCD\u8010}-{\u6B66\u88C5\u89E3\u9664}+{\u30B9\u30AD\u30EB\u5A01\u529B}", builtin: true },
+  /* マッチ可能な守備スキルだけ、通常の守備補正にマッチ威力を加える。 */
+  { name: "MDT", expr: "{共鳴}+{忍耐}-{武装解除}+{スキル威力}+{マッチ威力増加}-{マッチ威力低下}", builtin: true },
   { name: "QB", expr: "{\u30AF\u30A4\u30C3\u30AF}-{\u675F\u7E1B}", builtin: true }
 ];
 const DEFAULT_STATUS_LIST = [
@@ -509,19 +512,19 @@ function resolveFormulas(state) {
       if (hasVigor && !expr.includes("{\u95D8\u5FD7}")) expr += "+{\u95D8\u5FD7}";
       if (atkModLabel && !expr.includes("{" + atkModLabel + "}")) expr += "+{" + atkModLabel + "}";
     }
-    /* 守備威力は「進むべき守備」を得たときだけ足す。守備のないキャラクターが
-       定義のないラベルを引く式を持たないよう、既定のDTには入れない。 */
-    if (f.name === "DT" && hasDefMod && !expr.includes("{\u5B88\u5099\u5A01\u529B}")) {
+    /* 守備威力は「進むべき守備」を得たときだけDT/MDTへ足す。守備のないキャラクターが
+       定義のないラベルを引く式を持たないよう、既定の両式には入れない。 */
+    if ((f.name === "DT" || f.name === "MDT") && hasDefMod && !expr.includes("{\u5B88\u5099\u5A01\u529B}")) {
       expr += "+{\u5B88\u5099\u5A01\u529B}";
     }
     out.push({ name: f.name, expr, builtin: true, overridden: typeof ov[f.name] === "string" });
   });
-  /* 固有バフのスケーリング則を解析して MT/DM へ自動注入する（汎用ロジック）。
+  /* 固有バフのスケーリング則を解析して MT/MDT/DM へ自動注入する（汎用ロジック）。
      対象は uniqueBuffs（DB由来・手動追加の双方）の各バフについて、
      その desc（説明文）内のスケーリング記述を解析し、バフ名を変数として式へ注入する。
        - 「(このバフの)数値/Nだけダメージ量増加」  → DM += ({バフ名}/N)
-       - 「(このバフの)数値/Nだけマッチ威力」      → MT += ({バフ名}/N)
-       - 「数値がN(以上)ならマッチ威力+M」         → MT += ({バフ名}/N)*M
+       - 「(このバフの)数値/Nだけマッチ威力」      → MT/MDT += ({バフ名}/N)
+       - 「数値がN(以上)ならマッチ威力+M」         → MT/MDT += ({バフ名}/N)*M
        - 「数値がN(以上)ならダメージ量増加+M」     → DM += ({バフ名}/N)*M
      BCDICEの除算は小数点以下を切り捨てるため、閾値条件も比較演算子を使わず
      ({バフ名}/N) の商で表現できる。ただし商が2以上になると加算量が過大になるため、
@@ -558,7 +561,7 @@ function resolveFormulas(state) {
     // 「(の)数値?/Nだけマッチ威力」
     const reMTdiv = new RegExp(numerator + "\\s*[/\u00F7](\\d{1,2})\\u3060\\u3051\\u30DE\\u30C3\\u30C1\\u5A01\\u529B", "g");
     while ((m = reMTdiv.exec(d)) !== null) _pushAdd(_mtAdds, "mtdiv:" + nm + "/" + m[1], `(${V}/${m[1]})`);
-    // 「数値がN(以上)?ならマッチ威力+M」→ 商で表現できるときだけMTへ注入
+    // 「数値がN(以上)?ならマッチ威力+M」→ 商で表現できるときだけMT/MDTへ注入
     const reMTth = /(?:\u6570\u5024|\u6570)\u304C(\d{1,2})(\u4EE5\u4E0A)?(?:\u306A\u3089|\u306A\u308B)[\u3001,]?\u30DE\u30C3\u30C1\u5A01\u529B\+?(\d{1,2})/g;
     while ((m = reMTth.exec(d)) !== null) {
       const frag = _thresholdFragment(V, m[1], m[3], buffMax);
@@ -574,7 +577,7 @@ function resolveFormulas(state) {
   (state.uniqueBuffs || []).forEach((b) => _scanBuffDesc(b && b.name, b && b.desc, b && b.max));
   if (_mtAdds.length || _dmAdds.length) {
     out.forEach((o) => {
-      if (o.name === "MT") _mtAdds.forEach((a) => { if (!o.expr.includes(a)) o.expr += "+" + a; });
+      if (o.name === "MT" || o.name === "MDT") _mtAdds.forEach((a) => { if (!o.expr.includes(a)) o.expr += "+" + a; });
       if (o.name === "DM") _dmAdds.forEach((a) => { if (!o.expr.includes(a)) o.expr += "+" + a; });
     });
   }
@@ -812,7 +815,11 @@ function buildPalette(state) {
       const aoe = formatAoe(sk.aoe, sk.aoeCount);
       const eff = sk.effect || "";
       const rn = String(rnk).replace("\u30B9\u30AD\u30EB", "") || String(skIdx);
-      const isDefense = typ === "\u9632\u5FA1" || typ === "\u30DE\u30C3\u30C1\u53EF\u80FD\u9632\u5FA1" || typ === "\u56DE\u907F" || typ.includes("\u53CD\u6483");
+      const isMatchableDefense = typ.startsWith("\u30DE\u30C3\u30C1\u53EF\u80FD");
+      const isDefense = isMatchableDefense || typ === "\u9632\u5FA1" || typ === "\u56DE\u907F" || typ.includes("\u53CD\u6483");
+      const defenseFormula = isMatchableDefense ? "MDT" : "DT";
+      const isConditionalMatchable = !isMatchableDefense && isDefense
+        && `${eff} ${(sk.dice || []).map((d) => d.effect || "").join(" ")}`.includes("マッチ可能");
       const hasPerDicePlus = (sk.dice || []).some((d) => d.dPlus);
       const hasPerDiceCnt = (sk.dice || []).some((d) => d.dCnt);
       const auto = detectSkillDiceVariance(sk);
@@ -838,7 +845,7 @@ function buildPalette(state) {
 	        const mahi = buildMahiFormula(roll, dval, "", dPlusVar, dCntVar, dPlusOp);
         if (isDefense) {
           const defLabel = useDiceIdx ? `${rn}-${did}` : `${rn}`;
-          pushExecRows(execRows, mahi, defLabel, true);
+          pushExecRows(execRows, mahi, defLabel, true, defenseFormula, isConditionalMatchable);
         } else {
           const label = useDiceIdx ? `${rn}-${did}` : `${rn}`;
           pushExecRows(execRows, mahi, label, false);
@@ -865,7 +872,11 @@ function buildPalette(state) {
           const name = sanitizeInline(sk.name);
           const aoe = formatAoe(sk.aoe, sk.aoeCount);
           const eff = sk.effect || "";
-          const isDefense = typ === "\u9632\u5FA1" || typ === "\u30DE\u30C3\u30C1\u53EF\u80FD\u9632\u5FA1" || typ === "\u56DE\u907F" || typ.includes("\u53CD\u6483");
+          const isMatchableDefense = typ.startsWith("\u30DE\u30C3\u30C1\u53EF\u80FD");
+          const isDefense = isMatchableDefense || typ === "\u9632\u5FA1" || typ === "\u56DE\u907F" || typ.includes("\u53CD\u6483");
+          const defenseFormula = isMatchableDefense ? "MDT" : "DT";
+          const isConditionalMatchable = !isMatchableDefense && isDefense
+            && `${eff} ${(sk.dice || []).map((d) => d.effect || "").join(" ")}`.includes("マッチ可能");
           const headParts = [
             `\u3010\u540C\u5316\uFF5C${rank}\u3011${rnk}\uFF1A${name}`,
             `${typ}${sin ? "\uFF1A" + sin : ""}${aoe ? "\u3000\u5E83\u57DF\uFF1A" + aoe : ""}`
@@ -885,7 +896,7 @@ function buildPalette(state) {
             const mahi = buildMahiFormula(roll, dval, "", null, null);
             if (isDefense) {
               const defLabel = useDiceIdx ? `同化${rn}-${did}` : `同化${rn}`;
-              pushExecRows(execRows, mahi, defLabel, true);
+              pushExecRows(execRows, mahi, defLabel, true, defenseFormula, isConditionalMatchable);
             } else {
               const label = useDiceIdx ? `同化${rn}-${did}` : `同化${rn}`;
               pushExecRows(execRows, mahi, label, false);
