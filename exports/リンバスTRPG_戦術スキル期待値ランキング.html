@@ -803,7 +803,7 @@ function formatModifierReason(x,origin=""){
  const target=x.targetConditions?.length?" / 対象:"+x.targetConditions.map(item=>item.value).join("・"):"";
  const recipient=x.recipientUnresolved?"（受け手未確定：EV対象外）":x.recipientScope==="affiliation"?"（"+x.recipientAffiliation+"所属の受け手限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.recipientScope==="team"?"（"+x.recipientTeam+"限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.excludedRecipient?"（評価対象外：他者への付与）":"";
  const supply=x.resourceSupply?"（"+x.resourceName+"供給:"+x.resourceSupply.total+(x.resourceSupply.notes.length?" / "+x.resourceSupply.notes.join("・"):"")+(x.resourceSupply.unknown?.length?" / 供給元未特定 "+(unknownAmount?"":("+"+resolved)):"")+"）":"";
- const status=x.afterResolution?(unknownAmount?"（今回の威力計算後・数値未確定・EV対象外）":"（今回の威力計算後：ランキングEV対象外）"):x.recipientUnresolved?"":x.unresolved?(unknownAmount?"（数値未確定・EV対象外）":"（上限候補 "+amount+" / 実効値未確定）"):x.conditional?"（条件付き "+amount+"）":"";
+ const status=x.manualExcluded?"（排他的な別分岐のためEV対象外）":x.afterResolution?(unknownAmount?"（今回の威力計算後・数値未確定・EV対象外）":"（今回の威力計算後：ランキングEV対象外）"):x.recipientUnresolved?"":x.unresolved?(unknownAmount?"（数値未確定・EV対象外）":"（上限候補 "+amount+" / 実効値未確定）"):x.conditional?"（条件付き "+amount+"）":"";
  return (origin?origin+": ":"")+String(x.label).replace(/数値未確定の/,"")+" "+amount+" / "+scope+matchTiming+target+recipient+supply+status;
 }
 // 目視監査の結果、内訳だけでは理由が読めないケースに根拠を添える。
@@ -1022,11 +1022,10 @@ function addPersona(p){
    const ctx=String(x.context||"").replace(/\s/g,"");
    if(!states.some(s=>s.length>=2&&ctx.includes(s)))continue;
    x.manualExcluded=true;
-   r.manualMatchOffset=(r.manualMatchOffset||0)+(Number(x.value)||0);
   }
  }
  // 同一スキル内の「N以上ならX。M以上ならYへ変更／代わりにY」は排他分岐。
-// 前件の補正は内訳に残すが EV から除外し、マッチ威力は offset でダメージ側の減算を維持する。
+// 前件の補正は内訳に残し、manualExcluded フラグを通常の候補加算ゲートで除外する。
 for(const r of records){
   if(r.persona!==p)continue;
   if(!/代わりに|へ変更|に変更/.test(String(r.skill?.effect||"")))continue;
@@ -1048,7 +1047,6 @@ for(const r of records){
     // the original clause instead, so long opening effects cannot hide the branch condition.
     if(!candidateSource||!branchClause.includes(candidateSource))continue;
     x.manualExcluded=true;
-    if(/マッチ威力/.test(label))r.manualMatchOffset=(r.manualMatchOffset||0)+(Number.isFinite(x.value)?x.value:candidateValue(x));
    }
   }
  }
@@ -1144,7 +1142,7 @@ function targetConditionMatches(item,query){
 function conditionModifierEnabled(x,requireMaster=true){
  const targetFilter=String($("targetConditionFilter")?.value||"").trim().toLocaleLowerCase("ja");
  const targetMatches=!targetFilter||(x.targetConditions||[]).some(item=>targetConditionMatches(item,targetFilter));
- return (!requireMaster||!!$("includeConditional")?.checked)&&!x.afterResolution&&!x.excludedRecipient&&!x.recipientUnresolved&&(Number.isFinite(x.value)||candidateValue(x)>0)&&targetMatches&&
+ return (!requireMaster||!!$("includeConditional")?.checked)&&!x.manualExcluded&&!x.afterResolution&&!x.excludedRecipient&&!x.recipientUnresolved&&(Number.isFinite(x.value)||candidateValue(x)>0)&&targetMatches&&
   (x.conditionCategories||["other"]).every(k=>$(CONDITION_FILTER_IDS[k]||"condOther")?.checked??true);
 }
 function diceModifierContribution(r,index,x){
@@ -1183,18 +1181,6 @@ function matchOnlyDicePerDie(r,index){
   if(!$(toggle).checked)continue;
   for(const x of (r[field]||[])){
    if(!x.matchOnlyDice||x.excludedRecipient||!(x.targets||[]).includes(index))continue;
-   if(x.conditional){if(conditionModifierEnabled(x))total+=diceModifierContribution(r,index,x);}
-   else if(!x.unresolved&&Number.isFinite(x.value))total+=diceModifierContribution(r,index,x);
-  }
- }
- return total;
-}
-function manualMatchDiceOffsetPerDie(r,index){
- let total=0;
- for(const [field,toggle] of [["passCandidates","includePassive"],["effectCandidates","includeEffect"]]){
-  if(!$(toggle).checked)continue;
-  for(const x of (r[field]||[])){
-   if(!x.manualExcluded||!x.matchOnlyDice||!(x.targets||[]).includes(index))continue;
    if(x.conditional){if(conditionModifierEnabled(x))total+=diceModifierContribution(r,index,x);}
    else if(!x.unresolved&&Number.isFinite(x.value))total+=diceModifierContribution(r,index,x);
   }
@@ -1368,7 +1354,7 @@ function matchPowerPerDie(r,index){
  }
  return total;
 }
-function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r);return m.selected+(r.manualMatchOffset||0)+manualMatchDiceOffsetPerDie(r,index)-matchPowerPerDie(r,index)-matchOnlyDicePerDie(r,index)+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]);}
+function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r);return m.selected-matchPowerPerDie(r,index)-matchOnlyDicePerDie(r,index)+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]);}
 let damageVersion=0;const damageCache=new WeakMap();
 function damageValue(r){const key=r.skill,hit=damageCache.get(key),v=filterKey();if(hit&&hit.v===v)return hit.value;let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);const value=sum;damageCache.set(key,{v,value});return value;}
 function dieDisplayValue(r,index){return viewMode==="damage"?dieDamage(r,index):dieMetric(r,index).selected;}
@@ -1434,7 +1420,7 @@ function filteredRecords(){
 
 function dieMetric(r,index){
  const d=r.dieRows[index],conditional=conditionalPerDie(r,index,"all"),candidate=conditionalPerDie(r,index,"potential");
- const manual=(r.manualMatchOffset||0)+manualMatchDiceOffsetPerDie(r,index);return {base:d.base,passive:d.passive,effect:d.effect,conditional,candidate,all:d.base+d.passive+d.effect+conditional-manual,selected:d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(r,index,"selected")-manual};
+ return {base:d.base,passive:d.passive,effect:d.effect,conditional,candidate,all:d.base+d.passive+d.effect+conditional,selected:d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(r,index,"selected")};
 }
 function render(){
  const damageSettings=$("damageSettings");if(damageSettings)damageSettings.hidden=viewMode!=="damage";
