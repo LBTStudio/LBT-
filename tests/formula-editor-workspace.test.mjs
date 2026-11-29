@@ -21,8 +21,8 @@ test("custom formulas live in Build → Basic while Settings keeps only built-in
   const settings = sections.slice(sections.indexOf("const SettingsSection ="));
   assert.match(sections, /const CustomFormulaEditorPanel =/);
   assert.match(sections, /const buildParamTabIds = \["statuses", "labels", "formulas"\]/);
-  assert.match(sections, /id: "build-params-tab-formulas"/);
-  assert.match(sections, /id: "build-params-panel-formulas"/);
+  assert.match(sections, /id: "build-params-tab-" \+ id/);
+  assert.match(sections, /id: "build-params-panel-" \+ id/);
   assert.match(sections, /h\(CustomFormulaEditorPanel, \{ state, dispatch \}\)/);
   assert.match(sections, /formula-custom-card/);
   assert.match(sections, /formula-reference-chip/);
