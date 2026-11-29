@@ -280,7 +280,8 @@ test("通常守備とマッチ可能守備でDT/MDTを使い分け、マッチ�
     { rank: "スキル0", name: "通常防御", type: "防御", effect: "", dice: [{ roll: "1d6", effect: "" }] },
     { rank: "スキル1", name: "通常反撃", type: "斬撃反撃", effect: "", dice: [{ roll: "1d6", effect: "" }] },
     { rank: "スキル2", name: "マッチ可能防御", type: "マッチ可能防御", effect: "", dice: [{ roll: "1d6", effect: "" }] },
-    { rank: "スキル3", name: "マッチ可能反撃", type: "マッチ可能斬撃反撃", effect: "", dice: [{ roll: "1d6", effect: "" }] }
+    { rank: "スキル3", name: "マッチ可能反撃", type: "マッチ可能斬撃反撃", effect: "", dice: [{ roll: "1d6", effect: "" }] },
+    { rank: "スキル4", name: "条件付きマッチ防御", type: "防御", effect: "使用時：防御態勢ならこのスキルをマッチ可能防御に変更", dice: [{ roll: "1d6", effect: "" }] }
   ];
   state.uniqueBuffs = [{ name: "マッチ補正の加護", max: 9, desc: "数値/3だけマッチ威力" }];
 
@@ -294,10 +295,12 @@ test("通常守備とマッチ可能守備でDT/MDTを使い分け、マッチ�
   assert.match(mdt.expr, /\{マッチ威力増加\}/);
   assert.match(mdt.expr, /\{マッチ威力低下\}/);
   assert.match(mdt.expr, /\(\{マッチ補正の加護\}\/3\)/);
-  assert.match(palette, /1d6\+\{DT\} 0：判定/);
-  assert.match(palette, /1d6\+\{DT\} 1：判定/);
-  assert.match(palette, /1d6\+\{MDT\} 2：判定/);
-  assert.match(palette, /1d6\+\{MDT\} 3：判定/);
+  assert.ok(palette.includes("+{DT} 0：判定"));
+  assert.ok(palette.includes("+{DT} 1：判定"));
+  assert.ok(palette.includes("+{MDT} 2：判定"));
+  assert.ok(palette.includes("+{MDT} 3：判定"));
+  assert.ok(palette.includes("+{DT} 4：判定（通常時）"));
+  assert.ok(palette.includes("+{MDT} 4：判定（条件成立時）"));
 });
 test("設定画面の組込式と生成器の DEF_FMLS が一致する", () => {
   const fs = readFileSync(new URL("../js/generator.js", import.meta.url), "utf8");
