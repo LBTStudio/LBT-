@@ -782,12 +782,12 @@ function candidateValue(x){
  // doc 35: source 直後に を付与 は他者への付与。自分のEVには加算しない。
  if(String(x.context||"").includes(String(x.source||"")+"を付与"))return 0;
  const src=String(x.source||"");
+ const negative=src.match(/[-－−]\s*(\d+)/);
+ // 無上限比例式の符号付き単位増分は、全体EVの上限ではない。
+ if(x.unresolved&&x.resourceScaling&&!/最大\s*\d+/.test(src))return 0;
+ if(negative&&!/[+＋]\s*\d+/.test(src))return -Number(negative[1]);
  const cap=Number(src.match(/最大\s*(\d+)/)?.[1]||0);
  if(cap>0)return cap;
- // 未解決の比例式では +N / -N は1単位あたりの増減量であり、全体EVの上限値ではない。
- if(x.unresolved&&x.resourceScaling)return 0;
- const negative=src.match(/[-－−]\s*(\d+)/);
- if(negative&&!/[+＋]\s*\d+/.test(src))return -Number(negative[1]);
  const stated=Number(src.match(/[+＋]\s*(\d+)/)?.[1]||0);
  return stated>0?stated:0;
 }
