@@ -231,13 +231,14 @@ function derive(x,persona,skill){
    const after=field.slice(endAt,afterEnd);
    const localContext=(before+after).trim();
    let contextForm=localContext===xc?"local":flat(joined(before+after))===xc?"localNormalized":null;
-   let helperOriginStart=localStart;
+   let helperOriginStart=localStart,helperOriginEnd=afterEnd;
    if(!contextForm){
     // coexistingMatchPower stores the first 90 raw characters. Its saved
     // context is independently matched against the same original field.
     if(flat(field.slice(0,90))===xc){
      contextForm="helperWholePrefix";
      helperOriginStart=0;
+     helperOriginEnd=Math.min(field.length,90);
     }else{
      // supplementMatchPower removes whitespace, then splits at timing markers
      // and sentence boundaries. Its prefix ends at the next split, not always
