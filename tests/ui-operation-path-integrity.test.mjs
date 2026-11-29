@@ -590,5 +590,6 @@ test("代入式編集は設定ハブから直接開き、操作監査・アク�
   assert.match(sections, /className: "settings-formula-editor-page(?:\s|")/);
   assert.ok(uiHarness.includes('kind: "settings-formulas"'));
   assert.ok(uiHarness.includes('getByRole("button", { name: "代入式を編集", exact: true })'));
+  assert.ok(uiHarness.includes('locator(".btype-settings-detail .btype-back-link").first()'), "axe traversal returns to the Settings task hub before opening the formula editor");
   assert.ok(uiHarness.includes('page.locator(".settings-formula-editor-page")'));
 });
