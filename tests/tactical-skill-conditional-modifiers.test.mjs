@@ -1224,6 +1224,24 @@ test("直前の文で指定された自分以外の味方への追加威力付�
   assert.equal(selfReason.excludedRecipient, false, "後続が本人の威力補正なら直前の受け手を引き継がない");
 });
 
+test("補完マッチ威力候補は本人以外の味方への付与という判定を上書きしない", () => {
+  const { api } = loadHelpers();
+  const effect = "[結束]：自分以外の結束スキルを使う前方の味方1名に「対象の振動が6以上ならマッチ威力+1」を追加";
+  const skill = {
+    name: "虫けらの鎖時計をぶっ叩く",
+    type: "打撃",
+    effect,
+    dice: [{ effect: "" }, { effect: "" }]
+  };
+  const result = api.skillBonus(skill, {});
+  const candidates = result.candidates.filter(x => String(x.source || "").replace(/\\s/g, "") === "マッチ威力+1");
+
+  assert.equal(candidates.length, 1, "kindModsで判定した候補を優先し、同一句の補完候補を重複登録しない");
+  assert.equal(candidates[0].excludedRecipient, true, "自己以外の前方味方へ付与する効果を本人の補正にしない");
+  assert.equal(candidates[0].recipientScope, "other");
+  assert.equal(result.bonus, 0);
+});
+
 test("選出対象の味方への付与は適用先未確定として加算を保留する", () => {
   const { api } = loadHelpers();
   const dice = [{ effect: "" }, { effect: "" }];
