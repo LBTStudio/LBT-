@@ -8128,7 +8128,7 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
     if (formulas.some((other) => other.id !== formula.id && String(other.name || "").trim() === name)) return "同じ名前のカスタム式があります。名前を分けてください。";
     const withoutVariables = expr.replace(/\{[^{}]+\}/g, "");
     if (/[{}]/.test(withoutVariables)) return "変数は {項目名} の形で囲んでください。";
-    const arithmetic = withoutVariables.replace(/(?:floor|int|trunc|truncate|切り捨て|切捨)\s*/gi, "");
+    const arithmetic = withoutVariables.replace(/(?:truncate|trunc|floor|int|切り捨て|切捨)\s*/gi, "");
     if (/[^0-9+\-*/().\s]/.test(arithmetic)) return "数値・{項目名}・四則演算・括弧で式を作ってください。";
     let depth = 0;
     for (const char of arithmetic) {
