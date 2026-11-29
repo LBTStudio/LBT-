@@ -771,7 +771,7 @@ const grantExcluded=/^[、。]?を付与/.test(after)&&(/(?:自分を除く|自�
    const conditional=unresolved||perUnit||(p.range&&rangeValue>0)||targetConditions.length>0||/なら|ならば|であれば|あれば|の場合|ご\s*とに|につき|\d+以上|\d+以下|\d+未満|数だけ|数値|保有|共鳴|消費|吸収|死亡|状態|破壊された時/.test(context)||event||afterResolution;
    const targetType=p.targetGroup?m[p.targetGroup]:null;
    const targets=targetsForModifier(p.scope,dice.length,dice,targetType,skillType,currentDieIndex);
-   reasons.push({label:p.label,value,scope:p.scope,targets,diceValue:!!p.diceValue,diceCount:!!p.diceCount,conditional:conditional||!!resourceSupply?.conditional,afterResolution,conditionCategories:conditionClasses(context).concat(/次のR|次R/.test(context)?["deferred"]:[]),targetConditions,recipientScope:recipient.scope,recipientAffiliation:recipient.affiliation||null,recipientTeam:recipient.team||null,recipientUnresolved,excludedRecipient,resourceScaling:perUnit,resourceName:resourceScaling?.resource||resourceCondition?.resource||null,resourceSupply,unresolved,source:m[0],context});
+   reasons.push({label:p.label,value,scope:p.scope,targets,diceValue:!!p.diceValue,diceCount:!!p.diceCount,matchOnlyDice:!!(p.diceValue||p.diceCount)&&/^マッチd(?:値|数)/.test(m[0]),conditional:conditional||!!resourceSupply?.conditional,afterResolution,conditionCategories:conditionClasses(context).concat(/次のR|次R/.test(context)?["deferred"]:[]),targetConditions,recipientScope:recipient.scope,recipientAffiliation:recipient.affiliation||null,recipientTeam:recipient.team||null,recipientUnresolved,excludedRecipient,resourceScaling:perUnit,resourceName:resourceScaling?.resource||resourceCondition?.resource||null,resourceSupply,unresolved,source:m[0],context});
    occupied.push([start,end]);
   }
  }
@@ -799,11 +799,12 @@ function formatModifierReason(x,origin=""){
  const unknownAmount=!!x.unresolved&&!hasResolvedValue&&(unboundedPerUnit||!numericSource);
  const amount=unknownAmount?"数値未確定":(resolved>=0?"+":"")+resolved;
  const scope=x.scope==="all"?"全ダイス":x.scope==="first"?"最初のダイス":x.scope==="firstMatching"?"最初の該当属性ダイス":x.scope==="last"?"最終ダイス":x.scope==="matching"?"該当属性ダイス":x.scope==="current"?"このダイス":x.scope==="next"?"次のダイス":"対象ダイス";
+ const matchTiming=x.matchOnlyDice?"（マッチ判定時のみ）":"";
  const target=x.targetConditions?.length?" / 対象:"+x.targetConditions.map(item=>item.value).join("・"):"";
  const recipient=x.recipientUnresolved?"（受け手未確定：EV対象外）":x.recipientScope==="affiliation"?"（"+x.recipientAffiliation+"所属の受け手限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.recipientScope==="team"?"（"+x.recipientTeam+"限定"+(x.excludedRecipient?"：評価対象外":"")+"）":x.excludedRecipient?"（評価対象外：他者への付与）":"";
  const supply=x.resourceSupply?"（"+x.resourceName+"供給:"+x.resourceSupply.total+(x.resourceSupply.notes.length?" / "+x.resourceSupply.notes.join("・"):"")+(x.resourceSupply.unknown?.length?" / 供給元未特定 "+(unknownAmount?"":("+"+resolved)):"")+"）":"";
  const status=x.afterResolution?(unknownAmount?"（今回の威力計算後・数値未確定・EV対象外）":"（今回の威力計算後：ランキングEV対象外）"):x.recipientUnresolved?"":x.unresolved?(unknownAmount?"（数値未確定・EV対象外）":"（上限候補 "+amount+" / 実効値未確定）"):x.conditional?"（条件付き "+amount+"）":"";
- return (origin?origin+": ":"")+String(x.label).replace(/数値未確定の/,"")+" "+amount+" / "+scope+target+recipient+supply+status;
+ return (origin?origin+": ":"")+String(x.label).replace(/数値未確定の/,"")+" "+amount+" / "+scope+matchTiming+target+recipient+supply+status;
 }
 // 目視監査の結果、内訳だけでは理由が読めないケースに根拠を添える。
 const MANUAL_AUDIT_NOTES=[
@@ -1146,9 +1147,18 @@ function conditionModifierEnabled(x,requireMaster=true){
  return (!requireMaster||!!$("includeConditional")?.checked)&&!x.afterResolution&&!x.excludedRecipient&&!x.recipientUnresolved&&(Number.isFinite(x.value)||candidateValue(x)>0)&&targetMatches&&
   (x.conditionCategories||["other"]).every(k=>$(CONDITION_FILTER_IDS[k]||"condOther")?.checked??true);
 }
+function diceModifierContribution(r,index,x){
+ const value=candidateValue(x);
+ if(!x.diceCount)return value;
+ const roll=String(r.dieRows[index]?.roll||"");
+ const sub=roll.match(/-(\d*)d(\d+)/i),add=roll.match(/(\d*)d(\d+)/i);
+ const avgDie=r.dieRows.length?r.dieRows.reduce((a,d)=>a+d.base,0)/r.dieRows.length:0;
+ if(sub)return -value*(Number(sub[2])+1)/2;
+ if(add)return value*(Number(add[2])+1)/2;
+ return value*avgDie/Math.max(1,r.dieRows.length);
+}
 function conditionalPerDie(r,index,mode="selected",source="both"){
  let total=0;
- const avgDie=r.dieRows.length?r.dieRows.reduce((a,d)=>a+d.base,0)/r.dieRows.length:0;
  const sources=[];
  if(source==="both"||source==="passive")sources.push(["passCandidates","includePassive"]);
  if(source==="both"||source==="effect")sources.push(["effectCandidates","includeEffect"]);
@@ -1156,10 +1166,31 @@ function conditionalPerDie(r,index,mode="selected",source="both"){
   if(mode==="selected"&&!$(toggle).checked)continue;
   for(const x of (r[field]||[])){
    if(!x.conditional||!conditionModifierEnabled(x,mode!=="potential"))continue;
-   if((x.targets||[]).includes(index)){
-    if(x.diceCount){const v=candidateValue(x),roll=String(r.dieRows[index]?.roll||"");const sub=roll.match(/-(\d*)d(\d+)/i),add=roll.match(/(\d*)d(\d+)/i);if(sub)total+=-v*(Number(sub[2])+1)/2;else if(add)total+=v*(Number(add[2])+1)/2;else total+=v*avgDie/Math.max(1,r.dieRows.length);}
-    else total+=candidateValue(x);
-   }
+   if((x.targets||[]).includes(index))total+=diceModifierContribution(r,index,x);
+  }
+ }
+ return total;
+}
+function matchOnlyDicePerDie(r,index){
+ let total=0;
+ for(const [field,toggle] of [["passCandidates","includePassive"],["effectCandidates","includeEffect"]]){
+  if(!$(toggle).checked)continue;
+  for(const x of (r[field]||[])){
+   if(!x.matchOnlyDice||x.excludedRecipient||!(x.targets||[]).includes(index))continue;
+   if(x.conditional){if(conditionModifierEnabled(x))total+=diceModifierContribution(r,index,x);}
+   else if(!x.unresolved&&Number.isFinite(x.value))total+=diceModifierContribution(r,index,x);
+  }
+ }
+ return total;
+}
+function manualMatchDiceOffsetPerDie(r,index){
+ let total=0;
+ for(const [field,toggle] of [["passCandidates","includePassive"],["effectCandidates","includeEffect"]]){
+  if(!$(toggle).checked)continue;
+  for(const x of (r[field]||[])){
+   if(!x.manualExcluded||!x.matchOnlyDice||!(x.targets||[]).includes(index))continue;
+   if(x.conditional){if(conditionModifierEnabled(x))total+=diceModifierContribution(r,index,x);}
+   else if(!x.unresolved&&Number.isFinite(x.value))total+=diceModifierContribution(r,index,x);
   }
  }
  return total;
@@ -1331,7 +1362,7 @@ function matchPowerPerDie(r,index){
  }
  return total;
 }
-function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r);return m.selected+(r.manualMatchOffset||0)-matchPowerPerDie(r,index)+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]);}
+function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r);return m.selected+(r.manualMatchOffset||0)+manualMatchDiceOffsetPerDie(r,index)-matchPowerPerDie(r,index)-matchOnlyDicePerDie(r,index)+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]);}
 let damageVersion=0;const damageCache=new WeakMap();
 function damageValue(r){const key=r.skill,hit=damageCache.get(key),v=filterKey();if(hit&&hit.v===v)return hit.value;let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);const value=sum;damageCache.set(key,{v,value});return value;}
 function dieDisplayValue(r,index){return viewMode==="damage"?dieDamage(r,index):dieMetric(r,index).selected;}
@@ -1397,7 +1428,7 @@ function filteredRecords(){
 
 function dieMetric(r,index){
  const d=r.dieRows[index],conditional=conditionalPerDie(r,index,"all"),candidate=conditionalPerDie(r,index,"potential");
- const manual=r.manualMatchOffset||0;return {base:d.base,passive:d.passive,effect:d.effect,conditional,candidate,all:d.base+d.passive+d.effect+conditional-manual,selected:d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(r,index,"selected")-manual};
+ const manual=(r.manualMatchOffset||0)+manualMatchDiceOffsetPerDie(r,index);return {base:d.base,passive:d.passive,effect:d.effect,conditional,candidate,all:d.base+d.passive+d.effect+conditional-manual,selected:d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(r,index,"selected")-manual};
 }
 function render(){
  const damageSettings=$("damageSettings");if(damageSettings)damageSettings.hidden=viewMode!=="damage";
