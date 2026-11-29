@@ -28,6 +28,8 @@ test("experimental raw-context boundary audit reports incomplete coverage withou
     "every conditional candidate must be reconstructed, remain unmatched, or be explicitly classified as a structural skill transition");
   assert.ok(summary.structuralTransitions > 0, "empty-context skill replacements must be classified separately");
   assert.ok(summary.structuralTransitions < summary.checked, "structural transitions must not swallow numeric candidates");
+  assert.ok(summary.matchedByContextForm.localNormalized > 0,
+    "the audit must reconstruct the same Japanese soft-wrap normalization used by the production parser");
   assert.ok(summary.matchedByContextForm.helperWholePrefix + summary.matchedByContextForm.helperClausePrefix > 0,
     "the audit must reconstruct helper-generated prefix contexts as well as local contexts");
   assert.equal(report.structuralSamples.length, summary.structuralTransitions);
