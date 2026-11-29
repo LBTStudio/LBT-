@@ -114,6 +114,10 @@ test("このダイスの威力を資源依存で増やす未数値式は当該�
   assert.deepEqual(Array.from(candidates[0].targets), [0]);
   assert.deepEqual(Array.from(candidates[1].targets), [1]);
   assert.ok(candidates.every(x => x.unresolved && x.value === null && x.conditional));
+  const reason = api.formatModifierReason(candidates[0]);
+  assert.match(reason, /数値未確定/);
+  assert.match(reason, /EV対象外/);
+  assert.doesNotMatch(reason, /上限候補 \\+0/);
 });
 
 test("対象側の威力低下・マッチ威力・ダメージ量は攻撃側の威力補正に混入しない", () => {
