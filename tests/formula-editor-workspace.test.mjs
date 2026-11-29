@@ -92,7 +92,7 @@ test("formula input diagnostics distinguish unfinished references, unsupported t
   assert.ok(start >= 0 && end > start);
   const context = { formulas: [] };
   vm.createContext(context);
-  vm.runInContext(source.slice(start, end) + "\\nglobalThis.checkFormula = formulaDiagnostics;", context);
+  vm.runInContext(source.slice(start, end) + "\nglobalThis.checkFormula = formulaDiagnostics;", context);
   const check = context.checkFormula;
   const valid = { id: "f1", name: "追加威力", expr: "floor(({共鳴}+{パワー})/2)" };
   assert.equal(check(valid), "");
