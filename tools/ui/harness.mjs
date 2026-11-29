@@ -37,8 +37,8 @@ export const UI_VIEWS = [
     ["ledger", "リザルト"], ["personas", "所持人格"], ["egos", "所持E.G.O"],
     ["supports", "所持サポパ"], ["spirits", "所持精神"], ["inventory", "所持アイテム"]
   ].map(([id, label]) => ({ kind: "record-tab", id, label: "記録・所持品 / " + label })),
+  { kind: "build-basic-formulas", label: "ビルド / 基本 / 代入式" },
   { kind: "route", route: "詳細設定", label: "詳細設定" },
-  { kind: "settings-formulas", label: "設定 / 代入式" },
   { kind: "route", route: "使い方", label: "使い方" }
 ];
 export const SECTIONS = UI_VIEWS.map((view) => view.label);
@@ -262,19 +262,15 @@ export async function walkSections(page, { onSection } = {}) {
     await closeAuditOverlays(page);
     if (view.kind === "route") {
       await clickMainRoute(page, view.route);
-    } else if (view.kind === "settings-formulas") {
-      await clickMainRoute(page, "詳細設定");
-      // Another Settings view may have left the detailed panel open. Always return
-      // to the Settings task hub before resolving its dedicated formula-editor entry.
-      const detailBack = page.locator(".btype-settings-detail .btype-back-link").first();
-      if (await detailBack.isVisible().catch(() => false)) {
-        await activateAuditTarget(page, detailBack);
-      }
-      const tile = page.locator(".btype-settings-task-list")
-        .getByRole("button", { name: /代入式を編集/ }).first();
-      await tile.waitFor({ state: "visible", timeout: 8000 });
-      await activateAuditTarget(page, tile);
-      await page.locator(".settings-formula-editor-page").waitFor({ state: "visible", timeout: 8000 });
+    } else if (view.kind === "build-basic-formulas") {
+      await clickMainRoute(page, "ビルド");
+      const basicTab = page.locator("#btab-baseinfo").first();
+      await basicTab.waitFor({ state: "visible", timeout: 8000 });
+      await activateAuditTarget(page, basicTab);
+      const formulasTab = page.locator("#build-params-tab-formulas").first();
+      await formulasTab.waitFor({ state: "visible", timeout: 8000 });
+      await activateAuditTarget(page, formulasTab);
+      await page.locator(".build-formula-panel").waitFor({ state: "visible", timeout: 8000 });
       await page.waitForTimeout(350);
     } else if (view.kind === "build-tab") {
       await clickMainRoute(page, "ビルド");
