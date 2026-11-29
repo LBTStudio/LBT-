@@ -183,6 +183,12 @@ function derive(x,persona,skill){
  const src=flat(x.source),xc=flat(x.context);
  const sourceHits=new Set();
  for(const {text:field,other,origin="normalized:unknown",variant="norm"} of rawTexts(persona,skill)){
+  // The global provenance corpus is supporting evidence only. Search it with
+  // native indexOf; never allocate a character-position map for book-sized text.
+  if(origin==="provenance-corpus"){
+   if(field.includes(src))sourceHits.add(origin);
+   continue;
+  }
   // Preserve source line boundaries while finding phrases that may themselves
   // contain soft-wrap whitespace. The index map lets us inspect the original
   // line/timing structure after a whitespace-insensitive source match.
