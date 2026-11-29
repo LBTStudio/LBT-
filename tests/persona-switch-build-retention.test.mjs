@@ -19,6 +19,40 @@ function persona(no, name) {
   };
 }
 
+
+test("switching to an unsaved Persona clears custom ST rows, formulas, and custom default statuses while preserving the previous build", () => {
+  const { reducer, init } = loadState();
+  const a = persona(11, "人格A");
+  const b = persona(12, "人格B");
+  let state = reducer(init, { type: "EQUIP_PERSONA", mode: "n", no: 11, src: a });
+
+  const aCustomStatuses = [
+    { id: "cs-a-status", label: "A専用ST", initial: 3, max: 9, place: "status" },
+    { id: "cs-a-params", label: "A専用ラベル", initial: 4, max: 12, place: "params" },
+    { id: "cs-a-none", label: "A専用メモ", initial: 0, max: 99, place: "none" }
+  ];
+  const aFormulas = [{ id: "formula-a", name: "A専用式", expr: "1+2" }];
+  state = reducer(state, { type: "SET_FIELD", field: "customStatuses", value: aCustomStatuses });
+  state = reducer(state, { type: "SET_FIELD", field: "formulas", value: aFormulas });
+  state = reducer(state, {
+    type: "SET_FIELD",
+    field: "defaultStatuses",
+    value: [...state.defaultStatuses, { label: "A専用既定ST", initial: 2, max: 8 }]
+  });
+
+  state = reducer(state, { type: "EQUIP_PERSONA", mode: "n", no: 12, src: b });
+  assert.equal(state.personaNo, 12);
+  assert.deepEqual(JSON.parse(JSON.stringify(state.customStatuses)), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(state.formulas)), []);
+  assert.equal(state.defaultStatuses.some((entry) => entry.label === "A専用既定ST"), false);
+  assert.ok(state.defaultStatuses.some((entry) => entry.label === "HP"), "factory defaults remain available");
+
+  state = reducer(state, { type: "EQUIP_PERSONA", mode: "n", no: 11, src: a });
+  assert.deepEqual(JSON.parse(JSON.stringify(state.customStatuses)), aCustomStatuses);
+  assert.deepEqual(JSON.parse(JSON.stringify(state.formulas)), aFormulas);
+  assert.equal(state.defaultStatuses.some((entry) => entry.label === "A専用既定ST"), true);
+});
+
 test("人格Aから人格Bへ切り替えて戻ってもE.G.O・精神・強化・サポートが保持される", () => {
   const { reducer, init } = loadState();
   const a = persona(1, "人格A");
