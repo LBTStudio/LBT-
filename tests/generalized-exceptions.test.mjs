@@ -30,8 +30,8 @@ const find = (p, s) => api.records.find(r => r.persona.name === p && r.skill.nam
 const candidates = r => [...(r?.effectCandidates || []), ...(r?.passCandidates || [])];
 
 test("reviewed dice whitelist is scoped and does not inflate every skill", () => {
-  // 一般化して全レコードへ適用すると資源前提の d値/d数 が基礎EVへ合算される
-  // 回帰が起きたため、EV反映は目視確定した5件に限定する。
+  // 一般化して全レコードへ適用すると資源前提の d値/d数 が基礎EVへ合算される。
+  // EV反映は原典照合済みの明示ホワイトリストに限定する。
   for (const name of ["MANUAL_DEFERRED", "MANUAL_STATE_EXCLUSIONS"]) {
     assert.ok(!html.includes(name), `${name} still hardcodes exceptions`);
   }
@@ -63,18 +63,20 @@ test("cross-skill deferred bonuses are collected by the source attribute", () =>
   }
 });
 
-test("reviewed d値/d数 candidates are recorded only for the five audited skills", () => {
+test("reviewed d値/d数 candidates are recorded only for the six audited skills", () => {
   const cases = [
     ["南部ディエーチ協会4課フィクサー レヴィ", "探求への狂気", "d数", 2],
     ["群れたハイエナムジュンべ フロル", "首を掻っ切る", "d数", 3],
     ["群れたハイエナムジュンべ フロル", "一点突破", "d数", 2],
     ["ヴィリーブ工房フィクサー ガブナー", "蒸気圧力臨界点", "d数", 2],
-    ["ダンダダダダ工房所属フィクサー ヴェリテ", "集中射撃", "d値", 3]
+    ["ダンダダダダ工房所属フィクサー ヴェリテ", "集中射撃", "d値", 3],
+    ["東部シ協会3課フィクサー", "閃弓", "d値", 0]
   ];
   for (const [p, s, label, value] of cases) {
     const hits = candidates(find(p, s)).filter(x => x.label === label && Number.isFinite(x.value) && x.value === value && /最大/.test(x.source || ""));
     assert.equal(hits.length, 1, `${p}/${s}: ${label}+${value} missing`);
     assert.equal(!!hits[0].diceCount, label === "d数");
+    if (p === "東部シ協会3課フィクサー") assert.ok(hits[0].manualEastShiAim);
   }
   for (const [p, s] of [["ダンダダダダ工房所属フィクサー", "ダダダダダン"], ["LCE E.G.O::AEDD", "とぐろを巻く"]]) {
     assert.ok(!candidates(find(p, s)).some(x => /^d[数値]$/.test(x.label)), `${p}/${s} must not enter EV`);
@@ -115,7 +117,7 @@ test("conditional gate audit finds no unexplained enable/disable mismatch", () =
   const root = new URL("..", import.meta.url);
   const out = execFileSync(process.execPath, ["tools/conditional-gate-independent-audit.mjs"], { cwd: root, encoding: "utf8" });
   const r = JSON.parse(out);
-  assert.equal(r.checked, 2262);
+  assert.equal(r.checked, 2263);
   assert.equal(r.mismatch, 0);
 });
 
