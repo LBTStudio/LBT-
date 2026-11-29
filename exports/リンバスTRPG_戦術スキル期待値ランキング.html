@@ -74,6 +74,11 @@ button:hover{background:#4A4030}
 .view-tabs{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid var(--line);width:fit-content;max-width:100%}
 .view-tab{background:none;border:0;border-bottom:2px solid transparent;color:var(--text-secondary);padding:8px 14px;font:inherit;font-size:var(--fs-md);font-weight:600;cursor:pointer;white-space:nowrap;transition:color var(--transition),border-color var(--transition)}
 .view-tab.active{color:var(--gold2);border-bottom-color:var(--gold)}
+.damage-settings{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin:-2px 0 10px;color:var(--text-secondary);font-size:var(--fs-sm)}
+.damage-settings[hidden]{display:none}
+.damage-settings label{font-weight:600;color:var(--text)}
+.damage-settings input{width:82px;flex:0 0 82px;text-align:right}
+.damage-settings .hint{color:var(--text-secondary)}
 .check-group-label{font-size:var(--fs-sm);color:var(--text-secondary);font-weight:700;white-space:nowrap;margin-left:4px}
 .conditional-state{font-size:var(--fs-xs);color:var(--text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
 .conditional-state.pending{color:var(--red)}
@@ -155,8 +160,14 @@ button:hover{background:#4A4030}
   </div>
   <div class="view-tabs" role="tablist" aria-label="表示する期待値">
     <button type="button" class="view-tab active" id="tabMatch" role="tab" aria-selected="true" data-view="match">マッチ期待値</button>
-    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" data-view="damage" title="威力補正に加えて効果文中のダメージ量を候補として加算。武器はランダム選択なので確率平均を適用。クリティカルは呼吸・クリティカル関連効果を持つ人格のみ100%固定で、成功時は全ダイス+2と明記分を加算（倍化なし）。広域は1体あたりで計算し、対象数・広域指定人数の差分で変動する補正は最大値を加算">スキルダメージ期待値</button>
+    <button type="button" class="view-tab" id="tabDamage" role="tab" aria-selected="false" data-view="damage" title="威力補正に加えて効果文中のダメージ量を候補として加算。武器はランダム選択なので確率平均を適用。クリティカルは入力した想定成功率で確率加重する。基本ルールは攻撃前の呼吸値×5%、成功時は全ダイス+2と明記分を加算（倍化なし）。広域は1体あたりで計算">スキルダメージ期待値</button>
    </div>
+  <div class="damage-settings" id="damageSettings" hidden>
+   <label for="critRate">想定クリティカル成功率</label>
+   <input id="critRate" type="number" min="0" max="100" step="0.1" value="0" inputmode="decimal">
+   <span>%</span>
+   <span class="hint">基本ルール：攻撃前の呼吸値×5%。特殊効果を含む成功率を指定</span>
+  </div>
   <div class="metrics">
    <div class="metric"><b id="mSkills">—</b><span>表示スキル数</span></div>
    <div class="metric"><b id="mPersonas">—</b><span>対象人格数</span></div>
@@ -769,14 +780,14 @@ const MANUAL_AUDIT_NOTES=[
   "自分の速度だけダメージ量増加：速度の数値が原文に無いためダメージ量候補 +0",
   "クリティカル失敗時：ダメージ量-44 は失敗時効果のため通常EVに加算しない",
   "ダイス威力+45 は「ダイスの値が4なら」の条件付きのため通常EVに加算しない",
-  "内訳：1d4 の出目期待値 2.50 ＋ クリティカル共通 +2.00 ＝ 4.50"
+  "内訳：1d4 の出目期待値 2.50 ＋ クリティカル成功時の追加2.00×想定成功率。既定0%なら2.50、100%なら4.50"
  ]}
 ];
 function manualAuditNotes(r){
  const hit=MANUAL_AUDIT_NOTES.find(x=>x.persona===r.persona.name&&x.skill===r.skill.name);
  return hit?hit.notes:[];
 }
-function damageBreakdown(r){const d=flatDamage(r),rate=critRateValue(r),out=[];const per=[...new Set(d.flatDice.map(x=>Math.round(x*100)/100))];out.push("ダメージ量候補 "+per.map(x=>(x>=0?"+":"")+x).join("/")+" / ダイス");if(rate)out.push("クリティカル +2/ダイス"+(d.critDice.some(x=>x>0)?" + 明記分":""));out.push("ダメージEV(1体) +"+damageValue(r).toFixed(2));if(r.conditionalSkill)out.push("条件成立時に使用するスキル「"+r.conditionalSkill.name+"」ダメージEV +"+r.conditionalSkill.damageEV.toFixed(2));for(const note of manualAuditNotes(r))out.push("【目視監査】"+note);return out;}
+function damageBreakdown(r){const d=flatDamage(r),rate=critRateValue(r),out=[];const per=[...new Set(d.flatDice.map(x=>Math.round(x*100)/100))];out.push("ダメージ量候補 "+per.map(x=>(x>=0?"+":"")+x).join("/")+" / ダイス");out.push("想定クリティカル成功率 "+(rate*100).toFixed(1).replace(/\.0$/,"")+"%（成功時：全ダイス+2＋明記分を確率加重）");out.push("ダメージEV(1体) +"+damageValue(r).toFixed(2));if(r.conditionalSkill)out.push("条件成立時に使用するスキル「"+r.conditionalSkill.name+"」ダメージEV +"+r.conditionalSkill.damageEV.toFixed(2));for(const note of manualAuditNotes(r))out.push("【目視監査】"+note);return out;}
 function uniqueEffectText(u){
  const name=String(u?.name||"");
  const desc=String(u?.desc||"").replace(/数値/g,name||"数値")
@@ -1136,8 +1147,7 @@ function targetConditionalStats(rows){
 }
 function friendFoe(r){const all=[r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>String(b.desc||""))].join(" ");return /敵味方識別不可/.test(all);}
 function aoeLabel(r){const t=String(r.skill?.effect||"").replace(/\n/g,"");const kind=/広域乱射/.test(t)?"広域乱射":/広域指定人数|広域：対象/.test(t)?"広域指定":/\[広域\]|広域に変化/.test(t)?"広域":r.skill?.aoe?"広域":"";const n=String(r.skill?.aoe||"").trim();return kind?(n&&!n.includes(kind)?kind+" "+n:kind):n;}
-const critCache=new Map();
-function critRateValue(r){const all=[r.skill?.effect||"",...(r.skill?.dice||[]).map(d=>d.effect||""),r.persona?.passive_effect||"",r.persona?.passive_always||"",...(r.persona?.unique_buffs||[]).map(b=>String(b.name)+" "+String(b.desc||""))].join(" ");const hit=critCache.get(all);if(hit!==undefined)return hit;const v=(/呼吸/.test(all)||/クリティカル/.test(all))?1:0;critCache.set(all,v);return v;}
+function critRateValue(){const raw=Number($("critRate")?.value??0);return Number.isFinite(raw)?Math.min(100,Math.max(0,raw))/100:0;}
 function targetCountValue(){return 1;}
 const flatCache=new WeakMap();
 function roundDie(x){return Math.round(x);}
@@ -1354,6 +1364,7 @@ function dieMetric(r,index){
  const manual=r.manualMatchOffset||0;return {base:d.base,passive:d.passive,effect:d.effect,conditional,candidate,all:d.base+d.passive+d.effect+conditional-manual,selected:d.base+($("includePassive").checked?d.passive:0)+($("includeEffect").checked?d.effect:0)+conditionalPerDie(r,index,"selected")-manual};
 }
 function render(){
+ const damageSettings=$("damageSettings");if(damageSettings)damageSettings.hidden=viewMode!=="damage";
  let rows=filteredRecords();
  const individualMode=$("sort").value==="single";
  const n=rows.length, people=new Set(rows.map(r=>r.persona.name));
@@ -1394,7 +1405,7 @@ function exportCsv(){
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="limbus-tactical-skill-ev.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 let inputTimer=null;
-["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther","condDeferred"].forEach(id=>$(id).addEventListener("input",()=>{
+["q","source","kind","slot","derived","type","sin","sort","includePassive","includeEffect","includeExtra","excludeCounter","excludeDefense","excludeNormal","includeConditional","condStatus","condResource","condStats","condTeam","condTargetStatus","condTargetStats","condTargetType","condTargetAffiliation","targetConditionFilter","resourceSupportPassiveNames","condTrigger","condOther","condDeferred","critRate"].forEach(id=>$(id).addEventListener("input",()=>{
   if(id==="q"||id==="targetConditionFilter"||id==="resourceSupportPassiveNames"){
    if(typeof clearTimeout==="function")clearTimeout(inputTimer);
    inputTimer=setTimeout(()=>{currentPage=1;resultCache=null;render();},120);
