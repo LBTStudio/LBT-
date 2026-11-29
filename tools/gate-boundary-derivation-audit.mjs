@@ -34,6 +34,16 @@ const scopeSlotText=ctx.scopeSlotText,uniqueEffectText=ctx.uniqueEffectText;
 const normAll=s=>String(s||"").replace(/\s/g,"").replace(/＋/g,"+").replace(/[－−]/g,"-");
 const norm=s=>String(s||"").replace(/＋/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(line=>line.replace(/[ \t　]+/g,"")).join("\n");
 const flat=s=>String(s||"").replace(/\s/g,"").replace(/＋/g,"+").replace(/[－−]/g,"-");
+const flatPrefix=(s,start=0,limit=90)=>{
+ const source=String(s||"");
+ let out="";
+ for(let i=start;i<source.length&&out.length<limit;i++){
+  const ch=source[i];
+  if(/\s/.test(ch))continue;
+  out+=ch==="＋"?"+":ch==="－"||ch==="−"?"-":ch;
+ }
+ return out;
+};
 const joined=s=>norm(s).replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力");
 const AFTER=/(?:マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時)/;
 const SELF_EXCLUDE=/(?:自分|自身|本人)(?:以外|を除く|を除き|を除いて|を除いた|を除外(?:して|した)?|を含まない|を含まず|を含めない)/;
@@ -165,8 +175,8 @@ function derive(x,persona,skill){
     // while supplementMatchPower stores the first 90 characters of its clause.
     // Reconstruct either shape only from the same source field that contains
     // the candidate phrase; do not trust the candidate's saved boundary flags.
-    const flatWhole=flat(field);
-    if(flatWhole.slice(0,90)===xc||flat(field.slice(0,90))===xc){
+    // Compare only the small prefix needed for the 90-character helper context.
+    if(flat(field.slice(0,90))===xc){
      contextForm="helperWholePrefix";
      semanticStart=0;
     }else{
@@ -174,8 +184,7 @@ function derive(x,persona,skill){
      const helperBefore=field.slice(helperBoundary,at);
      const helperTriggers=[...helperBefore.matchAll(/(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時)[:：]/g)];
      const helperStart=helperTriggers.length?helperBoundary+helperTriggers[helperTriggers.length-1].index:helperBoundary;
-     const flatClause=flat(field.slice(helperStart));
-     if(flatClause.slice(0,90)===xc||flat(field.slice(helperStart,helperStart+90))===xc){
+     if(flatPrefix(field,helperStart,90)===xc){
       contextForm="helperClausePrefix";
       semanticStart=helperStart;
      }
