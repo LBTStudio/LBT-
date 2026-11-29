@@ -606,6 +606,14 @@ test("a per-N consumption bonus uses the stated consumption cap", () => {
   assert.ok(consumption, "the per-5 tear consumption candidate is detected");
   assert.equal(A.candidateValue(consumption), 4, "20 consumed / 5 = +4, not the stated +1");
   assert.equal(A.conditionalPerDie(r, 0), 7, "3 from 沈潜 plus 4 from consumption");
+
+  const bloodMeal = A.records.find(x => x.persona.name === "ラ・マンチャランド第二区画血鬼 クロム" && x.skill.name === "耐え難きに耐え");
+  assert.ok(bloodMeal, "the Crohm blood-meal consumption skill exists");
+  const bloodMealConsumption = bloodMeal.effectCandidates.find(x => x.resourceScaling && /血餐/.test(String(x.resourceName || "")) && /消費した血餐25ごとに/.test(String(x.context || "")));
+  assert.ok(bloodMealConsumption, "the blood-meal per-25 consumption formula is detected");
+  assert.equal(bloodMealConsumption.value, 2, "maximum 50 consumed / 25 = +2 even when the source omits まで");
+  assert.equal(bloodMealConsumption.unresolved, false, "the explicit consumption cap resolves the formula");
+  assert.equal(A.conditionalPerDie(bloodMeal, 0), 2, "the resolved +2 applies to each die");
 });
 
 test("a kana line break inside マッチ威力 is joined before detection", () => {
