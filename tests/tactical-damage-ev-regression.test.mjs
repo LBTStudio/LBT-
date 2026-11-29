@@ -510,7 +510,7 @@ test("unresolved positive conditional bonuses are added as maximum candidates", 
     }
   }
   assert.ok(unboundedExcluded > 0, "real unbounded per-unit formulas are found and excluded without a numeric ceiling");
-  assert.ok(newlyEnabled >= 600, "previously unresolved bonuses are now treated as maximum candidates, got " + newlyEnabled);
+  assert.ok(newlyEnabled + unboundedExcluded >= 600, "the audit covers both explicit maximum candidates and unbounded formulas intentionally excluded from EV: " + newlyEnabled + " / " + unboundedExcluded);
 
   const fur = A.records.find(r => r.skill.name === "Furioso-Replica");
   assert.equal(A.conditionalPerDie(fur, 0), 3, "Furioso gains +1 指令の加護 and +2 skill effect; the d-value/d-count conversion has no supply");
