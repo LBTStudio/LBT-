@@ -56,15 +56,17 @@ test("パッシブとサポートの編集条件・未所持候補の表示方�
   assert.ok(sectionsSource.includes("const gated = ownedOnly && !gateOpen"));
 });
 
-test("設定タブのステータス順とプレビューのメモ／パレット順を混同しない", () => {
+test("ビルド基本タブのステータス順・ラベル順とプレビューのメモ／パレット順を混同しない", () => {
   assert.ok(appSource.includes("ステータスの出力順"));
-  assert.ok(appSource.includes("メモ／チャットパレットの段落順は設定タブではなく、プレビューの各タブで並べ替えます。"));
-  assert.ok(appSource.includes("ステータス順は設定タブの「ステータス一覧・編集・出力順」"));
+  assert.ok(appSource.includes("メモ／チャットパレットの段落順は設定ではなく、プレビューの各タブで並べ替えます。"));
+  assert.ok(appSource.includes("カスタム代入式は「ビルド」→「基本」→「代入式」で編集します。"));
+  assert.ok(appSource.includes("ステータス順はビルド→基本→ステータス（ST）"));
   assert.ok(sectionsSource.includes("ステータス一覧・編集・出力順"));
+  assert.ok(sectionsSource.includes("build-params-tab-formulas"));
   assert.ok(liveSource.includes("previewSectionOrder"));
+  assert.ok(!appSource.includes("ステータス順は設定タブの「ステータス一覧・編集・出力順」"));
   assert.ok(!appSource.includes("メモ・チャットパレット・JSONの出力順を確認・調整します"));
 });
-
 test("人格図鑑のフィルターと記録タブの同期フィルターを区別する", () => {
   assert.ok(appSource.includes("通常の人格図鑑では名前・効果・キーワード"));
   assert.ok(appSource.includes("「記録」の所持人格一覧には同期・同期ランク／MAXの絞り込みがあり"));
