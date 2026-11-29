@@ -1688,7 +1688,7 @@ async function captureProfile(browser, mode) {
         }
 
         if(label==="設定" || label==="詳細設定") {
-          const openDetails=page.locator(".btype-settings-task-list .btype-task-row").filter({hasText:"ステータス・出力順・計算式"}).first();
+          const openDetails=page.locator(".btype-settings-task-list .btype-task-row").filter({hasText:"ステータス・出力順"}).first();
           if(await visible(openDetails)){await click(openDetails);await snap("settings-detail-entry","B案の詳細設定トップからステータス・計算式の編集へ移動");}
           await snap("settings-status-workspace","詳細設定：ステータス一覧・編集・出力順");
           const disclosures=page.locator("details.settings-major, details.settings-disclosure");
