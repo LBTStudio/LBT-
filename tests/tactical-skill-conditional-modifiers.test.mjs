@@ -1921,7 +1921,7 @@ test("実データの火力集中にある捨てたスキルのランク比例�
   assert.match(skill.effect, /ランダムなスキルを2つ捨てる/);
   assert.match(skill.effect, /捨てたスキルのランク\/2\s*だけスキル威力増加/);
   const result = api.skillBonus(skill, persona);
-  const candidate = result.candidates.find(x => /捨てたスキルのランク\/2だけ/.test(String(x.context || "")));
+  const candidate = result.candidates.find(x => /捨てたスキルのランク\/2\s*だけ/.test(String(x.context || "")));
   assert.ok(candidate, "捨てたスキルのランクを参照する式を抽出する");
   assert.equal(candidate.value, null, "捨てた2スキルのランクが不明なため実効値を決めない");
   assert.equal(candidate.unresolved, true);
