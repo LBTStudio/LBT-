@@ -939,14 +939,17 @@ function skillBonus(skill,persona=null){
  const dice=skill.dice||[],perDie=Array(dice.length).fill(0),reasons=[],candidates=[];
  const wholeText=String(skill.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力");
  const whole=kindMods(wholeText,skill.type||"",dice,persona,skill);
- coexistingMatchPower(wholeText,candidates,dice.map((_,i)=>i),"スキル効果",x=>reasons.push(formatModifierReason(x)));
-  supplementMatchPower(wholeText,candidates,dice.map((_,i)=>i),"スキル効果",x=>reasons.push(formatModifierReason(x)));
+ // Keep the primary parser's recipient/timing decisions ahead of fallback candidates.
+ // The fallback extractors skip an already-seen source phrase, so they cannot
+ // replace a richer candidate with their conservative default flags.
  for(const x of whole.reasons){
   if(/マッチ威力/.test(String(x.label||""))&&/次のR|次R/.test(String(x.context||"")))continue;
   candidates.push(x);
   if(!x.excludedRecipient&&!x.conditional&&!x.unresolved&&Number.isFinite(x.value))for(const i of x.targets)if(i>=0&&i<perDie.length)perDie[i]+=x.value;
   reasons.push(formatModifierReason(x));
  }
+ coexistingMatchPower(wholeText,candidates,dice.map((_,i)=>i),"スキル効果",x=>reasons.push(formatModifierReason(x)));
+ supplementMatchPower(wholeText,candidates,dice.map((_,i)=>i),"スキル効果",x=>reasons.push(formatModifierReason(x)));
  dice.forEach((d,i)=>{
   const m=kindMods(String(d.effect||"").replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力"),skill.type||"",dice,persona,skill,i);
   for(const x of m.reasons){
