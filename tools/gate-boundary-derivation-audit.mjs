@@ -45,6 +45,7 @@ const flatPrefix=(s,start=0,limit=90)=>{
  return out;
 };
 const joined=s=>norm(s).replace(/(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff])/g,"").replace(/(?<=[\u3040-\u30ff])\n(?=(?:威力|ダメージ量))/g,"").replace(/マッ\nチ威力/g,"マッチ威力");
+const kindInput=s=>String(s||"").replace(/[＋]/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(line=>line.replace(/[ \t\u3000]+/g,"").replace(/(^|[。\n])[-・](?=[^\d\s])/g,"$1").replace(/(?<=[\d、。])[-−]+(?=[^\d\s])/g,"")).join("\n");
 const AFTER=/(?:マッチ勝利時|マッチ敗北時|攻撃後|的中時|敵討伐時|R終了時|ターン終了時|相殺時|被攻撃時|被攻撃前|守備成功時|回避成功時)/;
 const SELF_EXCLUDE=/(?:自分|自身|本人)(?:以外|を除く|を除き|を除いて|を除いた|を除外(?:して|した)?|を含まない|を含まず|を含めない)/;
 
@@ -184,6 +185,10 @@ function rawTexts(p,skill){
  out.push(...PROV.map(x=>({...x,origin:"provenance-corpus"})));
  const expanded=[];
  for(const x of out){
+  // Preserve raw source for coexistingMatchPower's first-90-character context.
+  expanded.push({...x,text:x.text,variant:"raw"});
+  // kindMods strips bullet markers/formatting before deriving local context.
+  expanded.push({...x,text:kindInput(x.text),variant:"kind"});
   expanded.push({...x,text:norm(x.text),variant:"norm"});
   expanded.push({...x,text:joined(x.text),variant:"joined"});
   expanded.push({...x,text:flat(x.text),variant:"flat"});
@@ -299,6 +304,7 @@ function derive(x,persona,skill){
 
 let checked=0,matched=0,structuralTransitions=0,manualRuleCandidates=0;
 const matchedByContextForm={local:0,localNormalized:0,helperWholePrefix:0,helperClausePrefix:0};
+const matchedByInputVariant={raw:0,kind:0,norm:0,joined:0,flat:0};
 const structuralSamples=[],manualRuleSamples=[];
 const bad={afterResolution:[],excludedRecipient:[],recipientUnresolved:[],unmatched:[]};
 for(const r of A.records){
@@ -330,6 +336,7 @@ for(const r of A.records){
   }
   matched++;
   matchedByContextForm[d.contextForm]=(matchedByContextForm[d.contextForm]||0)+1;
+  matchedByInputVariant[d.inputVariant]=(matchedByInputVariant[d.inputVariant]||0)+1;
   for(const k of ["afterResolution","excludedRecipient","recipientUnresolved"]){
    if(d[k]!==!!x[k])bad[k].push({p:r.persona.name,s:r.skill.name,src:x.source,stored:!!x[k],derived:d[k],ctx:norm(x.context).slice(0,90)});
   }
@@ -342,6 +349,6 @@ for(const x of bad.unmatched){
  const key=x.candidateOrigin||"(origin missing)";
  unmatchedByOrigin[key]=(unmatchedByOrigin[key]||0)+1;
 }
-const out={checked,gateCandidates,matched,manualRuleCandidates,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons,unmatchedByOrigin,samples:bad,structuralSamples,manualRuleSamples};
+const out={checked,gateCandidates,matched,manualRuleCandidates,structuralTransitions,matchedByContextForm,matchedByInputVariant,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons,unmatchedByOrigin,samples:bad,structuralSamples,manualRuleSamples};
 writeFileSync("tmp/gate-boundary-derivation.json",JSON.stringify(out,null,1),"utf8");
-console.log(JSON.stringify({checked,gateCandidates,matched,manualRuleCandidates,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons,unmatchedByOrigin}));
+console.log(JSON.stringify({checked,gateCandidates,matched,manualRuleCandidates,structuralTransitions,matchedByContextForm,matchedByInputVariant,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons,unmatchedByOrigin}));
