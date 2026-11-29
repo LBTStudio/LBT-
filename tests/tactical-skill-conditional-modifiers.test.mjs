@@ -1234,7 +1234,7 @@ test("補完マッチ威力候補は本人以外の味方への付与という�
     dice: [{ effect: "" }, { effect: "" }]
   };
   const result = api.skillBonus(skill, {});
-  const candidates = result.candidates.filter(x => String(x.source || "").replace(/\\s/g, "") === "マッチ威力+1");
+  const candidates = result.candidates.filter(x => String(x.source || "").replace(/\s/g, "") === "マッチ威力+1");
 
   assert.equal(candidates.length, 1, "kindModsで判定した候補を優先し、同一句の補完候補を重複登録しない");
   assert.equal(candidates[0].excludedRecipient, true, "自己以外の前方味方へ付与する効果を本人の補正にしない");
