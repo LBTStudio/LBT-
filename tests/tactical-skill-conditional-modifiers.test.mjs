@@ -210,16 +210,21 @@ test("対象条件の種類を任意の明示名で抽出し、対象条件な�
   assert.deepEqual(Array.from(api.targetConditionDetails("自分の呼吸が7以上ならスキル威力+2")), []);
 });
 
-test("資源の数・段階ごとに増える補正は上限値だけで実効値を確定しない", () => {
+test("未解決の資源・対象数比例補正は上限値を実効EVへ足さず、候補表示だけに残す", () => {
   const { api } = loadHelpers();
   for (const source of [
     "自分の狂信2ごとにスキル威力+1（最大10）",
     "呼吸5ごとにスキル威力+1（最大2）",
-    "対象のN社の釘1ごとにスキル威力+1（最大3）"
+    "対象のN社の釘1ごとにスキル威力+1（最大3）",
+    "対象の火傷と振動の合計が7ごとにスキル威力+1（最大2）"
   ]) {
     const reason = api.kindMods(source, "斬撃", [{ effect: "" }]).reasons[0];
     assert.equal(reason.value, null, source);
     assert.equal(reason.unresolved, true, source);
+    const row = { dieRows: [{}], passCandidates: [], effectCandidates: [reason] };
+    assert.equal(api.conditionalBonus(row, "all", "effect"), 0, source + " は供給量・対象数が未確定なので実効EVへ加算しない");
+    const upper = api.conditionalBonus(row, "potential", "effect");
+    assert.ok(upper > 0, source + " の明示された上限は候補EVとして確認できる");
   }
 });
 
