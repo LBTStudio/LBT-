@@ -8126,7 +8126,7 @@ const SettingsSection = ({ state, dispatch, onOpenUtilities }) => {
     if (!name) return "式の名前を入力してください。";
     if (!expr) return "式が未入力です。完成するまで出力されません。";
     if (formulas.some((other) => other.id !== formula.id && String(other.name || "").trim() === name)) return "同じ名前のカスタム式があります。名前を分けてください。";
-    const withoutVariables = expr.replace(/\{[^{}]+\}/g, "");
+    const withoutVariables = expr.replace(/\{[^{}]+\}/g, "1");
     if (/[{}]/.test(withoutVariables)) return "変数は {項目名} の形で囲んでください。";
     const arithmetic = withoutVariables.replace(/(?:truncate|trunc|floor|int|切り捨て|切捨)\s*/gi, "");
     if (/[^0-9+\-*/().\s]/.test(arithmetic)) return "数値・{項目名}・四則演算・括弧で式を作ってください。";
