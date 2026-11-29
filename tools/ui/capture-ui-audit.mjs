@@ -1756,7 +1756,7 @@ async function captureProfile(browser, mode) {
             if (ready.trim() !== "出力できます") throw new Error("有効な式が出力可能として表示されません: " + ready);
             const output = await card.locator(".formula-effective-preview code").innerText();
             if (output !== value) throw new Error("実際の出力式プレビューが編集内容と一致しません: " + output);
-            await snap("formula-editor-reference-preview", "参照項目の挿入後、実際の出力式を確認できる状態");
+            await snap("formula-editor-reference-preview", "代入式編集：組込式・カスタム式・参照項目・出力式。参照項目の挿入後、実際の出力式を確認できる状態");
             await click(card.locator(".formula-delete-button"));
             if (await workspace.locator(".formula-custom-card").count() !== before) {
               throw new Error("テスト用カスタム式を削除できません");
