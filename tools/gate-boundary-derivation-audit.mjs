@@ -104,58 +104,90 @@ function provenanceCorpus(){
 const PROV=provenanceCorpus();
 function rawTexts(p,skill){
  const out=[];
- if(p.passive_cond||p.passive_effect)out.push({text:String([p.passive_cond,p.passive_effect].filter(Boolean).join("\n")),other:false});
- if(p.passive_always)out.push({text:String(p.passive_always),other:false});
- if(p.passives)out.push({text:String(p.passives),other:false});
+ const add=(text,origin,other=false)=>{
+  const value=String(text||"");
+  if(value)out.push({text:value,other,origin});
+ };
+ add([p.passive_cond,p.passive_effect].filter(Boolean).join("\n"),"normalized:passive");
+ add(p.passive_always,"normalized:passive-always");
+ add(p.passives,"normalized:appendix-passives");
  for(const b of [...(p.unique_buffs||[]),...(p.unique||[])]){
-  const raw=String(b.desc||"");
-  out.push({text:raw,other:false});
-   try{
-    const u=uniqueEffectText(b);
-    out.push({text:u,other:false});
-    const u2=u.replace(/(\d)(\d：)/g,"$1。$2").replace(/(\d)(\dR)/g,"$1。$2");
-    out.push({text:u2,other:false});
-    // 段階表記 N以上：… の改行境界と、人格名連結 [名称] の除去。
-    out.push({text:u2.replace(/(\d)(\d以上)/g,"$1。$2"),other:false});
-    out.push({text:u2.replace(/([^\n])(?:作品名|パッシブ\d*)[：:]/g,"$1。"),other:false});
-    out.push({text:scopeSlotText(u,skill),other:false});
-    out.push({text:scopeSlotText(u2,skill),other:false});
-   }catch{}
+  const name=String(b.name||"unnamed");
+  add(b.desc,"normalized:unique:"+name);
+  try{
+   const u=uniqueEffectText(b);
+   add(u,"normalized:unique-text:"+name);
+   const u2=u.replace(/(\d)(\d：)/g,"$1。$2").replace(/(\d)(\dR)/g,"$1。$2");
+   add(u2,"normalized:unique-split:"+name);
+   add(u2.replace(/(\d)(\d以上)/g,"$1。$2"),"normalized:unique-tier:"+name);
+   add(u2.replace(/([^\n])(?:作品名|パッシブ\d*)[：:]/g,"$1。"),"normalized:unique-heading:"+name);
+   add(scopeSlotText(u,skill),"normalized:unique-slot:"+name);
+   add(scopeSlotText(u2,skill),"normalized:unique-slot-split:"+name);
+  }catch{}
  }
- out.push({text:String(skill.effect||""),other:false});
- for(const d of (skill.dice||[]))out.push({text:String(d.effect||""),other:false});
- for(const s of (p.skills||[])){
-  if(s===skill)continue;
-  out.push({text:String(s.effect||""),other:true});
-  for(const d of (s.dice||[]))out.push({text:String(d.effect||""),other:true});
+ add(skill.effect,"normalized:skill:"+String(skill.name||"")+" :effect");
+ (skill.dice||[]).forEach((d,i)=>add(d.effect,"normalized:skill:"+String(skill.name||"")+":die"+(i+1)));
+ for(const otherSkill of (p.skills||[])){
+  if(otherSkill===skill)continue;
+  const label=String(otherSkill.name||otherSkill.rank||"unknown");
+  add(otherSkill.effect,"normalized:sibling:"+label+":effect",true);
+  (otherSkill.dice||[]).forEach((d,i)=>add(d.effect,"normalized:sibling:"+label+":die"+(i+1),true));
  }
-  // 補完系コンストラクタが生成した本文も候補文脈の根拠になり得る。
-  const base=[...out];
-  for(const item of base){
-   try{
-    const dummy=[];
-    coexistingMatchPower(item.text,dummy,[],"",()=>{});
-    supplementMatchPower(item.text,dummy,[],"",()=>{});
-    for(const x of dummy)out.push({text:String(x.context||""),other:item.other});
-   }catch{}
+ // Keep the source JSON alongside its normalized view. This is especially
+ // important where normalizeSkillSet or appendix recovery changes line-wraps,
+ // labels, or derived-skill metadata before candidates are constructed.
+ const raw=p.raw&&typeof p.raw==="object"?p.raw:null;
+ if(raw){
+  add([raw.passive_cond,raw.passive_effect].filter(Boolean).join("\n"),"raw-json:passive");
+  add(raw.passive_always,"raw-json:passive-always");
+  add(raw.passives,"raw-json:appendix-passives");
+  for(const b of [...(raw.unique_buffs||[]),...(raw.unique||[])]){
+   add(b?.desc,"raw-json:unique:"+String(b?.name||"unnamed"));
   }
- out.push(...PROV);
-  const expanded=[];
-  for(const x of out){
-   expanded.push({text:norm(x.text),other:x.other});
-   expanded.push({text:joined(x.text),other:x.other});
-   expanded.push({text:flat(x.text),other:x.other});
+  const rawSkills=Array.isArray(raw.skills)?raw.skills:[];
+  const rawSkill=rawSkills.find(x=>String(x?.name||"")===String(skill.name||"")&&(!skill.rank||!x.rank||String(x.rank)===String(skill.rank)))
+    ||rawSkills.find(x=>skill.rank&&x.rank&&String(x.rank)===String(skill.rank));
+  if(rawSkill){
+   const label=String(rawSkill.name||rawSkill.rank||skill.name||"current");
+   add(rawSkill.effect,"raw-json:skill:"+label+":effect");
+   (rawSkill.dice||[]).forEach((d,i)=>add(d.effect,"raw-json:skill:"+label+":die"+(i+1)));
   }
-  return expanded.filter(x=>x.text);
+  for(const otherSkill of rawSkills){
+   if(otherSkill===rawSkill)continue;
+   const label=String(otherSkill?.name||otherSkill?.rank||"unknown");
+   add(otherSkill?.effect,"raw-json:sibling:"+label+":effect",true);
+   (otherSkill?.dice||[]).forEach((d,i)=>add(d.effect,"raw-json:sibling:"+label+":die"+(i+1),true));
+  }
+ }
+ // Helper-generated candidate prefixes are part of the actual parser input too.
+ const base=[...out];
+ for(const item of base){
+  try{
+   const dummy=[];
+   coexistingMatchPower(item.text,dummy,[],"",()=>{});
+   supplementMatchPower(item.text,dummy,[],"",()=>{});
+   for(const x of dummy)add(String(x.context||""),"helper-context:"+item.origin,item.other);
+  }catch{}
+ }
+ out.push(...PROV.map(x=>({...x,origin:"provenance-corpus"})));
+ const expanded=[];
+ for(const x of out){
+  expanded.push({...x,text:norm(x.text)});
+  expanded.push({...x,text:joined(x.text)});
+  expanded.push({...x,text:flat(x.text)});
+ }
+ return expanded.filter(x=>x.text);
 }
 
 function derive(x,persona,skill){
  const src=flat(x.source),xc=flat(x.context);
- for(const {text:field,other} of rawTexts(persona,skill)){
+ const sourceHits=new Set();
+ for(const {text:field,other,origin="normalized:unknown"} of rawTexts(persona,skill)){
   let from=0;
   while(true){
    const at=field.indexOf(src,from);
    if(at<0)break;
+   sourceHits.add(origin);
    const clauseStart=field.lastIndexOf("。",at-1)+1;
    const lineStart=field.lastIndexOf("\n",at-1)+1;
    const previousLineEnd=lineStart-1;
@@ -207,12 +239,12 @@ function derive(x,persona,skill){
     const rec=/味方が(?:使用する|使う|使用している)スキルの$/.test(beforeTrim)
       ? {applies:true,unresolved:false}
       : MR(semanticBefore,semanticAfter,persona);
-    return {afterResolution,excludedRecipient:!rec.applies||grantExcluded,recipientUnresolved:!!rec.unresolved,contextForm};
+    return {afterResolution,excludedRecipient:!rec.applies||grantExcluded,recipientUnresolved:!!rec.unresolved,contextForm,origin};
    }
    from=at+1;
   }
  }
-  return null;
+  return {unmatchedReason:sourceHits.size?"source-found-context-mismatch":"source-not-found",sourceHits:[...sourceHits].slice(0,12)};
 }
 
 let checked=0,matched=0,structuralTransitions=0;
@@ -232,7 +264,7 @@ for(const r of A.records){
    continue;
   }
   const d=derive(x,r.persona,r.skill);
-  if(!d){bad.unmatched.push({p:r.persona.name,s:r.skill.name,src:x.source,ctx:x.context||""});continue;}
+  if(d.unmatchedReason){bad.unmatched.push({p:r.persona.name,s:r.skill.name,src:x.source,ctx:x.context||"",reason:d.unmatchedReason,sourceHits:d.sourceHits});continue;}
   matched++;
   matchedByContextForm[d.contextForm]=(matchedByContextForm[d.contextForm]||0)+1;
   for(const k of ["afterResolution","excludedRecipient","recipientUnresolved"]){
@@ -241,6 +273,8 @@ for(const r of A.records){
  }
 }
 const gateCandidates=matched+bad.unmatched.length;
-const out={checked,gateCandidates,matched,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,samples:bad,structuralSamples};
+const unmatchedReasons={};
+for(const x of bad.unmatched)unmatchedReasons[x.reason]=(unmatchedReasons[x.reason]||0)+1;
+const out={checked,gateCandidates,matched,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons,samples:bad,structuralSamples};
 writeFileSync("tmp/gate-boundary-derivation.json",JSON.stringify(out,null,1),"utf8");
-console.log(JSON.stringify({checked,gateCandidates,matched,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length}));
+console.log(JSON.stringify({checked,gateCandidates,matched,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons}));
