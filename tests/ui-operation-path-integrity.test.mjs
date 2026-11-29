@@ -586,7 +586,7 @@ test("共有方法の推奨バッジは320px幅でも文字単位に分断され
 
 
 test("カスタム代入式はビルド基本タブから直接編集でき、操作監査・アクセシビリティ巡回にも含める", () => {
-  assert.match(sections, /const buildParamTabIds = \\["statuses", "labels", "formulas"\\]/);
+  assert.match(sections, /const buildParamTabIds = \["statuses", "labels", "formulas"\]/);
   assert.match(sections, /className: "build-formula-panel"/);
   assert.ok(sections.includes('id: "build-params-tab-formulas"'));
   assert.ok(uiHarness.includes('kind: "build-basic-formulas"'));
