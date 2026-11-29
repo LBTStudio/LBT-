@@ -1026,6 +1026,9 @@ function annotateManualAuditRecord(r){
   if(r.persona?.name!==rule.persona||r.skill?.name!==rule.skill)continue;
   for(const x of all){
    const hay=String(x.source||"")+" "+String(x.context||"");
+   // The aim-count d-value is not a breath/arrow resource candidate, even
+   // when the parser's neighboring-context window includes the preceding line.
+   if(rule.persona==="東部シ協会3課フィクサー"&&x.manualEastShiAim)continue;
    if(!rule.test(hay))continue;
    x.manualNotApplied=true;x.manualNotAppliedReason=rule.reason;
   }
