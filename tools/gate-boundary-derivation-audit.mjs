@@ -1,6 +1,7 @@
-// 現在: 2,262候補中1,593件で原文／加工本文ウィンドウが完全一致し、
-// 境界フラグは 0 / 0 / 0。残り669件は OCR 連結・段階表記・
-// サブスキル付与など生JSONの本文加工では再現できない文脈（IN PROGRESS）。
+// IN PROGRESS — NOT A PASSING GATE.
+// 2,262候補中1,707件で原文／加工本文／原典コーパスが完全一致し、
+// 境界フラグは 0 / 0 / 0。残り555件は OCR 結合・段階表記・
+// 人格カード連結など本文加工では再現できない文脈。
 // recipientUnresolved 26 mismatches, unmatched 1009.
 // 未対応は deferred（次R）候補、複数人格が連結されたパッシブ、
 // 「自分以外の…味方の」形式の受益者、段階表記など。
@@ -105,6 +106,9 @@ function rawTexts(p,skill){
     out.push({text:u,other:false});
     const u2=u.replace(/(\d)(\d：)/g,"$1。$2").replace(/(\d)(\dR)/g,"$1。$2");
     out.push({text:u2,other:false});
+    // 段階表記 N以上：… の改行境界と、人格名連結 [名称] の除去。
+    out.push({text:u2.replace(/(\d)(\d以上)/g,"$1。$2"),other:false});
+    out.push({text:u2.replace(/([^\n])(?:作品名|パッシブ\d*)[：:]/g,"$1。"),other:false});
     out.push({text:scopeSlotText(u,skill),other:false});
     out.push({text:scopeSlotText(u2,skill),other:false});
    }catch{}
@@ -158,7 +162,13 @@ function derive(x,persona,skill){
     const nextR=/次のR|次R/.test(field.slice(clauseStart,at)+before);
     const afterResolution=!(nextR&&other)&&(AFTER.test(field.slice(clauseStart,at))||AFTER.test(before));
     const grantExcluded=/^[、。]?(?:追加で[^。]{0,12})?を付与/.test(after)&&(/(?:自分を除く|自分以外|自分を含まない|追加で)/.test(before)||(/対象/.test(before)&&/(?:ランダム|[0-9０-９]+名|追加で)/.test(before)));
-    const rec=MR(before,after,persona);
+    // 「次に行動する味方が使用するスキル」は直前の文脈が主語で、
+    // 威力句の受益者がその味方とは限らない。文脈末が「の」で終わる
+    // 場合は受益者句として扱わない。
+    const beforeTrim=before.replace(/\s/g,"");
+    const rec=/味方が(?:使用する|使う|使用している)スキルの$/.test(beforeTrim)
+      ? {applies:true,unresolved:false}
+      : MR(before,after,persona);
     return {afterResolution,excludedRecipient:!rec.applies||grantExcluded,recipientUnresolved:!!rec.unresolved};
    }
    from=at+1;
