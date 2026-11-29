@@ -561,7 +561,7 @@ function resolveFormulas(state) {
     // 「(の)数値?/Nだけマッチ威力」
     const reMTdiv = new RegExp(numerator + "\\s*[/\u00F7](\\d{1,2})\\u3060\\u3051\\u30DE\\u30C3\\u30C1\\u5A01\\u529B", "g");
     while ((m = reMTdiv.exec(d)) !== null) _pushAdd(_mtAdds, "mtdiv:" + nm + "/" + m[1], `(${V}/${m[1]})`);
-    // 「数値がN(以上)?ならマッチ威力+M」→ 商で表現できるときだけMTへ注入
+    // 「数値がN(以上)?ならマッチ威力+M」→ 商で表現できるときだけMT/MDTへ注入
     const reMTth = /(?:\u6570\u5024|\u6570)\u304C(\d{1,2})(\u4EE5\u4E0A)?(?:\u306A\u3089|\u306A\u308B)[\u3001,]?\u30DE\u30C3\u30C1\u5A01\u529B\+?(\d{1,2})/g;
     while ((m = reMTth.exec(d)) !== null) {
       const frag = _thresholdFragment(V, m[1], m[3], buffMax);
@@ -818,8 +818,8 @@ function buildPalette(state) {
       const isMatchableDefense = typ.startsWith("\u30DE\u30C3\u30C1\u53EF\u80FD");
       const isDefense = isMatchableDefense || typ === "\u9632\u5FA1" || typ === "\u56DE\u907F" || typ.includes("\u53CD\u6483");
       const defenseFormula = isMatchableDefense ? "MDT" : "DT";
-          const isConditionalMatchable = !isMatchableDefense && isDefense
-            && `${eff} ${(sk.dice || []).map((d) => d.effect || "").join(" ")}`.includes("マッチ可能");
+      const isConditionalMatchable = !isMatchableDefense && isDefense
+        && `${eff} ${(sk.dice || []).map((d) => d.effect || "").join(" ")}`.includes("マッチ可能");
       const hasPerDicePlus = (sk.dice || []).some((d) => d.dPlus);
       const hasPerDiceCnt = (sk.dice || []).some((d) => d.dCnt);
       const auto = detectSkillDiceVariance(sk);
