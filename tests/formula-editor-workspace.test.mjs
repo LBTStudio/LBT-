@@ -84,3 +84,22 @@ test("the editor shows the effective output formula after builtin override and a
   const mt = generator.resolveFormulas(state).find((formula) => formula.name === "MT");
   assert.equal(mt.expr, "{共鳴}+{パワー}+{闘志}+{打撃補正}");
 });
+
+test("formula input diagnostics distinguish unfinished references, unsupported tokens and balanced arithmetic", () => {
+  const source = read("../js/OtherSections.js");
+  const start = source.indexOf("const formulaDiagnostics = (formula) => {");
+  const end = source.indexOf("const appendFormulaToken =", start);
+  assert.ok(start >= 0 && end > start);
+  const context = { formulas: [] };
+  vm.createContext(context);
+  vm.runInContext(source.slice(start, end) + "\\nglobalThis.checkFormula = formulaDiagnostics;", context);
+  const check = context.checkFormula;
+  const valid = { id: "f1", name: "追加威力", expr: "floor(({共鳴}+{パワー})/2)" };
+  assert.equal(check(valid), "");
+  assert.match(check({ ...valid, expr: "{共鳴}+{" }), /変数は/);
+  assert.match(check({ ...valid, expr: "({共鳴}+1" }), /括弧/);
+  assert.match(check({ ...valid, expr: "{共鳴}+unknown" }), /四則演算/);
+  assert.match(check({ ...valid, expr: "{共鳴}+" }), /末尾に演算子/);
+  context.formulas = [valid];
+  assert.match(check({ ...valid, id: "f2" }), /同じ名前/);
+});
