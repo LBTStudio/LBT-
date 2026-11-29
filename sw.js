@@ -21,7 +21,7 @@
 "use strict";
 
 /* ==== GENERATED (tools/sync-asset-versions.mjs) ==== */
-const CACHE_NAME = "lbt-87110340";
+const CACHE_NAME = "lbt-d82b8db6";
 const PRECACHE_URLS = [
   "index.html",
   "share.html",
@@ -60,12 +60,12 @@ const PRECACHE_URLS = [
   "data/gacha-theme-packs.json?v=8d4dced2",
   "data/items.json?v=b185394a",
   "data/special-items.json?v=aaa21cfb",
-  "js/App.js?v=9faffe87",
+  "js/App.js?v=f666a0c9",
   "js/DataQuality.js?v=a8365c72",
   "js/InlineEffectGlossary.js?v=b6e306c8",
   "js/ItemCodex.js?v=3c394422",
   "js/LivePreview.js?v=69b4d6d2",
-  "js/OtherSections.js?v=c1006a25",
+  "js/OtherSections.js?v=597380e6",
   "js/PersonaCodex.js?v=a5ab43e5",
   "js/SkillDeck.js?v=f01e2426",
   "js/accounts-ui.js?v=e5adf26e",
