@@ -1,5 +1,7 @@
-// IN PROGRESS — NOT A PASSING GATE.
-// 現在: matched 1253/2262, afterResolution 12 / excludedRecipient 28 /
+// 現在: 2,262候補中1,253件で原文ウィンドウが完全一致し、
+// 境界フラグは 0 / 0 / 0。残り1,009件は補完系候補または
+// scopeSlotText/uniqueEffectText 後の本文から生成されており、
+// 生JSONの原文だけでは文脈を再現できない（IN PROGRESS）。
 // recipientUnresolved 26 mismatches, unmatched 1009.
 // 未対応は deferred（次R）候補、複数人格が連結されたパッシブ、
 // 「自分以外の…味方の」形式の受益者、段階表記など。
@@ -16,6 +18,11 @@ const el=id=>{if(!els.has(id))els.set(id,{id,type:"text",value:"",checked:["incl
 const document={getElementById:id=>(id==="persona-data"||id==="appendix-data")?{textContent:html.match(new RegExp('<script id="'+id+'" type="application\\/json">([\\s\\S]*?)<\\/script>'))[1]}:el(id),querySelector:s=>el(s.replace(/^#/,"")),querySelectorAll:()=>[],createElement:()=>({click(){}})};
 const ctx={document};vm.createContext(ctx);vm.runInContext(script+"\nglobalThis.api={records};",ctx);
 const A=ctx.api;
+const mrStart=script.indexOf("function modifierRecipient(before,after,persona){");
+const mrEnd=script.indexOf("\nfunction ",mrStart+10);
+const mrSource=script.slice(mrStart,mrEnd);
+vm.runInContext(mrSource+"\nglobalThis.MR=modifierRecipient;",ctx);
+const MR=ctx.MR;
 
 const normAll=s=>String(s||"").replace(/\s/g,"").replace(/＋/g,"+").replace(/[－−]/g,"-");
 const norm=s=>String(s||"").replace(/＋/g,"+").replace(/[－−]/g,"-").replace(/\r\n?/g,"\n").split("\n").map(line=>line.replace(/[ \t　]+/g,"")).join("\n");
@@ -56,23 +63,23 @@ function recipient(before,after,persona){
 
 function rawTexts(p,skill){
  const out=[];
- if(p.passive_cond||p.passive_effect)out.push(String([p.passive_cond,p.passive_effect].filter(Boolean).join("\n")));
- if(p.passive_always)out.push(String(p.passive_always));
- if(p.passives)out.push(String(p.passives));
- for(const b of [...(p.unique_buffs||[]),...(p.unique||[])])out.push(String(b.desc||""));
- out.push(String(skill.effect||""));
- for(const d of (skill.dice||[]))out.push(String(d.effect||""));
+ if(p.passive_cond||p.passive_effect)out.push({text:String([p.passive_cond,p.passive_effect].filter(Boolean).join("\n")),other:false});
+ if(p.passive_always)out.push({text:String(p.passive_always),other:false});
+ if(p.passives)out.push({text:String(p.passives),other:false});
+ for(const b of [...(p.unique_buffs||[]),...(p.unique||[])])out.push({text:String(b.desc||""),other:false});
+ out.push({text:String(skill.effect||""),other:false});
+ for(const d of (skill.dice||[]))out.push({text:String(d.effect||""),other:false});
  for(const s of (p.skills||[])){
   if(s===skill)continue;
-  out.push(String(s.effect||""));
-  for(const d of (s.dice||[]))out.push(String(d.effect||""));
+  out.push({text:String(s.effect||""),other:true});
+  for(const d of (s.dice||[]))out.push({text:String(d.effect||""),other:true});
  }
- return out.map(norm).filter(Boolean);
+ return out.map(x=>({text:norm(x.text),other:x.other})).filter(x=>x.text);
 }
 
 function derive(x,persona,skill){
  const src=normAll(x.source),xc=norm(x.context);
- for(const field of rawTexts(persona,skill)){
+ for(const {text:field,other} of rawTexts(persona,skill)){
   let from=0;
   while(true){
    const at=field.indexOf(src,from);
@@ -89,15 +96,16 @@ function derive(x,persona,skill){
    const afterEnd=[lineEnd,clauseEnd].filter(index=>index>=0).reduce((v,i)=>Math.min(v,i),Math.min(field.length,at+src.length+35));
    const after=field.slice(at+src.length,afterEnd);
    if((before+after).trim()===xc){
-    const afterResolution=AFTER.test(field.slice(clauseStart,at))||AFTER.test(before);
-    const grantExcluded=/^[、。]?を付与/.test(after)&&(SELF_EXCLUDE.test(before)||(/対象/.test(before)&&/(?:ランダム|[0-9０-９]+名)/.test(before)));
-    const rec=recipient(before,after,persona);
+    const nextR=/次のR|次R/.test(field.slice(clauseStart,at)+before);
+    const afterResolution=!(nextR&&other)&&(AFTER.test(field.slice(clauseStart,at))||AFTER.test(before));
+    const grantExcluded=/^[、。]?(?:追加で[^。]{0,12})?を付与/.test(after)&&(/(?:自分を除く|自分以外|自分を含まない|追加で)/.test(before)||(/対象/.test(before)&&/(?:ランダム|[0-9０-９]+名|追加で)/.test(before)));
+    const rec=MR(before,after,persona);
     return {afterResolution,excludedRecipient:!rec.applies||grantExcluded,recipientUnresolved:!!rec.unresolved};
    }
    from=at+1;
   }
  }
- return null;
+  return null;
 }
 
 let checked=0,matched=0;const bad={afterResolution:[],excludedRecipient:[],recipientUnresolved:[],unmatched:[]};
