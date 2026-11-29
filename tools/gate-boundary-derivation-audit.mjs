@@ -239,22 +239,31 @@ function derive(x,persona,skill){
      contextForm="helperWholePrefix";
      helperOriginStart=0;
     }else{
-     // supplementMatchPower removes whitespace, then splits at the most recent
-     // timing marker or sentence boundary before each match-power clause.
+     // supplementMatchPower removes whitespace, then splits at timing markers
+     // and sentence boundaries. Its prefix ends at the next split, not always
+     // at character 90: short clauses therefore include the complete source phrase.
      const whole=flat(field);
      const clauseBoundary=Math.max(whole.lastIndexOf("。",atFlat-1)+1,whole.lastIndexOf("\n",atFlat-1)+1);
+     const splitTrigger=/(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時)[:：]/g;
      const prefix=whole.slice(clauseBoundary,atFlat);
-     const triggers=[...prefix.matchAll(/(?:使用時|使用前|使用後|攻撃前|攻撃後|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|的中時|敵討伐時|R開始時|R終了時|戦闘開始時|回避時|回避成功時|防御時|守備時)[:：]/g)];
+     const triggers=[...prefix.matchAll(splitTrigger)];
      const helperStart=triggers.length?clauseBoundary+triggers[triggers.length-1].index:clauseBoundary;
-     if(whole.slice(helperStart,helperStart+90)===xc){
+     const rest=whole.slice(helperStart+1);
+     const nextTrigger=[...rest.matchAll(splitTrigger)][0];
+     const nextTriggerStart=nextTrigger?helperStart+1+nextTrigger.index:-1;
+     const nextPeriod=whole.indexOf("。",helperStart);
+     const helperEnd=[nextTriggerStart,nextPeriod].filter(v=>v>=0).reduce((a,b)=>Math.min(a,b),whole.length);
+     const helperPrefix=whole.slice(helperStart,Math.min(helperEnd,helperStart+90));
+     if(helperPrefix===xc){
       contextForm="helperClausePrefix";
-      helperOriginStart=helperStart;
+      helperOriginStart=positions[helperStart]??0;
+      helperOriginEnd=helperEnd<positions.length?positions[helperEnd]:field.length;
      }
     }
    }
    if(contextForm){
-    const semanticBefore=contextForm==="local"||contextForm==="localNormalized"?joined(before):field.slice(helperOriginStart,at);
-    const semanticAfter=contextForm==="local"||contextForm==="localNormalized"?joined(after):field.slice(endAt,afterEnd);
+    const semanticBefore=contextForm==="local"||contextForm==="localNormalized"?joined(before):joined(field.slice(helperOriginStart,at));
+    const semanticAfter=contextForm==="local"||contextForm==="localNormalized"?joined(after):joined(field.slice(endAt,contextForm==="helperClausePrefix"?helperOriginEnd:afterEnd));
     const contextPrefix=field.slice(clauseStart,at)+semanticBefore;
     const nextR=/次のR|次R/.test(contextPrefix);
     const afterResolution=!(nextR&&other)
@@ -292,7 +301,7 @@ for(const r of A.records){
    continue;
   }
   const d=derive(x,r.persona,r.skill);
-  if(d.unmatchedReason){bad.unmatched.push({p:r.persona.name,s:r.skill.name,src:x.source,ctx:x.context||"",reason:d.unmatchedReason,sourceHits:d.sourceHits});continue;}
+  if(d.unmatchedReason){bad.unmatched.push({p:r.persona.name,s:r.skill.name,src:x.source,ctx:x.context||"",candidateOrigin:x.origin||null,candidateFlags:{afterResolution:!!x.afterResolution,excludedRecipient:!!x.excludedRecipient,recipientUnresolved:!!x.recipientUnresolved},conditionCategories:x.conditionCategories||[],reason:d.unmatchedReason,sourceHits:d.sourceHits});continue;}
   matched++;
   matchedByContextForm[d.contextForm]=(matchedByContextForm[d.contextForm]||0)+1;
   for(const k of ["afterResolution","excludedRecipient","recipientUnresolved"]){
@@ -301,8 +310,12 @@ for(const r of A.records){
  }
 }
 const gateCandidates=matched+bad.unmatched.length;
-const unmatchedReasons={};
-for(const x of bad.unmatched)unmatchedReasons[x.reason]=(unmatchedReasons[x.reason]||0)+1;
-const out={checked,gateCandidates,matched,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons,samples:bad,structuralSamples};
+const unmatchedReasons={},unmatchedByOrigin={};
+for(const x of bad.unmatched){
+ unmatchedReasons[x.reason]=(unmatchedReasons[x.reason]||0)+1;
+ const key=x.candidateOrigin||"(origin missing)";
+ unmatchedByOrigin[key]=(unmatchedByOrigin[key]||0)+1;
+}
+const out={checked,gateCandidates,matched,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons,unmatchedByOrigin,samples:bad,structuralSamples};
 writeFileSync("tmp/gate-boundary-derivation.json",JSON.stringify(out,null,1),"utf8");
-console.log(JSON.stringify({checked,gateCandidates,matched,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons}));
+console.log(JSON.stringify({checked,gateCandidates,matched,structuralTransitions,matchedByContextForm,afterMismatch:bad.afterResolution.length,excludedMismatch:bad.excludedRecipient.length,unresolvedMismatch:bad.recipientUnresolved.length,unmatched:bad.unmatched.length,unmatchedReasons,unmatchedByOrigin}));
