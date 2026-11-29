@@ -65,6 +65,19 @@ test("無条件・呼吸条件・最大値付き条件を区別して数値化�
   assert.match(api.formatModifierReason(capped[0]), /実効値未確定/);
 });
 
+test("マッチd値/d数 are match-only; スキルd値/d数 modify the skill dice", () => {
+  const { api } = loadHelpers();
+  const dice = [{ roll: "2d8", effect: "" }, { roll: "2d9", effect: "" }];
+  const matchValue = api.kindMods("マッチd値+1", "打撃", dice).reasons[0];
+  const skillValue = api.kindMods("スキルd値+1", "打撃", dice).reasons[0];
+  const matchCount = api.kindMods("マッチd数+1", "打撃", dice).reasons[0];
+  const skillCount = api.kindMods("スキルd数+1", "打撃", dice).reasons[0];
+  assert.equal(matchValue.matchOnlyDice, true);
+  assert.equal(matchCount.matchOnlyDice, true);
+  assert.equal(skillValue.matchOnlyDice, false);
+  assert.equal(skillCount.matchOnlyDice, false);
+});
+
 test("最初・最後・銃撃ダイスの適用範囲を個別に識別する", () => {
   const { api } = loadHelpers();
   const dice = [{ effect: "銃撃" }, { effect: "斬撃" }, { effect: "銃撃" }];
