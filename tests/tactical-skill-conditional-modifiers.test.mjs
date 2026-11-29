@@ -61,6 +61,8 @@ test("無条件・呼吸条件・最大値付き条件を区別して数値化�
   assert.equal(capped[0].unresolved, true);
   assert.equal(capped[0].resourceScaling, true);
   assert.equal(capped[0].conditional, true);
+  assert.match(api.formatModifierReason(capped[0]), /上限候補 \+2/);
+  assert.match(api.formatModifierReason(capped[0]), /実効値未確定/);
 });
 
 test("最初・最後・銃撃ダイスの適用範囲を個別に識別する", () => {
