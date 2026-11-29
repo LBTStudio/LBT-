@@ -52,7 +52,7 @@ test("Shop opens on the always-visible category hub and retains the real categor
 
 test("Settings keeps built-in formula controls separate from Persona-specific custom formulas", () => {
   const settings = sections.slice(sections.indexOf("const SettingsSection ="));
-  assert.match(settings, /state\\.ui\\?\\.settingsView \\|\\| "overview"/);
+  assert.match(settings, /state\.ui\?\.settingsView \|\| "overview"/);
   assert.match(settings, /settingsView: "formulas"/);
   assert.match(settings, /settingsView === "formulas"/);
   assert.match(settings, /settings-formula-editor-page/);
@@ -70,7 +70,7 @@ test("Settings keeps built-in formula controls separate from Persona-specific cu
   assert.match(custom, /装備中の人格/);
   assert.match(custom, /formulaReferenceLabels/);
   assert.match(custom, /formula-effective-preview/);
-  assert.match(app, /SettingsSection, \\{ state, dispatch, onOpenUtilities: openUtilities \\}/);
+  assert.match(app, /SettingsSection, \{ state, dispatch, onOpenUtilities: openUtilities \}/);
 });
 test("Help opens on the B import entry while retaining searchable guide content", () => {
   const help = app.slice(app.indexOf("const HelpSection ="), app.indexOf("const CommandPalette ="));
