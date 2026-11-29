@@ -120,12 +120,12 @@ test("East Shi aim count applies damage, replacement critical damage, and d-valu
   r.manualEastShiAimCount = 4;
   const damage = api.flatDamage(r);
   assert.deepEqual(arr(damage.flatDice), [30], "base 狙撃姿勢 +14 plus aim +16");
-  assert.deepEqual(arr(damage.critDice), [60], "base critical +16 plus replacement aim +44");
+  assert.deepEqual(arr(damage.critDice), [44], "aim 4 replaces the normal +16 cap with +44");
   assert.equal(api.conditionalPerDie(r, 0), 4, "skill d値+4 adds four to the skill die value");
   r.manualEastShiAimCount = 0;
   const zero = api.flatDamage(r);
   assert.deepEqual(arr(zero.flatDice), [14]);
-  assert.deepEqual(arr(zero.critDice), [16]);
+  assert.deepEqual(arr(zero.critDice), [0]);
   assert.equal(api.conditionalPerDie(r, 0), 0);
 });
 
