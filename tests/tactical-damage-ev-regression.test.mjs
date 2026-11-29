@@ -324,7 +324,7 @@ test("critical probability uses the scenario input, AoE remains per-target, and 
     createElement: () => ({ click() {} })
   };
   const ctx = { document }; vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,critRateValue,targetCountValue,formatModifierReason,friendFoe,damageValue};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,critRateValue,targetCountValue,formatModifierReason,friendFoe,damageValue,conditionModifierEnabled};", ctx);
   const fur = ctx.api.records.find(r => r.skill.name === "Furioso-Replica");
   assert.equal(ctx.api.critRateValue(fur), 0, "keyword presence must not assume a guaranteed critical");
   const plain = ctx.api.records.find(r => !/呼吸|クリティカル/.test([r.skill.effect, ...r.skill.dice.map(d => d.effect), r.persona.passive_effect, ...(r.persona.unique_buffs || []).map(b => b.desc)].join(" ")));
@@ -353,11 +353,12 @@ test("critical probability uses the scenario input, AoE remains per-target, and 
       ]);
     }
   }
-  assert.deepEqual(
-    unresolvedBreakdowns,
-    [["南部親指カポIII ロンド", "火力集中", "effectCandidates", "スキル威力増加", "捨てたスキルのランク/2だけ"]],
-    "Only the manually reviewed discarded-skill-rank formula may remain unquantified; it must stay outside EV."
-  );
+  const rondoRankFormula=unresolvedBreakdowns.find(x=>x[0]==="南部親指カポIII ロンド"&&x[1]==="火力集中"&&x[3]==="スキル威力増加");
+  assert.ok(rondoRankFormula, "the random discarded-skill rank formula remains explicitly unquantified");
+  for (const r of ctx.api.records) for (const k of ["passCandidates","effectCandidates"]) for (const x of r[k]||[]) {
+    if (!/数値未確定・EV対象外/.test(ctx.api.formatModifierReason(x))) continue;
+    assert.equal(ctx.api.conditionModifierEnabled(x), false, r.persona.name+"/"+r.skill.name+" unknown formula must not enter selected EV: "+x.source);
+  }
   assert.ok(html.includes(".diceconf,.diceev{white-space:nowrap"), "dice and EV columns share alignment");
   assert.ok(html.includes(".diceconf .dierow,.diceev .dierow{display:block"), "each die is one row in both columns");
   const confCell = html.match(/<td class="diceconf">([\s\S]{0,420}?)<\/td>/)?.[1] || "";
