@@ -31,7 +31,7 @@ function refValue(x){
     if(String(x.context||"").includes(String(x.source||"")+"を付与"))return 0;
     // ref 89: 威力+N（最大M）は上限 M を候補値にする
     if(cap)return Number(cap[1]);
-    const m=src.match(/(?:\+|＋|増加)\s*(\d+)/);
+    const m=src.match(/[+＋]\s*(\d+)/);
     if(m)return Number(m[1]); // ref 171
   }
   // ref 173: 消費上限が明記されている場合は 上限÷消費数

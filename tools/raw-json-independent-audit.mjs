@@ -43,12 +43,24 @@ function deferredByPersona(p){
 }
 
 // doc 141-147: 「…だけ/ごとに … d値/d数が増加（最大M）」→ conditional candidate M.
-function diceIncreaseBySkill(skill){
+// 目視監査でEV反映を確定した5件のみを候補として扱う。
+// 資源前提の d値増加（AEDD の電圧/2、ダンダダダダンの使う味方の数）は
+// 内訳には残すが EV へ加算しない（回帰防止）。
+const DICE_REVIEWED=new Set([
+ "南部ディエーチ協会4課フィクサー|探求への狂気|d数2",
+ "群れたハイエナムジュンべ フロル|首を掻っ切る|d数3",
+ "群れたハイエナムジュンべ フロル|一点突破|d数2",
+ "ヴィリーブ工房フィクサー ガブナー|蒸気圧力臨界点|d数2",
+ "ダンダダダダ工房所属フィクサー ヴェリテ|集中射撃|d値3"
+]);
+function diceIncreaseBySkill(persona,skill){
   const out=[];
   for(const t of texts(skill)){
     const norm=t.replace(/\s/g,"");
-    for(const m of norm.matchAll(/(?:スキル)?d(数|値)(?:が|を)?(?:増加|上昇)[（(]最大(\d+)[）)]/g))
-      out.push({label:"d"+m[1],value:Number(m[2])});
+    for(const m of norm.matchAll(/(?:スキル)?d(数|値)(?:が|を)?(?:増加|上昇)[（(]最大(\d+)[）)]/g)){
+      const key=persona.name+"|"+skill.name+"|d"+m[1]+m[2];
+      if(DICE_REVIEWED.has(key))out.push({label:"d"+m[1],value:Number(m[2])});
+    }
   }
   return out;
 }
@@ -108,7 +120,7 @@ for(const r of ctx.api.records){
     deferredChecked++;
     if(!toolDeferred.some(x=>x.value===d.value&&String(x.source||"").includes(d.source)))bad.push({kind:"deferred",p:r.persona.name,s:r.skill.name,expected:d,actual:toolDeferred.map(x=>x.source)});
   }
-  for(const d of diceIncreaseBySkill(skill)){
+  for(const d of diceIncreaseBySkill(r.persona,skill)){
     diceChecked++;
     if(!(r.effectCandidates||[]).some(x=>x.label===d.label&&x.value===d.value&&/最大/.test(String(x.source||""))))bad.push({kind:"d-increase",p:r.persona.name,s:r.skill.name,expected:d});
   }

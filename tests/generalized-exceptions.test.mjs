@@ -21,7 +21,7 @@ function load() {
   };
   const ctx = { document };
   vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,deferredSkillBonus,conditionModifierEnabled};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,damageValue,deferredSkillBonus,conditionModifierEnabled};", ctx);
   return Object.assign(ctx.api,{element});
 }
 
@@ -29,11 +29,18 @@ const api = load();
 const find = (p, s) => api.records.find(r => r.persona.name === p && r.skill.name === s);
 const candidates = r => [...(r?.effectCandidates || []), ...(r?.passCandidates || [])];
 
-test("hardcoded MANUAL_* exception tables and persona-name branches are gone", () => {
-  for (const name of ["MANUAL_DEFERRED", "MANUAL_DICE_CANDIDATES", "MANUAL_STATE_EXCLUSIONS"]) {
+test("reviewed dice whitelist is scoped and does not inflate every skill", () => {
+  // 一般化して全レコードへ適用すると資源前提の d値/d数 が基礎EVへ合算される
+  // 回帰が起きたため、EV反映は目視確定した5件に限定する。
+  for (const name of ["MANUAL_DEFERRED", "MANUAL_STATE_EXCLUSIONS"]) {
     assert.ok(!html.includes(name), `${name} still hardcodes exceptions`);
   }
-  assert.ok(!/r\.persona\?\.name===/.test(html), "persona-specific branch still hardcodes an exception");
+  assert.ok(html.includes("MANUAL_DICE_CANDIDATES"), "reviewed dice whitelist must remain");
+  assert.ok(/p\.name!==m\.persona\|\|skill\.name!==m\.skill/.test(html), "dice whitelist must be scoped");
+  const r = find("ジア家家主候補", "赤鳳");
+  assert.equal(api.damageValue(r), 85, "unrelated d値 clauses must not be added to EV");
+  const aedd = find("LCE E.G.O::AEDD", "とぐろを巻く");
+  assert.equal(api.damageValue(aedd), 16, "resource-dependent d値 must stay out of EV");
 });
 
 test("replacement-before clause is excluded by shared scaling pattern", () => {
@@ -56,20 +63,21 @@ test("cross-skill deferred bonuses are collected by the source attribute", () =>
   }
 });
 
-test("d値/d数 最大M increases are collected from raw text, including two previously missed clauses", () => {
+test("reviewed d値/d数 candidates are recorded only for the five audited skills", () => {
   const cases = [
     ["南部ディエーチ協会4課フィクサー レヴィ", "探求への狂気", "d数", 2],
     ["群れたハイエナムジュンべ フロル", "首を掻っ切る", "d数", 3],
     ["群れたハイエナムジュンべ フロル", "一点突破", "d数", 2],
     ["ヴィリーブ工房フィクサー ガブナー", "蒸気圧力臨界点", "d数", 2],
-    ["ダンダダダダ工房所属フィクサー ヴェリテ", "集中射撃", "d値", 3],
-    ["ダンダダダダ工房所属フィクサー", "ダダダダダン", "d値", 3],
-    ["LCE E.G.O::AEDD", "とぐろを巻く", "d値", 5]
+    ["ダンダダダダ工房所属フィクサー ヴェリテ", "集中射撃", "d値", 3]
   ];
   for (const [p, s, label, value] of cases) {
     const hits = candidates(find(p, s)).filter(x => x.label === label && Number.isFinite(x.value) && x.value === value && /最大/.test(x.source || ""));
     assert.equal(hits.length, 1, `${p}/${s}: ${label}+${value} missing`);
     assert.equal(!!hits[0].diceCount, label === "d数");
+  }
+  for (const [p, s] of [["ダンダダダダ工房所属フィクサー", "ダダダダダン"], ["LCE E.G.O::AEDD", "とぐろを巻く"]]) {
+    assert.ok(!candidates(find(p, s)).some(x => /^d[数値]$/.test(x.label)), `${p}/${s} must not enter EV`);
   }
 });
 
@@ -107,7 +115,7 @@ test("conditional gate audit finds no unexplained enable/disable mismatch", () =
   const root = new URL("..", import.meta.url);
   const out = execFileSync(process.execPath, ["tools/conditional-gate-independent-audit.mjs"], { cwd: root, encoding: "utf8" });
   const r = JSON.parse(out);
-  assert.equal(r.checked, 2264);
+  assert.equal(r.checked, 2262);
   assert.equal(r.mismatch, 0);
 });
 
