@@ -17,11 +17,22 @@ test("experimental raw-context boundary audit reports incomplete coverage withou
   assert.ok(summary.matched > 0, "some source contexts must be independently reconstructed");
   assert.equal(summary.checked, report.checked);
   assert.equal(summary.matched, report.matched);
+  assert.equal(summary.gateCandidates, report.gateCandidates);
+  assert.equal(summary.structuralTransitions, report.structuralTransitions);
+  assert.deepEqual(summary.matchedByContextForm, report.matchedByContextForm);
   assert.equal(summary.unmatched, report.unmatched);
   assert.equal(summary.afterMismatch, report.afterMismatch);
   assert.equal(summary.excludedMismatch, report.excludedMismatch);
   assert.equal(summary.unresolvedMismatch, report.unresolvedMismatch);
-  assert.equal(summary.matched + summary.unmatched, summary.checked, "every candidate must be either matched or unmatched");
+  assert.equal(summary.matched + summary.unmatched + summary.structuralTransitions, summary.checked,
+    "every conditional candidate must be reconstructed, remain unmatched, or be explicitly classified as a structural skill transition");
+  assert.ok(summary.structuralTransitions > 0, "empty-context skill replacements must be classified separately");
+  assert.ok(summary.structuralTransitions < summary.checked, "structural transitions must not swallow numeric candidates");
+  assert.ok(summary.matchedByContextForm.helperWholePrefix + summary.matchedByContextForm.helperClausePrefix > 0,
+    "the audit must reconstruct helper-generated prefix contexts as well as local contexts");
+  assert.equal(report.structuralSamples.length, summary.structuralTransitions);
+  assert.ok(report.structuralSamples.every(x => !String(x.ctx || "").trim() && /^「[^」]+」に変更$/.test(String(x.src || ""))),
+    "only evidence-backed skill replacement phrases belong in the structural bucket");
 
   // Deliberately do not assert zero mismatches or zero unmatched. This is a diagnostic,
   // not a gate: its remaining context gaps must stay visible until source evidence resolves them.
