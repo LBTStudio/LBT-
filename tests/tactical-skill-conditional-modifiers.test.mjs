@@ -1689,7 +1689,7 @@ test("アニスのクリティカル失敗時ダメージ-44はスキル威力�
   const dice = [{ effect: "" }];
   const source = "クリティカル失敗時：ダメージ量-44";
   const parsed = api.kindMods(source, "貫通", dice).reasons;
-  assert.deepEqual(parsed, [], "ダメージ量の失敗時ペナルティは威力補正ではない");
+  assert.equal(parsed.length, 0, "ダメージ量の失敗時ペナルティは威力補正ではない");
   const result = api.skillBonus({ type: "貫通", effect: source, dice }, {
     name: "南部シ協会4課部長 アニス",
     passive_effect: "",
@@ -1710,9 +1710,31 @@ test("アニスのダイス威力+45は条件付きのダイス補正として�
     unique_buffs: []
   });
   assert.equal(result.bonus, 0, "ダイス値4という条件が未成立の基準状態で常時+45にしない");
-  const candidate = result.candidates.find(x => /ダイス威力/.test(String(x.label)));
-  assert.ok(candidate, "原文の+45を候補として検出する");
+  const candidate = result.candidates.find(x => x.label === "ダイス威力");
+  assert.ok(candidate, "原文の+45をダイス威力候補として検出する");
   assert.equal(candidate.value, 45);
+  assert.equal(candidate.scope, "current");
   assert.equal(candidate.conditional, true, "ダイス値4の条件を維持する");
-  assert.equal(candidate.targets.length, 1, "条件は該当する1d4だけに適用する");
+  assert.deepEqual(Array.from(candidate.targets), [0], "条件は該当する1d4だけに適用する");
+});
+
+test("ダイス効果に記載された次のダイス威力は次のダイスだけへ適用する", () => {
+  const { api } = loadHelpers();
+  const dice = [
+    { effect: "このダイスが破壊された時、次のダイス威力+3" },
+    { effect: "" },
+    { effect: "" }
+  ];
+  const result = api.skillBonus({ type: "貫通", effect: "", dice }, {
+    name: "終止符事務所フィクサー オルム",
+    passive_effect: "",
+    passive_always: "",
+    unique_buffs: []
+  });
+  assert.equal(result.bonus, 0, "破壊時に発動する条件付き補正は基礎値へ混ぜない");
+  const candidate = result.candidates.find(x => x.label === "次のダイス威力");
+  assert.ok(candidate, "次のダイス威力を独立して検出する");
+  assert.deepEqual(Array.from(candidate.targets), [1], "+3は2つ目のダイスへ適用する");
+  assert.equal(candidate.conditional, true, "前のダイスの破壊を発動条件として保持する");
+  assert.equal(candidate.afterResolution, false, "スキル全体の攻撃終了後ではなく、次のダイスへの補正");
 });
