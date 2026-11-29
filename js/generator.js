@@ -870,8 +870,8 @@ function buildPalette(state) {
           const aoe = formatAoe(sk.aoe, sk.aoeCount);
           const eff = sk.effect || "";
           const isMatchableDefense = typ.startsWith("\u30DE\u30C3\u30C1\u53EF\u80FD");
-      const isDefense = isMatchableDefense || typ === "\u9632\u5FA1" || typ === "\u56DE\u907F" || typ.includes("\u53CD\u6483");
-      const defenseFormula = isMatchableDefense ? "MDT" : "DT";
+          const isDefense = isMatchableDefense || typ === "\u9632\u5FA1" || typ === "\u56DE\u907F" || typ.includes("\u53CD\u6483");
+          const defenseFormula = isMatchableDefense ? "MDT" : "DT";
           const headParts = [
             `\u3010\u540C\u5316\uFF5C${rank}\u3011${rnk}\uFF1A${name}`,
             `${typ}${sin ? "\uFF1A" + sin : ""}${aoe ? "\u3000\u5E83\u57DF\uFF1A" + aoe : ""}`
