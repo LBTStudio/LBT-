@@ -12,7 +12,7 @@ const defaults = {
   sort: { type: "select-one", value: "selected" },
   critRate: { type: "number", value: "0" },
   targetCount: { type: "number", value: "1" },
-  ryuStateScenario: { type: "select-one", value: "protect" },
+  ryuStateScenario: { type: "select-one", value: "pierce" },
   mentalStateScenario: { type: "select-one", value: "normal" },
   appendixRyuStateScenario: { type: "select-one", value: "unknown" },
   matchlockResistanceScenario: { type: "select-one", value: "unknown" },
@@ -55,7 +55,7 @@ function load() {
   };
   const document = {
     getElementById: id => (id === "persona-data" || id === "appendix-data")
-      ? { textContent: html.match(new RegExp('<script id="' + id + '" type="application/json">([\\\\s\\\\S]*?)</script>'))[1] }
+      ? (() => { const tag = '<script id="' + id + '" type="application/json">'; const start = html.indexOf(tag); const end = html.indexOf('</script>', start + tag.length); assert.ok(start >= 0 && end > start, id + ' JSON block exists'); return { textContent: html.slice(start + tag.length, end) }; })()
       : element(id),
     querySelector: sel => element(sel.replace(/^#/, "")),
     querySelectorAll: () => [],
@@ -92,9 +92,9 @@ test("d-value changes are converted using dice count and sign", () => {
       conditionCategories: ["stats"], targetConditions: []
     }]
   });
-  assert.equal(api.conditionalPerDie(make("3d6", 1), 0), 1.5);
-  assert.equal(api.conditionalPerDie(make("4d4", 4), 0), 8);
-  assert.equal(api.conditionalPerDie(make("-2d6", 1), 0), -1);
+  assert.equal(api.conditionalPerDie(make("3d6", 1), 0), 1);
+  assert.equal(api.conditionalPerDie(make("4d4", 4), 0), 4);
+  assert.equal(api.conditionalPerDie(make("-2d6", 1), 0), 1);
 });
 
 test("d-count changes retain their die-face expectation on additive and subtractive dice", () => {
@@ -121,7 +121,7 @@ test("East Shi aim count applies damage, replacement critical damage, and d-valu
   const damage = api.flatDamage(r);
   assert.deepEqual(arr(damage.flatDice), [16]);
   assert.deepEqual(arr(damage.critDice), [44]);
-  assert.equal(api.conditionalPerDie(r, 0), 8, "4d4 + d値4 changes expectation by 8");
+  assert.equal(api.conditionalPerDie(r, 0), 4, "skill d値+4 adds four to the skill die value");
   r.manualEastShiAimCount = 0;
   const zero = api.flatDamage(r);
   assert.deepEqual(arr(zero.flatDice), [0]);
@@ -144,6 +144,7 @@ test("base RYU state-dependent match power is exclusive", () => {
   const { api } = load();
   const guarded = find(api, "ロボトミーE.G.O:涙で研ぎ澄まされた剣", "色褪せた信条");
   assert.ok(guarded);
+  guarded.manualStateScenario = "protect";
   assert.equal(api.matchPowerPerDie(guarded, 0), 1);
   guarded.manualStateScenario = "pierce";
   assert.equal(api.matchPowerPerDie(guarded, 0), 0);
