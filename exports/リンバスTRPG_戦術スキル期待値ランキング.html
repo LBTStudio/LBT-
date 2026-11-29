@@ -1228,8 +1228,17 @@ function conditionalPerDie(r,index,mode="selected",source="both"){
    if(!x.conditional||!conditionModifierEnabled(x,mode!=="potential",r.manualStateScenario||"protect"))continue;
    if((x.targets||[]).includes(index)){
     const v=x.manualEastShiAim?Math.max(0,Math.min(4,Math.floor(Number(r.manualEastShiAimCount)||0))):candidateValue(x);
-    if(x.diceCount){const roll=String(r.dieRows[index]?.roll||"");const sub=roll.match(/-(\d*)d(\d+)/i),add=roll.match(/(\d*)d(\d+)/i);if(sub)total+=-v*(Number(sub[2])+1)/2;else if(add)total+=v*(Number(add[2])+1)/2;else total+=v*avgDie/Math.max(1,r.dieRows.length);}
-    else total+=v;
+    const roll=String(r.dieRows[index]?.roll||"");
+    const sub=roll.match(/-(\d*)d(\d+)/i),add=roll.match(/(\d*)d(\d+)/i);
+    if(x.diceValue){
+     // d値は面数の増減。NdM の期待値差は N×ΔM/2（減算ダイスは符号反転）。
+     if(sub)total+=-v*(Number(sub[1]||1))/2;
+     else if(add)total+=v*(Number(add[1]||1))/2;
+    }else if(x.diceCount){
+     if(sub)total+=-v*(Number(sub[2])+1)/2;
+     else if(add)total+=v*(Number(add[2])+1)/2;
+     else total+=v*avgDie/Math.max(1,r.dieRows.length);
+    }else total+=v;
    }
   }
  }
