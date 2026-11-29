@@ -26,4 +26,11 @@ test("experimental raw-context boundary audit reports incomplete coverage withou
   // Deliberately do not assert zero mismatches or zero unmatched. This is a diagnostic,
   // not a gate: its remaining context gaps must stay visible until source evidence resolves them.
   console.log("INDEPENDENT_GATE_CONTEXT_DIAGNOSTIC " + JSON.stringify(summary));
+  const samples = report.samples.unmatched.slice(0, 12).map(x => ({
+    persona: x.p,
+    skill: x.s,
+    source: String(x.src || "").slice(0, 120),
+    context: String(x.ctx || "").slice(0, 160)
+  }));
+  console.log("INDEPENDENT_GATE_CONTEXT_UNMATCHED_SAMPLES " + JSON.stringify(samples));
 });
