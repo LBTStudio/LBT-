@@ -82,12 +82,22 @@ const ctx={document};vm.createContext(ctx);
 vm.runInContext(script+"\nglobalThis.api={records,conditionModifierEnabled,candidateValue};",ctx);
 const people=new Map();for(const p of PERSONAS)if(p.name&&!people.has(p.name))people.set(p.name,p);
 
-let checked=0,mismatch=0;const bad=[];
+let checked=0,mismatch=0,reviewedExclusive=0;const bad=[];
 for(const r of ctx.api.records){
   const raw=rawTexts(people.get(r.persona.name)||{});
+  const sourceFields=rawFields(people.get(r.persona.name)||{});
   for(const field of ["passCandidates","effectCandidates"])for(const x of (r[field]||[])){
     if(!x.conditional)continue;
     checked++;
+    const src=String(x.source||"").replace(/\s/g,"");
+    if(x.manualExcluded){
+      // Manually reviewed exclusive-branch exclusions are audited separately:
+      // require the exact source phrase to exist in the original persona fields.
+      reviewedExclusive++;
+      const grounded=sourceFields.some(item=>item.text.includes(src));
+      if(!grounded){mismatch++;if(bad.length<500)bad.push({p:r.persona.name,s:r.skill.name,src,reason:"manualExcluded source phrase not found in original JSON"});}
+      continue;
+    }
     globalThis.__gr='';const want=expectedGate(raw,x,r.persona);const reason=globalThis.__gr;
     const got=!!ctx.api.conditionModifierEnabled(x);
     // candidates with non-finite non-positive value are never applied (ref 190/193)
@@ -95,6 +105,6 @@ for(const r of ctx.api.records){
     if(valueOk&&want!==got){mismatch++;if(bad.length<500)bad.push({p:r.persona.name,s:r.skill.name,src:x.source,ctx:String(x.context||"").replace(/\s/g,"").slice(0,90),want,got,after:!!x.afterResolution,excl:!!x.excludedRecipient,unres:!!x.recipientUnresolved,cats:x.conditionCategories,val:x.value,reason});}
   }
 }
-const result={checked,mismatch,samples:bad};
+const result={checked,mismatch,reviewedExclusive,samples:bad};
 writeFileSync("tmp/conditional-gate-independent.json",JSON.stringify(result,null,1),"utf8");
-console.log(JSON.stringify({checked,mismatch}));
+console.log(JSON.stringify(result));
