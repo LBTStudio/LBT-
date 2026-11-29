@@ -757,9 +757,9 @@ const grantExcluded=/^[、。]?を付与/.test(after)&&(/(?:自分を除く|自�
     const unit=context.match(/([\u4e00-\u9fff]+?)\s*(\d+)\s*ごとに/);
     if(amount>0&&unit&&Number(unit[2])>0){
      const near=src.slice(Math.max(0,start-140),end);
-     if(/まで消費/.test(near)){
+     if(/最大\s*\d+\s*(?:まで)?消費/.test(near)){
       const key=unit[1].slice(-2);
-      const cap=new RegExp(key+"[^。]{0,24}最大\\s*(\\d+)\\s*まで消費").exec(near);
+      const cap=new RegExp(key+"[^。]{0,24}最大\\s*(\\d+)\\s*(?:まで)?消費").exec(near);
       if(cap){value=Math.floor(Number(cap[1])/Number(unit[2]))*amount;unresolved=false;}
      }
     }
