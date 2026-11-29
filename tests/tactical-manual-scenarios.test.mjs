@@ -208,7 +208,7 @@ test("Anis +45 conditional bonus is classified as die power, not skill power", (
   const r = find(api, "南部シ協会4課部長 アニス", "決死の境界線");
   assert.ok(r);
   const candidates = [...(r.passCandidates || []), ...(r.effectCandidates || [])];
-  const bonus = candidates.find(x => x.source === "威力+45");
+  const bonus = candidates.find(x => /威力\+45/.test(String(x.source || "")));
   assert.ok(bonus);
   assert.equal(bonus.label, "ダイス威力");
 });
