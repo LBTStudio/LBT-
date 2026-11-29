@@ -512,19 +512,19 @@ function resolveFormulas(state) {
       if (hasVigor && !expr.includes("{\u95D8\u5FD7}")) expr += "+{\u95D8\u5FD7}";
       if (atkModLabel && !expr.includes("{" + atkModLabel + "}")) expr += "+{" + atkModLabel + "}";
     }
-    /* 守備威力は「進むべき守備」を得たときだけ足す。守備のないキャラクターが
-       定義のないラベルを引く式を持たないよう、既定のDTには入れない。 */
+    /* 守備威力は「進むべき守備」を得たときだけDT/MDTへ足す。守備のないキャラクターが
+       定義のないラベルを引く式を持たないよう、既定の両式には入れない。 */
     if ((f.name === "DT" || f.name === "MDT") && hasDefMod && !expr.includes("{\u5B88\u5099\u5A01\u529B}")) {
       expr += "+{\u5B88\u5099\u5A01\u529B}";
     }
     out.push({ name: f.name, expr, builtin: true, overridden: typeof ov[f.name] === "string" });
   });
-  /* 固有バフのスケーリング則を解析して MT/DM へ自動注入する（汎用ロジック）。
+  /* 固有バフのスケーリング則を解析して MT/MDT/DM へ自動注入する（汎用ロジック）。
      対象は uniqueBuffs（DB由来・手動追加の双方）の各バフについて、
      その desc（説明文）内のスケーリング記述を解析し、バフ名を変数として式へ注入する。
        - 「(このバフの)数値/Nだけダメージ量増加」  → DM += ({バフ名}/N)
-       - 「(このバフの)数値/Nだけマッチ威力」      → MT += ({バフ名}/N)
-       - 「数値がN(以上)ならマッチ威力+M」         → MT += ({バフ名}/N)*M
+       - 「(このバフの)数値/Nだけマッチ威力」      → MT/MDT += ({バフ名}/N)
+       - 「数値がN(以上)ならマッチ威力+M」         → MT/MDT += ({バフ名}/N)*M
        - 「数値がN(以上)ならダメージ量増加+M」     → DM += ({バフ名}/N)*M
      BCDICEの除算は小数点以下を切り捨てるため、閾値条件も比較演算子を使わず
      ({バフ名}/N) の商で表現できる。ただし商が2以上になると加算量が過大になるため、
@@ -818,8 +818,8 @@ function buildPalette(state) {
       const isMatchableDefense = typ.startsWith("\u30DE\u30C3\u30C1\u53EF\u80FD");
       const isDefense = isMatchableDefense || typ === "\u9632\u5FA1" || typ === "\u56DE\u907F" || typ.includes("\u53CD\u6483");
       const defenseFormula = isMatchableDefense ? "MDT" : "DT";
-      const isConditionalMatchable = !isMatchableDefense && isDefense
-        && `${eff} ${(sk.dice || []).map((d) => d.effect || "").join(" ")}`.includes("マッチ可能");
+          const isConditionalMatchable = !isMatchableDefense && isDefense
+            && `${eff} ${(sk.dice || []).map((d) => d.effect || "").join(" ")}`.includes("マッチ可能");
       const hasPerDicePlus = (sk.dice || []).some((d) => d.dPlus);
       const hasPerDiceCnt = (sk.dice || []).some((d) => d.dCnt);
       const auto = detectSkillDiceVariance(sk);
@@ -875,8 +875,8 @@ function buildPalette(state) {
           const isMatchableDefense = typ.startsWith("\u30DE\u30C3\u30C1\u53EF\u80FD");
           const isDefense = isMatchableDefense || typ === "\u9632\u5FA1" || typ === "\u56DE\u907F" || typ.includes("\u53CD\u6483");
           const defenseFormula = isMatchableDefense ? "MDT" : "DT";
-      const isConditionalMatchable = !isMatchableDefense && isDefense
-        && `${eff} ${(sk.dice || []).map((d) => d.effect || "").join(" ")}`.includes("マッチ可能");
+          const isConditionalMatchable = !isMatchableDefense && isDefense
+            && `${eff} ${(sk.dice || []).map((d) => d.effect || "").join(" ")}`.includes("マッチ可能");
           const headParts = [
             `\u3010\u540C\u5316\uFF5C${rank}\u3011${rnk}\uFF1A${name}`,
             `${typ}${sin ? "\uFF1A" + sin : ""}${aoe ? "\u3000\u5E83\u57DF\uFF1A" + aoe : ""}`
