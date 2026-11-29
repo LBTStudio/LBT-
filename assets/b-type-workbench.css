@@ -702,6 +702,7 @@
   margin-inline: auto;
   gap: 14px;
 }
+.build-formula-panel { scroll-margin-block-start: 12px; }
 .settings-formula-editor-page .btype-page-heading { margin-bottom: 0; }
 .build-formula-panel .btype-page-heading { margin-bottom: 0; }
 .formula-scope-note {
