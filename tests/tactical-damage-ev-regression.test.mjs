@@ -111,6 +111,29 @@ test("OCR splits after クリ without admitting cumulative-bullet critical scali
   assert.equal(plainResult.critCandidates.length, 0, "the unwrapped form is excluded by the same resource-scaling rule");
 });
 
+test("OCR line wrapping preserves target gates and cumulative bullet scaling for critical damage", () => {
+  const gated = record([""], "戦闘開始時：指令の加護が6以上なら、このスキルの全ダイスが破\n壊不能ダイスに変更され、最後のダイスのクリティカルダメージ量\n+8");
+  const gatedResult = flatDamage(gated);
+  assert.deepEqual(arr(gatedResult.flatDice), [0]);
+  assert.deepEqual(arr(gatedResult.critDice), [0], "指令の加護6以上という条件付き+8 must not become unconditional");
+  assert.equal(gatedResult.critCandidates.length, 1);
+  assert.equal(gatedResult.critCandidates[0].value, 8);
+  assert.equal(gatedResult.critCandidates[0].conditional, true);
+  assert.match(gatedResult.critCandidates[0].context, /指令の加護が6以上なら/);
+
+  const cumulative = record(["", ""], "", {
+    passives: [
+      "人生賛歌",
+      "傲慢x3 保有",
+      "舞台開始時、呼吸が10以上の時、クリティカル判定が呼吸x5から呼吸x10になる。合計消費弾丸6につきクリ",
+      "ティカルダメージ量+1（最大3）"
+    ].join("\n")
+  });
+  const cumulativeResult = flatDamage(cumulative);
+  assert.deepEqual(arr(cumulativeResult.critDice), [0, 0], "合計消費弾丸6につき+1は資源未評価のため無条件ダメージにしない");
+  assert.equal(cumulativeResult.critCandidates.length, 0, "resource-scaled critical damage stays outside EV until ammunition consumption is modeled");
+});
+
 test("formula-based critical damage with an explicit cap is counted in crit only", () => {
   const formula = flatDamage(record(["クリティカルダメージ量+（自分の呼吸+対象の火傷）（最大6）"]));
   assert.deepEqual(arr(formula.critDice), [0], "a formula involving breath and target burn is not an unconditional critical bonus");
