@@ -8167,7 +8167,13 @@ const BuildParamsPanel = ({ state, dispatch }) => {
         h("small", null, "CCFOLIAへ渡すステータス・ラベル・並び順")
       )
     ),
-    h("section", { className: "build-params-shell piece-format-panel panel", "aria-label": "ココフォリア駒の整形" },
+    h("section", {
+      className: "build-params-shell piece-format-panel panel",
+      "aria-label": "ココフォリア駒の整形",
+      /* パラメータタブの表示領域が入れ替わるたびに、ブラウザーのスクロールアンカーが
+         見ている位置をずらさないよう、この作業面だけアンカー対象から外す。 */
+      style: { overflowAnchor: "none" }
+    },
     h("div", { className: "build-params-head panel-head" },
       h("div", null,
         h("strong", { className: "t-label" }, "OUTPUT PARAMETERS / 出力パラメータ"),
