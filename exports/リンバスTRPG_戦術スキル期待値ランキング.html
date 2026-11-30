@@ -1379,6 +1379,7 @@ function flatDamage(r){
     // Join OCR wraps only when they split a critical-damage expression or its condition.
     // Keep a newline at every independent clause boundary.
     .replace(/(クリティカ)\s*\n\s*(ルダメージ)/g,"$1$2")
+    .replace(/(クリ)\s*\n\s*(ティカルダメージ)/g,"$1$2")
     .replace(/(クリティカル)\s*\n\s*(ダメージ)/g,"$1$2")
     .replace(/(な)\s*\n\s*(らクリティカルダメージ)/g,"$1$2")
     .replace(/(なら|ならば|であれば|の場合|の時)\s*\n\s*(?=クリティカルダメージ)/g,"$1")
