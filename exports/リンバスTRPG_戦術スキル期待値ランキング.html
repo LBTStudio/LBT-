@@ -1295,7 +1295,14 @@ function scopeSlotText(text,skill){
   }
   return lines.filter((_,i)=>keep.has(i)).join("\n");
 }
-function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(cached)return cached;
+function flatDamage(r){
+  // Damage parsing depends on both the skill text and the selected Persona's passives.
+  // selectedFlatDamage builds source-filtered Persona copies; key those independently.
+  const cacheKey=r.skill,personaKey=r.persona;
+  let personaCache=flatCache.get(cacheKey);
+  if(!personaCache){personaCache=new WeakMap();flatCache.set(cacheKey,personaCache);}
+  const cached=personaCache.get(personaKey);
+  if(cached)return cached;
   const norm=t=>String(t||"").replace(/([^\d\s])\n(?=[^\d\s])/g,"$1");
   const rawSkillText=String(r.skill?.effect||""),rawDieTexts=(r.skill?.dice||[]).map(d=>String(d.effect||""));
   const skillText=norm(rawSkillText),dieTexts=rawDieTexts.map(norm);
@@ -1479,7 +1486,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
       flatDice[i]+=Number(capMatch[1])*mult;
     }
   });
-  const out={flat:common,flatDice,critDice,critCandidates:conditionalCritCandidates,maximumHitDamage};flatCache.set(cacheKey,out);return out;
+  const out={flat:common,flatDice,critDice,critCandidates:conditionalCritCandidates,maximumHitDamage};personaCache.set(personaKey,out);return out;
 }
 function matchPowerPerDie(r,index){
  let total=0;
