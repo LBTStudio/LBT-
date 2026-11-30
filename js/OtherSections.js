@@ -8087,7 +8087,25 @@ const BuildParamsPanel = ({ state, dispatch }) => {
   const h = React.createElement;
   const buildParamTabIds = ["statuses", "labels", "formulas"];
   const activeBuildParamsTab = buildParamTabIds.includes(state.ui?.basicFormatTab) ? state.ui.basicFormatTab : "statuses";
-  const setActiveBuildParamsTab = (tab) => dispatch({ type: "SET_UI", ui: { basicFormatTab: tab } });
+  const setActiveBuildParamsTab = (tab) => {
+    if (tab === activeBuildParamsTab) return;
+    const main = typeof document !== "undefined" ? document.getElementById("main-content") : null;
+    const previousScrollTop = main?.scrollTop;
+    dispatch({ type: "SET_UI", ui: { basicFormatTab: tab } });
+    if (!main || !Number.isFinite(previousScrollTop) || typeof requestAnimationFrame !== "function") return;
+    /* 非表示パネルの高さが切り替わった後、ブラウザーの自動スクロール補正が落ち着いてから
+       操作開始時の位置を戻す。ショートカットからの初回フォーカス移動は対象外。 */
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!main.isConnected) return;
+      const maxScroll = Math.max(0, main.scrollHeight - main.clientHeight);
+      const nextScrollTop = Math.min(previousScrollTop, maxScroll);
+      if (Math.abs(main.scrollTop - nextScrollTop) <= 1) return;
+      const previousBehavior = main.style.scrollBehavior;
+      main.style.scrollBehavior = "auto";
+      main.scrollTop = nextScrollTop;
+      main.style.scrollBehavior = previousBehavior;
+    }));
+  };
   const setF = (field, value) => dispatch({ type: "SET_FIELD", field, value });
   const addCs = (place = "status") => setF("customStatuses", [...(state.customStatuses || []), { id: `cs-${Date.now()}`, label: "", initial: 0, max: 99, place }]);
   const patchCs = (id, patch) => setF("customStatuses", (state.customStatuses || []).map((c) => c.id === id ? { ...c, ...patch } : c));
@@ -8167,13 +8185,7 @@ const BuildParamsPanel = ({ state, dispatch }) => {
         h("small", null, "CCFOLIAへ渡すステータス・ラベル・並び順")
       )
     ),
-    h("section", {
-      className: "build-params-shell piece-format-panel panel",
-      "aria-label": "ココフォリア駒の整形",
-      /* パラメータタブの表示領域が入れ替わるたびに、ブラウザーのスクロールアンカーが
-         見ている位置をずらさないよう、この作業面だけアンカー対象から外す。 */
-      style: { overflowAnchor: "none" }
-    },
+    h("section", { className: "build-params-shell piece-format-panel panel", "aria-label": "ココフォリア駒の整形" },
     h("div", { className: "build-params-head panel-head" },
       h("div", null,
         h("strong", { className: "t-label" }, "OUTPUT PARAMETERS / 出力パラメータ"),
