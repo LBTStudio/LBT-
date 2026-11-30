@@ -852,14 +852,14 @@ const MANUAL_AUDIT_NOTES=[
   "呼吸3ごとのダメージ量+1（最大10）は、資源量を評価しない方針のため通常EVから除外",
   "対象の束縛数によるクリティカルダメージ（最大5）は、対象条件付き候補として分離",
   "集中の消費数に比例するクリティカル補正は、消費量が未確定のため加算しない",
-  "単一ダイスのクリティカルダメージ+3と、特殊弾丸消費時の+10はダメージ側にのみ計上"
+  "特殊弾丸消費時のクリティカルダメージ+10はダメージ側（スキル効果）にのみ計上。単一ダイス限定の+3は傲慢x4保有パッシブ条件付きとして分離し、条件未選択時は加算しない"
  ]}
 ];
 function manualAuditNotes(r){
  const hit=MANUAL_AUDIT_NOTES.find(x=>x.persona===r.persona.name&&x.skill===r.skill.name);
  return hit?hit.notes:[];
 }
-function damageBreakdown(r){const d=flatDamage(r),rate=critRateValue(r),out=[];const per=[...new Set(d.flatDice.map(x=>Math.round(x*100)/100))];out.push("ダメージ量候補 "+per.map(x=>(x>=0?"+":"")+x).join("/")+" / ダイス");out.push("想定クリティカル成功率 "+(rate*100).toFixed(1).replace(/\.0$/,"")+"%（成功時：全ダイス+2＋明記分を確率加重）");for(const x of d.critCandidates||[])out.push("条件付きクリティカルダメージ候補 +"+candidateValue(x)+"（対象："+(x.targetConditions||[]).map(y=>y.value).join("・")+"）");for(const x of d.maximumHitDamage||[])out.push("最大値的中時の固定HPダメージ +"+x.amount+" × "+x.probability+" = +"+x.expected.toFixed(4)+"（"+x.roll+"）");out.push("ダメージEV(1体) +"+damageValue(r).toFixed(2));if(r.conditionalSkill)out.push("条件成立時に使用するスキル「"+r.conditionalSkill.name+"」ダメージEV +"+r.conditionalSkill.damageEV.toFixed(2));for(const note of manualAuditNotes(r))out.push("【目視監査】"+note);return out;}
+function damageBreakdown(r){const d=selectedFlatDamage(r),rate=critRateValue(r),out=[];const per=[...new Set(d.flatDice.map(x=>Math.round(x*100)/100))];out.push("ダメージ量候補 "+per.map(x=>(x>=0?"+":"")+x).join("/")+" / ダイス");out.push("想定クリティカル成功率 "+(rate*100).toFixed(1).replace(/\.0$/,"")+"%（成功時：全ダイス+2＋明記分を確率加重）");for(const x of d.critCandidates||[])out.push("条件付きクリティカルダメージ候補 +"+candidateValue(x)+"（対象："+(x.targetConditions||[]).map(y=>y.value).join("・")+"）");for(const x of d.maximumHitDamage||[])out.push("最大値的中時の固定HPダメージ +"+x.amount+" × "+x.probability+" = +"+x.expected.toFixed(4)+"（"+x.roll+"）");out.push("ダメージEV(1体) +"+damageValue(r).toFixed(2));if(r.conditionalSkill)out.push("条件成立時に使用するスキル「"+r.conditionalSkill.name+"」ダメージEV +"+r.conditionalSkill.damageEV.toFixed(2));for(const note of manualAuditNotes(r))out.push("【目視監査】"+note);return out;}
 function uniqueEffectText(u){
  const name=String(u?.name||"");
  const desc=String(u?.desc||"").replace(/数値/g,name||"数値")
@@ -1301,7 +1301,14 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   const skillText=norm(rawSkillText),dieTexts=rawDieTexts.map(norm);
   const buffs=r.persona?.unique_buffs||[];
   const n=r.dieRows.length,allDieTargets=Array.from({length:n},(_,i)=>i),conditionalCritCandidates=[];
-  const passiveCriticalSources=[r.persona?.passive_always,r.persona?.passives].map(norm).filter(Boolean).map(raw=>raw.split(/[。\\n]/).filter(clause=>/クリティカルダメージ/.test(clause)&&/ダイスが1つしかないスキル/.test(clause)&&n===1).join("。")).filter(Boolean);
+  const passiveCriticalSources=[r.persona?.passive_always,r.persona?.passives].filter(Boolean).flatMap(raw=>{
+   if(n!==1)return [];
+   const lines=String(raw||"").replace(/\\r\\n?/g,"\\n").split("\\n");
+   const criticalLine=lines.findIndex(line=>/ダイスが1つしかないスキル/.test(line)&&/クリティカルダメージ/.test(line));
+   if(criticalLine<0)return [];
+   const gate=String(r.persona?.passive_cond||"").trim()||lines.slice(0,criticalLine).reverse().find(line=>/(?:憤怒|色欲|暴食|怠惰|憂鬱|傲慢|嫉妬)\\s*[xｘ×]\\s*\\d+\\s*(?:保有|共鳴)/.test(line))||"";
+   return norm(raw).split(/[。\\n]/).filter(clause=>/クリティカルダメージ/.test(clause)&&/ダイスが1つしかないスキル/.test(clause)).map(clause=>gate?gate+"、"+clause:clause);
+  });
   const other=[norm(r.persona?.passive_effect),...buffs.filter(b=>b.name!=="武器").map(b=>norm(scopeSlotText(b.desc,r.skill)))];
   const critOther=[String(r.persona?.passive_effect||""),...buffs.filter(b=>b.name!=="武器").map(b=>String(scopeSlotText(b.desc,r.skill)||""))];
   const maximumHitDamageRe=/最大値的中時[^。\n]{0,80}?固定(?:HP)?ダメ[ー―]?ジ\s*(\d+)\s*を与える/g;
@@ -1332,15 +1339,17 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
       for(const m of line.matchAll(/ダメージ量が\s*数値\s*(?:\+\s*(\d+))?\s*だけ増加(?!\s*[（(]\s*最大)/g))common+=b.max+Number(m[1]||0);
     }
   }
-  const addConditionalCrit=(clause,value,targets,source)=>{
+  const addConditionalCrit=(clause,value,targets,source,sourceGroup="effect")=>{
     const targetConditions=targetConditionDetails(clause);
-    if(!targetConditions.length)return false;
-    const candidate={label:"クリティカルダメージ",value,scope:"all",targets:[...targets],conditional:true,afterResolution:false,conditionCategories:conditionClasses(clause),targetConditions,recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,source,context:clause};
+    const conditionCategories=conditionClasses(clause);
+    if(/(?:憤怒|色欲|暴食|怠惰|憂鬱|傲慢|嫉妬)\\s*[xｘ×]\\s*\\d+\\s*(?:保有|共鳴)/.test(clause)&&!conditionCategories.includes("resource"))conditionCategories.push("resource");
+    if(!targetConditions.length&&!conditionCategories.some(k=>["resource","status","stats","team"].includes(k)))return false;
+    const candidate={label:"クリティカルダメージ",value,scope:"all",targets:[...targets],conditional:true,afterResolution:false,conditionCategories,targetConditions,recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,source,origin:sourceGroup,context:clause};
     const key=[candidate.source,candidate.value,candidate.targets.join(","),candidate.targetConditions.map(x=>x.kind+":"+x.value).join(",")].join("|");
     if(!conditionalCritCandidates.some(x=>[x.source,x.value,x.targets.join(","),x.targetConditions.map(y=>y.kind+":"+y.value).join(",")].join("|")===key))conditionalCritCandidates.push(candidate);
     return true;
   };
-  const critCapped=(raw,targets=allDieTargets)=>{
+  const critCapped=(raw,targets=allDieTargets,sourceGroup="effect")=>{
    let v=0;
    const source=String(raw||""),conditionalOffsets=new Set();
    for(const m of source.matchAll(critRe)){
@@ -1352,7 +1361,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
     const clause=source.slice(clauseStart,clauseEnd);
     if(resourceScalingDetails(clause))continue;
     const cap=source.slice(m.index+m[0].length).match(/^\s*[（(]\s*最大\s*(\d+)\s*[）)]/);
-    if(addConditionalCrit(clause,Math.max(Number(m[1]),Number(cap?.[1]||0)),targets,m[0])){
+    if(addConditionalCrit(clause,Math.max(Number(m[1]),Number(cap?.[1]||0)),targets,m[0],sourceGroup)){
      conditionalOffsets.add(m.index);
      continue;
     }
@@ -1365,7 +1374,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
     const ends=[periodEnd,lineEnd].filter(x=>x>=0),clauseEnd=ends.length?Math.min(...ends):source.length;
     const clause=source.slice(clauseStart,clauseEnd);
     if(resourceScalingDetails(clause))continue;
-    if(!addConditionalCrit(clause,Number(m[2]),targets,m[0]))v+=Math.max(0,Number(m[2])-Number(m[1]));
+    if(!addConditionalCrit(clause,Number(m[2]),targets,m[0],sourceGroup))v+=Math.max(0,Number(m[2])-Number(m[1]));
    }
    for(const line of source.replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|被攻撃時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/)){
     if(/被クリティカル|受け|味方|付与|回復|SAN|％|%/.test(line)||resourceScalingDetails(line))continue;
@@ -1387,7 +1396,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   const weaponList=buffs.filter(b=>b.name==="武器").flatMap(b=>norm(b.desc).split(/(?=・)/).filter(x=>x.includes("└")));
   let wPlus=0,wMinus=0;
   if(attrPair&&weaponList.length){wPlus=Number(attrPair[1]);wMinus=Number(attrPair[2]);common-=wPlus;}
-  critCommon+=critCapped(rawSkillText,allDieTargets);for(const raw of critOther)critCommon+=critCapped(raw,allDieTargets);for(const raw of passiveCriticalSources)critCommon+=critCapped(raw,allDieTargets);
+  critCommon+=critCapped(rawSkillText,allDieTargets,"effect");for(const raw of critOther)critCommon+=critCapped(raw,allDieTargets,"passive");for(const raw of passiveCriticalSources)critCommon+=critCapped(raw,allDieTargets,"passive");
   for(const m of (r.persona?.passive_effect||"").matchAll(/([^\s。、]{1,20})\/(\d+)だけダメージ量増加/g)){
     const div=Number(m[2]),b=buffs.find(x=>x.name===m[1]&&Number.isFinite(x.max));
     if(b&&div>0)common+=b.max/div;
@@ -1414,7 +1423,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   for(const m of skillText.matchAll(critFirstRe))critFirst+=Number(m[1]);
   for(const m of skillText.matchAll(critLastRe))critLast+=Number(m[1]);
   critCommon-=critFirst+critLast;
-  const flatDice=Array(n).fill(common).map((v,i)=>v+capped(dieTexts[i]||"")),critDice=Array(n).fill(critCommon).map((v,i)=>v+critCapped(dieTexts[i]||"",[i]));
+  const flatDice=Array(n).fill(common).map((v,i)=>v+capped(dieTexts[i]||"")),critDice=Array(n).fill(critCommon).map((v,i)=>v+critCapped(dieTexts[i]||"",[i],"effect"));
   const maximumHitDamage=[];
   rawDieTexts.forEach((raw,i)=>{
     const roll=r.dieRows[i]?.roll||r.skill?.dice?.[i]?.roll||"";
@@ -1474,7 +1483,24 @@ function matchPowerPerDie(r,index){
  }
  return total;
 }
-function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r),conditionalCrit=(d.critCandidates||[]).reduce((sum,x)=>sum+(x.targets||[]).includes(index)&&conditionModifierEnabled(x)?candidateValue(x):0,0);return m.selected-matchPowerPerDie(r,index)-matchOnlyDicePerDie(r,index)+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]+conditionalCrit);}
+const selectedDamageComponents=new WeakMap();
+function selectedFlatDamage(r){
+ const includePassive=!!$("includePassive").checked,includeEffect=!!$("includeEffect").checked;
+ if(includePassive&&includeEffect)return flatDamage(r);
+ const key=(includePassive?"p":"")+(includeEffect?"e":"");
+ let cached=selectedDamageComponents.get(r.skill);
+ if(!cached){cached=new Map();selectedDamageComponents.set(r.skill,cached);}
+ if(cached.has(key))return cached.get(key);
+ if(!includePassive&&!includeEffect){
+  const empty={flat:0,flatDice:Array(r.dieRows.length).fill(0),critDice:Array(r.dieRows.length).fill(0),critCandidates:[],maximumHitDamage:[]};
+  cached.set(key,empty);return empty;
+ }
+ const skill=includeEffect?r.skill:{...r.skill,effect:"",dice:(r.skill?.dice||[]).map(d=>({...d,effect:""}))};
+ const persona=includePassive?r.persona:{...r.persona,passive_effect:"",passive_cond:"",passive_always:"",passives:"",unique_buffs:[],unique:[]};
+ const value=flatDamage({...r,skill,persona});
+ cached.set(key,value);return value;
+}
+function dieDamage(r,index){const m=dieMetric(r,index),d=selectedFlatDamage(r),rate=critRateValue(r),conditionalCrit=(d.critCandidates||[]).reduce((sum,x)=>sum+(x.targets||[]).includes(index)&&conditionModifierEnabled(x)?candidateValue(x):0,0);return m.selected-matchPowerPerDie(r,index)-matchOnlyDicePerDie(r,index)+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]+conditionalCrit);}
 let damageVersion=0;const damageCache=new WeakMap();
 function damageValue(r){const key=r.skill,hit=damageCache.get(key),v=filterKey();if(hit&&hit.v===v)return hit.value;let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);const value=sum;damageCache.set(key,{v,value});return value;}
 function dieDisplayValue(r,index){return viewMode==="damage"?dieDamage(r,index):dieMetric(r,index).selected;}
