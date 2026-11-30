@@ -127,7 +127,7 @@ test("最大値的中時の固定HPダメージ is probability weighted by the r
   r.dieRows[0].roll = "8d2";
   const fd = flatDamage(r);
   assert.equal(fd.flatDice[0], 15 / 256);
-  assert.deepEqual(fd.maximumHitDamage.map(x => ({ roll:x.roll, amount:x.amount, probability:x.probability, expected:x.expected })), [
+  assert.deepEqual(JSON.parse(JSON.stringify(fd.maximumHitDamage.map(x => ({ roll:x.roll, amount:x.amount, probability:x.probability, expected:x.expected })))), [
     { roll:"8d2", amount:15, probability:1/256, expected:15/256 }
   ]);
   const two = record(["最大値的中時、固定HPダメージ15を与える"]);
@@ -785,8 +785,10 @@ test("damage-view sorting uses damage EV, match-view sorting stays unchanged", (
 });
 
 test("a cap is associated only with the damage phrase it follows directly", () => {
-  assert.deepEqual(arr(flatDamage(record(["心2ごとにダメージ量+1（最大5）出血/3ごとにダメージ量+1（最大10）血餐20ごとにダメージ量+1（最大5）"])).flatDice), [20]);
+  assert.deepEqual(arr(flatDamage(record(["心2ごとにダメージ量+1（最大5）出血/3ごとにダメージ量+1（最大10）血餐20ごとにダメージ量+1（最大5）"])).flatDice), [15], "Bloodmeal is resource-derived and excluded; Heart and Bleed stacks remain");
   assert.deepEqual(arr(flatDamage(record(["ダメージ量+1（最大5）使用時：血餐を最大50まで消費する"])).flatDice), [5], "unrelated resource cap must not be used as a damage cap");
+  assert.deepEqual(arr(flatDamage(record(["自分の呼吸3ごとにダメージ量+1（最大10）"])).flatDice), [0], "own resource scaling is not assigned its stated max");
+  assert.deepEqual(arr(flatDamage(record(["対象の出血3ごとにダメージ量+1（最大10）"])).flatDice), [10], "target status stacks are not mistaken for consumable resources");
   assert.deepEqual(arr(flatDamage(record(["クリティカルダメージ量+1（最大5）"])).critDice), [5]);
   assert.deepEqual(arr(flatDamage(record(["的中時、振動6ごとに固定ダメージ1を与える（最大5）"])).flatDice), [5]);
 });
