@@ -1304,9 +1304,9 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   const passiveCriticalSources=[r.persona?.passive_always,r.persona?.passives].map(norm).filter(Boolean).map(raw=>raw.split(/[。\\n]/).filter(clause=>/クリティカルダメージ/.test(clause)&&(!/ダイスが1つしかないスキル/.test(clause)||n===1)).join("。")).filter(Boolean);
   const other=[norm(r.persona?.passive_effect),...buffs.filter(b=>b.name!=="武器").map(b=>norm(scopeSlotText(b.desc,r.skill)))];
   const critOther=[String(r.persona?.passive_effect||""),...buffs.filter(b=>b.name!=="武器").map(b=>String(scopeSlotText(b.desc,r.skill)||""))];
-  const maximumHitDamageRe=/最大値的中時[^。\\n]{0,80}?固定(?:HP)?ダメ[ー―]?ジ\\s*(\\d+)\\s*を与える/g;
+  const maximumHitDamageRe=/最大値的中時[^。\n]{0,80}?固定(?:HP)?ダメ[ー―]?ジ\s*(\d+)\s*を与える/g;
   const maxFaceProbability=roll=>{
-    const terms=[...String(roll||"").replace(/\\s/g,"").matchAll(/(\\d*)d(\\d+)/ig)];
+    const terms=[...String(roll||"").replace(/\s/g,"").matchAll(/(\d*)d(\d+)/ig)];
     if(!terms.length)return 0;
     let probability=1;
     for(const m of terms){
