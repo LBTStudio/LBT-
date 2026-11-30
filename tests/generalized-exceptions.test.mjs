@@ -21,7 +21,7 @@ function load() {
   };
   const ctx = { document };
   vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,damageValue,deferredSkillBonus,conditionModifierEnabled,damageBreakdown,conditionalBonus};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,damageValue,deferredSkillBonus,conditionModifierEnabled,damageBreakdown,conditionalBonus,selectedValue,dieDamage};", ctx);
   return Object.assign(ctx.api,{element});
 }
 
@@ -226,4 +226,60 @@ test("代わりに exclusive branches exclude opposite match-power candidates", 
     assert.match(excluded[0].label, /マッチ威力/);
     assert.equal(api.conditionModifierEnabled(excluded[0]), false, `${p}/${s} opposite branch is blocked by the shared EV gate`);
   }
+});
+
+
+test("Jefta 高速粉砕 keeps match EV separate from damage and gates passive critical damage by its activation condition", () => {
+  const r = find("終止符事務所フィクサー ジェフタ", "高速粉砕");
+  assert.ok(r, "the reviewed S4-2 skill is present");
+  const set = (id, value) => { api.element(id).checked = value; };
+  const rate = value => { api.element("critRate").value = String(value); };
+
+  set("includePassive", false);
+  set("includeEffect", false);
+  set("includeConditional", false);
+  rate(0);
+  assert.equal(r.base, 22, "30-1d15 has an expected roll value of 22");
+  assert.equal(api.selectedValue(r), 22, "match EV contains only the roll when both modifier sources are off");
+  assert.equal(api.damageValue(r), 22, "damage-only critical bonuses are absent when both modifier sources are off");
+  rate(100);
+  assert.equal(api.selectedValue(r), 22, "changing the critical scenario must not change match EV");
+  assert.equal(api.damageValue(r), 24, "the damage view adds only the universal +2 critical result when sources are off");
+
+  set("includeEffect", true);
+  rate(100);
+  assert.equal(api.selectedValue(r), 22, "the die's +10 critical damage must not enter match EV");
+  assert.equal(api.damageValue(r), 34, "the skill effect contributes +10 critical damage, plus the universal +2");
+
+  set("includeEffect", false);
+  set("includePassive", true);
+  set("includeConditional", false);
+  assert.equal(api.selectedValue(r), 22, "passive modifiers remain off until conditional assumptions are enabled");
+  assert.equal(api.damageValue(r), 24, "the passive's single-die +3 is not unconditional");
+
+  set("includeConditional", true);
+  set("condResource", true);
+  set("condTrigger", true);
+  set("condTargetStatus", false);
+  rate(100);
+  assert.equal(api.selectedValue(r), 25, "only the passive's stage-start Pierce Power +3 is enabled; target-bound +2 stays off");
+  assert.equal(api.damageValue(r), 30, "the passive critical +3 follows the passive resource gate instead of being baked into critDice");
+
+  set("includeEffect", true);
+  set("condTargetStatus", true);
+  set("condStatus", true);
+  set("condDeferred", true);
+  set("condTeam", true);
+  set("condStats", true);
+  set("condTargetStats", true);
+  set("condTargetType", true);
+  set("condTargetAffiliation", true);
+  set("condOther", true);
+  assert.equal(api.selectedValue(r), 29, "match EV contains only the +2 target skill power, +3 passive Pierce Power and +2 deferred Pierce Power");
+  assert.equal(api.damageValue(r), 49, "damage EV separately adds +10 special-bullet crit, +3 gated passive crit, +5 target-bound crit and the universal +2");
+  const raw = api.flatDamage(r);
+  assert.deepEqual(Array.from(raw.critDice), [10], "the gated passive +3 is not stored as unconditional critical damage");
+  assert.ok(raw.critCandidates.some(x => x.value === 3 && x.origin === "passive" && x.conditionCategories.includes("resource")), "the passive +3 is preserved as a resource-gated candidate");
+  assert.ok(raw.critCandidates.some(x => x.value === 5 && x.origin === "effect" && x.targetConditions.some(y => y.value === "束縛")), "the target-bound +5 remains an effect-side candidate");
+  assert.ok(!candidates(r).some(x => /ダメージ量|クリティカルダメージ/.test(String(x.label || "") + String(x.source || ""))), "damage-only sources never enter the match modifier candidate arrays");
 });
