@@ -130,6 +130,12 @@ test("Jefta's single-die damage modifiers stay out of match EV and respect their
   api.element("critRate").value = "100";
   assert.equal(api.damageValue(jefta), 49, "target-bound +5 critical damage is applied only through the conditional gate");
 
+  const headshot = find("終止符事務所フィクサー ジェフタ", "ヘッドショット");
+  const headshotDamage = api.flatDamage(headshot);
+  assert.equal(headshotDamage.flatDice[0], 15 / 256, "8d2 maximum-value fixed HP damage is probability weighted");
+  assert.equal(headshotDamage.maximumHitDamage[0].probability, 1 / 256);
+  assert.equal(headshotDamage.maximumHitDamage[0].expected, 15 / 256);
+
   const reset = find("終止符事務所フィクサー ジェフタ", "リセット");
   assert.equal(reset.conditionalSkill?.name, "高速粉砕");
   assert.ok(!candidates(reset).some(x => /ダメージEV/.test(String(x.label || ""))), "replacement damage must not be inserted into match-power candidates");
