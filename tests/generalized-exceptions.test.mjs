@@ -254,6 +254,8 @@ test("Jefta 高速粉砕 keeps match EV separate from damage and gates passive c
   set("condResource", true);
   set("condTrigger", true);
   set("condTargetStatus", false);
+  set("condDeferred", false);
+  assert.equal(api.selectedValue(r), 22, "turning on the special-bullet condition does not import the unrelated deferred skill bonus");
   assert.equal(api.damageValue(r), 34, "the resource filter enables the skill's special-bullet +10 on the damage side only");
 
   set("includeEffect", false);
