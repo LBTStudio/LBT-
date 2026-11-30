@@ -1,9 +1,10 @@
 // Clean-room oracle v73. Rules derived ONLY from docs/tactical-ranking-terminology-reference.md
 // and the raw JSON in persona-data / appendix-data. Tool output is used solely for the final comparison.
 import { readFileSync } from "node:fs";
+import { parseEmbeddedJson } from "./embedded-json.mjs";
 const html=readFileSync("exports/リンバスTRPG_戦術スキル期待値ランキング.html","utf8");
-const db=JSON.parse(html.match(/<script id="persona-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
-const app=JSON.parse(html.match(/<script id="appendix-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+const db=parseEmbeddedJson(html,"persona-data");
+const app=parseEmbeddedJson(html,"appendix-data");
 const PERSONAS=[...(db.normal_personas||[]),...(db.tokui_personas||[]),...app];
 const norm=t=>String(t||"").replace(/\s/g,"");
 const hpOf=p=>Number(p.hp||p.raw?.hp||0);
