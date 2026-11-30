@@ -61,7 +61,9 @@ function critFrom(raw){
  const t=String(raw||"").replace(/\n/g,"");let v=0;
  for(const c of splitClauses(t)){
   const before=v;
-  if((/被クリティカル|受け|味方|付与|回復|SAN|[%％]|次のR|次R/.test(c)&&!/クリティカルしたなら|死亡するまで/.test(c))||/(?:対象|相手|敵)[^。]{0,50}クリティカルダメージ/.test(c))continue;
+   // This oracle checks unconditional critDice, not the conditional-candidate path.
+   const conditional=/対象|相手|敵|味方|自分|自身|本人|呼吸|破裂|火傷|出血|沈潜|振動|束縛|呪殺|毒|弾丸|特殊弾丸|集中|共鳴|保有|消費|ごとに|につき|数だけ|以上|以下|未満|なら|ならば/.test(c);
+   if(conditional||/被クリティカル|受け|付与|回復|SAN|[%％]|次のR|次R/.test(c))continue;
   for(const m of c.matchAll(/クリティカルダメージ(?:量)?\s*(?:\+|＋)\s*(\d+)\s*[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Math.max(0,Number(m[2])-Number(m[1]));
   for(const m of c.matchAll(/クリティカルダメージ(?:量)?[^。]{0,40}?増加[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);
   for(const m of c.matchAll(/クリティカルダメージ(?:量)?\s*[（(][^）)]{0,40}[）)]\s*[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);
