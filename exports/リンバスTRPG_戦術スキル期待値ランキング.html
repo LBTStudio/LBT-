@@ -1359,26 +1359,8 @@ function flatDamage(r){
       for(const m of line.matchAll(/ダメージ量が\s*数値\s*(?:\+\s*(\d+))?\s*だけ増加(?!\s*[（(]\s*最大)/g))common+=b.max+Number(m[1]||0);
     }
   }
-  const addConditionalCrit=(clause,value,targets,source,sourceGroup="effect")=>{
-    const targetConditions=targetConditionDetails(clause);
-    const conditionCategories=conditionClasses(clause);
-    if(/(?:憤怒|色欲|暴食|怠惰|憂鬱|傲慢|嫉妬)\s*[xｘ×]\s*\d+\s*(?:保有|共鳴)/.test(clause)&&!conditionCategories.includes("resource"))conditionCategories.push("resource");
-    const typedCondition=targetConditions.length>0||conditionCategories.some(k=>["resource","status","stats","team","targetStatus","targetType","targetStat","targetAffiliation"].includes(k));
-    const explicitGate=/(?:なら|ならば|であれば|の場合|の時|以上|以下|未満|ごとに|につき|超過したなら|保有しているなら|状態なら)/.test(clause);
-    // Do not silently treat a clearly conditional +N as unconditional merely because
-    // the condition noun is not yet in the typed taxonomy (e.g. a skill's marked state).
-    if(!typedCondition&&!explicitGate)return false;
-    if(explicitGate&&!typedCondition&&!conditionCategories.includes("other"))conditionCategories.push("other");
-    const candidate={label:"クリティカルダメージ",value,scope:"all",targets:[...targets],conditional:true,afterResolution:false,conditionCategories,targetConditions,recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,source,origin:sourceGroup,context:clause};
-    const key=[candidate.source,candidate.value,candidate.targets.join(","),candidate.targetConditions.map(x=>x.kind+":"+x.value).join(",")].join("|");
-    if(!conditionalCritCandidates.some(x=>[x.source,x.value,x.targets.join(","),x.targetConditions.map(y=>y.kind+":"+y.value).join(",")].join("|")===key))conditionalCritCandidates.push(candidate);
-    return true;
-  };
-  const critCapped=(raw,targets=allDieTargets,sourceGroup="effect")=>{
-   let v=0;
-   const source=String(raw||"")
-    // Join OCR wraps only when they split a critical-damage expression or its condition.
-    // Keep a newline at every independent clause boundary.
+  const criticalTimingBoundary=/(?:舞台開始時|戦闘開始時|R開始時|R終了時|ターン終了時|使用前|使用時|使用後|攻撃前|攻撃後|攻撃時|的中時|敵討伐時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|被攻撃時|相殺時|守備成功時|回避成功時|クリティカル成功時|クリティカル失敗時)[:：]/g;
+  const normalizeCriticalText=raw=>String(raw||"")
     .replace(/(クリティカ)\s*\n\s*(ルダメージ)/g,"$1$2")
     .replace(/(クリ)\s*\n\s*(ティカルダメージ)/g,"$1$2")
     .replace(/(クリティカル)\s*\n\s*(ダメージ)/g,"$1$2")
@@ -1386,37 +1368,60 @@ function flatDamage(r){
     .replace(/(なら|ならば|であれば|の場合|の時)\s*\n\s*(?=クリティカルダメージ)/g,"$1")
     .replace(/(クリティカルダメージ(?:量)?(?:増加)?)\s*\n\s*(?=[がをはにだけ+＋増加])/g,"$1")
     .replace(/(最大)\s*\n\s*(\d+)/g,"$1$2");
-   const conditionalOffsets=new Set();
-   const timingBoundary=/(?:舞台開始時|戦闘開始時|R開始時|R終了時|ターン終了時|使用前|使用時|使用後|攻撃前|攻撃後|攻撃時|的中時|敵討伐時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|被攻撃時|相殺時|守備成功時|回避成功時|クリティカル成功時|クリティカル失敗時)[:：]/g;
-   const clauseAt=index=>{
-    // OCR line breaks are clause boundaries unless the critical phrase was
-    // explicitly rejoined above. Do not let a resource condition on the prior
-    // line suppress a target-status critical bonus on the next line.
+  const criticalClauseAt=(source,index)=>{
     let start=Math.max(source.lastIndexOf("。",index),source.lastIndexOf("\n",index))+1;
     const before=source.slice(start,index);
     let lastMarker=null;
-    for(const marker of before.matchAll(timingBoundary))lastMarker=marker;
+    for(const marker of before.matchAll(criticalTimingBoundary))lastMarker=marker;
     if(lastMarker)start+=lastMarker.index+lastMarker[0].length;
     const ends=[source.indexOf("。",index),source.indexOf("\n",index)].filter(x=>x>=0);
     let end=ends.length?Math.min(...ends):source.length;
-    const after=source.slice(index+1,end),next=after.match(new RegExp(timingBoundary.source));
+    const after=source.slice(index+1,end),next=after.match(new RegExp(criticalTimingBoundary.source));
     if(next)end=Math.min(end,index+1+next.index);
     return source.slice(start,end);
-   };
+  };
+  const criticalConditionState=clause=>{
+    const targetConditions=targetConditionDetails(clause);
+    const conditionCategories=conditionClasses(clause);
+    if(/(?:憤怒|色欲|暴食|怠惰|憂鬱|傲慢|嫉妬)\s*[xｘ×]\s*\d+\s*(?:保有|共鳴)/.test(clause)&&!conditionCategories.includes("resource"))conditionCategories.push("resource");
+    const typedCondition=targetConditions.length>0||conditionCategories.some(k=>["resource","status","stats","team","targetStatus","targetType","targetStat","targetAffiliation"].includes(k));
+    const explicitGate=/(?:なら|ならば|であれば|の場合|の時|以上|以下|未満|ごとに|につき|超過したなら|保有しているなら|状態なら)/.test(clause);
+    if(explicitGate&&!typedCondition&&!conditionCategories.includes("other"))conditionCategories.push("other");
+    return {targetConditions,conditionCategories,conditional:typedCondition||explicitGate};
+  };
+  const criticalTargetsForClause=(clause,targets)=>{
+    const all=Array.from(targets||[]);
+    if(!all.length)return all;
+    if(/(?:最後の|最終の)\s*(?:再使用)?ダイス/.test(clause))return [all[all.length-1]];
+    if(/(?:最初の|1番目の|一番目の)\s*ダイス/.test(clause))return [all[0]];
+    return all;
+  };
+  const addConditionalCrit=(clause,value,targets,source,sourceGroup="effect")=>{
+    const state=criticalConditionState(clause);
+    if(!state.conditional)return false;
+    const candidate={label:"クリティカルダメージ",value,scope:"all",targets:[...targets],conditional:true,afterResolution:false,conditionCategories:state.conditionCategories,targetConditions:state.targetConditions,recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,source,origin:sourceGroup,context:clause};
+    const key=[candidate.source,candidate.value,candidate.targets.join(","),candidate.targetConditions.map(x=>x.kind+":"+x.value).join(",")].join("|");
+    if(!conditionalCritCandidates.some(x=>[x.source,x.value,x.targets.join(","),x.targetConditions.map(y=>y.kind+":"+y.value).join(",")].join("|")===key))conditionalCritCandidates.push(candidate);
+    return true;
+  };
+  const critCapped=(raw,targets=allDieTargets,sourceGroup="effect")=>{
+   let v=0;
+   const source=normalizeCriticalText(raw);
+   const conditionalOffsets=new Set();
    // 「クリティカルダメージ量+（式）（最大N）」は固定値ではなく、
    // 式が参照する資源・対象状態に連動する候補として分離する。
    const formulaRe=/クリティカルダメージ(?:量)?\s*(?:\+|＋)?\s*[（(]([^）)]{1,80})[）)]\s*[（(]\s*最大\s*(\d+)\s*[）)]/g;
    for(const m of source.matchAll(formulaRe)){
-    const clause=clauseAt(m.index);
-    if(!resourceScalingDetails(clause)&&addConditionalCrit(clause,Number(m[2]),targets,m[0],sourceGroup))conditionalOffsets.add(m.index);
+    const clause=criticalClauseAt(source,m.index);
+    if(!resourceScalingDetails(clause)&&addConditionalCrit(clause,Number(m[2]),criticalTargetsForClause(clause,targets),m[0],sourceGroup))conditionalOffsets.add(m.index);
    }
    for(const m of source.matchAll(critRe)){
     const near=source.slice(Math.max(0,m.index-25),m.index+m[0].length+25);
     if(/次のR[のに][^。]{0,20}クリティカルダメージ|クリティカルダメージ[^。]{0,15}を付与|味方の[^。]{0,10}クリティカルダメージ(?=[^。]{0,60}(?:自分以外|自分を除く|使用させる|味方1名))/.test(near))continue;
-    const clause=clauseAt(m.index);
+    const clause=criticalClauseAt(source,m.index);
     if(resourceScalingDetails(clause))continue;
     const cap=source.slice(m.index+m[0].length).match(/^\s*[（(]\s*最大\s*(\d+)\s*[）)]/);
-    if(addConditionalCrit(clause,Math.max(Number(m[1]),Number(cap?.[1]||0)),targets,m[0],sourceGroup)){
+    if(addConditionalCrit(clause,Math.max(Number(m[1]),Number(cap?.[1]||0)),criticalTargetsForClause(clause,targets),m[0],sourceGroup)){
      conditionalOffsets.add(m.index);
      continue;
     }
@@ -1424,14 +1429,14 @@ function flatDamage(r){
    }
    for(const m of source.matchAll(new RegExp(critRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g"))){
     if(conditionalOffsets.has(m.index))continue;
-    const clause=clauseAt(m.index);
+    const clause=criticalClauseAt(source,m.index);
     if(resourceScalingDetails(clause))continue;
-    if(!addConditionalCrit(clause,Number(m[2]),targets,m[0],sourceGroup))v+=Math.max(0,Number(m[2])-Number(m[1]));
+    if(!addConditionalCrit(clause,Number(m[2]),criticalTargetsForClause(clause,targets),m[0],sourceGroup))v+=Math.max(0,Number(m[2])-Number(m[1]));
    }
    for(const line of source.replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:舞台開始時|戦闘開始時|R開始時|R終了時|ターン終了時|使用前|使用時|使用後|攻撃前|攻撃後|攻撃時|的中時|敵討伐時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|被攻撃時|相殺時|守備成功時|回避成功時|クリティカル成功時|クリティカル失敗時)[:：])|[。\n]/)){
     if(/被クリティカル|受け|味方|付与|回復|SAN|％|%/.test(line)||resourceScalingDetails(line))continue;
     for(const m of line.matchAll(/クリティカルダメージ(?:量)?\s*(?:が)?[^。]{0,30}?(?:\+|増加)\s*(?!\d)[^。\n]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g)){
-     if(!addConditionalCrit(line,Number(m[1]),targets,m[0],sourceGroup))v+=Number(m[1]);
+     if(!addConditionalCrit(line,Number(m[1]),criticalTargetsForClause(line,targets),m[0],sourceGroup))v+=Number(m[1]);
     }
    }
    return v;
@@ -1472,8 +1477,17 @@ function flatDamage(r){
   if(hp>0)for(const m of skillText.matchAll(/失ったHP\s*(\d+)\s*ごとに、?与えるダメージ量が\s*(\d+)\s*増加/g))common+=Math.floor(hp/Number(m[1]))*Number(m[2]);
   const critFirstRe=/最初の(?:ダイス)?(?:の)?クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g,critLastRe=/(?:最後の|最終の)ダイス(?:の)?クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g;
   let critFirst=0,critLast=0;
-  for(const m of skillText.matchAll(critFirstRe))critFirst+=Number(m[1]);
-  for(const m of skillText.matchAll(critLastRe))critLast+=Number(m[1]);
+  const scopedCritSource=normalizeCriticalText(skillText);
+  for(const m of scopedCritSource.matchAll(critFirstRe)){
+    const clause=criticalClauseAt(scopedCritSource,m.index);
+    if(resourceScalingDetails(clause)||criticalConditionState(clause).conditional)continue;
+    critFirst+=Number(m[1]);
+  }
+  for(const m of scopedCritSource.matchAll(critLastRe)){
+    const clause=criticalClauseAt(scopedCritSource,m.index);
+    if(resourceScalingDetails(clause)||criticalConditionState(clause).conditional)continue;
+    critLast+=Number(m[1]);
+  }
   critCommon-=critFirst+critLast;
   const flatDice=Array(n).fill(common).map((v,i)=>v+capped(dieTexts[i]||"")),critDice=Array(n).fill(critCommon).map((v,i)=>v+critCapped(dieTexts[i]||"",[i],"effect"));
   const maximumHitDamage=[];
