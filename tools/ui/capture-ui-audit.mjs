@@ -1009,8 +1009,28 @@ async function captureProfile(browser, mode) {
       for (const id of ["labels", "formulas", "statuses"]) {
         const tab = page.locator("#build-params-tab-" + id).first();
         await tab.waitFor({ state: "visible", timeout: 4000 });
-        if (mobile) await tab.tap({ timeout: 4000 });
-        else await tab.click({ timeout: 4000 });
+        /* locator.click()/tap() は要素を自動でスクロールさせるため、
+           可視になっているタブ中央を直接クリック／タップし、検査操作自身の
+           scrollTop 変化と、タブ切替による変化を混同しない。 */
+        const box = await tab.boundingBox();
+        if (!box || box.width < 1 || box.height < 1) throw new Error("出力パラメータタブの操作領域がありません: " + id);
+        const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        const hit = await page.evaluate(({ x, y, id }) => {
+          const main = document.querySelector("#main-content");
+          const target = document.querySelector("#build-params-tab-" + id);
+          const rect = main?.getBoundingClientRect();
+          const element = document.elementFromPoint(x, y);
+          return {
+            insideMain: !!rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom,
+            hitsTab: !!target && !!element && (element === target || target.contains(element)),
+            targetRect: target ? (() => { const r = target.getBoundingClientRect(); return { left:r.left, top:r.top, right:r.right, bottom:r.bottom }; })() : null
+          };
+        }, { ...point, id });
+        if (!hit.insideMain || !hit.hitsTab) {
+          throw new Error("出力パラメータタブがスクロール領域内で直接操作できません: " + JSON.stringify({ id, point, hit }));
+        }
+        if (mobile) await page.touchscreen.tap(point.x, point.y);
+        else await page.mouse.click(point.x, point.y);
         await page.waitForFunction((tabId) =>
           document.querySelector("#build-params-tab-" + tabId)?.getAttribute("aria-selected") === "true", id);
         /* Reactの描画と2段のrequestAnimationFrameによる位置復元が完了してから測る。 */
@@ -1018,7 +1038,7 @@ async function captureProfile(browser, mode) {
           requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const currentScrollTop = await main.evaluate((el) => el.scrollTop);
         if (Math.abs(currentScrollTop - initialScrollTop) > 2) {
-          throw new Error("ST／ラベル／代入式の切替でスクロール位置が変化しています: " + JSON.stringify({ id, initialScrollTop, currentScrollTop }));
+          throw new Error("ST／ラベル／代入式の切替でスクロール位置が変化しています: " + JSON.stringify({ id, initialScrollTop, currentScrollTop, point, hit }));
         }
       }
       await snap("build-params-scroll-preserved", "ST・ラベル・代入式を切り替えても出力パラメータの閲覧位置を維持");
