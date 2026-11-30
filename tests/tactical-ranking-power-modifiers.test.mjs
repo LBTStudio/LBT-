@@ -222,11 +222,11 @@ test("conditional filters change selected EV, and breakdown columns do not doubl
   element("includePassive").checked = true;
   element("includeEffect").checked = true;
   element("includeConditional").checked = false;
-  assert.equal(tool.selectedValue(row), 18);
+  assert.equal(tool.selectedValue(row), 9, "マッチEV is the mean of the two die expectations");
 
   element("includeConditional").checked = true;
-  assert.equal(tool.selectedValue(row), 20, "呼吸の閾値補正も条件成立時の候補として加算する");
-  assert.equal(tool.conditionalBonus(row), 2);
+  assert.equal(tool.selectedValue(row), 10, "平均マッチEVへ呼吸の閾値補正を1/2だけ加算する");
+  assert.equal(tool.conditionalBonus(row), 1, "conditional match bonus is averaged over both dice");
   const breathThreshold=row.effectCandidates.find(item=>item.resourceName==="呼吸");
   assert.ok(breathThreshold,"呼吸の閾値補正は候補として残る");
   assert.equal(breathThreshold.value,null);
@@ -239,7 +239,7 @@ test("conditional filters change selected EV, and breakdown columns do not doubl
   assert.equal(firstDie.all, firstDie.base + firstDie.passive + firstDie.effect + firstDie.conditional);
 
   element("condResource").checked = false;
-  assert.equal(tool.selectedValue(row), 18);
+  assert.equal(tool.selectedValue(row), 9, "turning off resource conditions restores the base match average");
   assert.equal(tool.conditionalBonus(row), 0);
 });
 
