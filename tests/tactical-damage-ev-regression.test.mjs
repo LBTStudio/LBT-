@@ -875,7 +875,7 @@ test("conditional skill usage exposes that skill's damage EV", () => {
   };
   const ctx = { document };
   vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,damageValue};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,damageValue,damageBreakdown};", ctx);
   const row = ctx.api.records.find(r => r.persona.name.includes("涙で研ぎ澄まされた剣") && r.skill.name === "アルカナ・ピアース" && r.conditionalSkill);
   assert.ok(row, "条件成立時に使用するスキルが検出される");
   assert.equal(row.conditionalSkill.name, "アルカナ・ティアー・アンド・ピアース");
@@ -885,5 +885,6 @@ test("conditional skill usage exposes that skill's damage EV", () => {
   assert.deepEqual(Array.from(ctx.api.flatDamage(derived).flatDice), [0, 0, 0], "最大8の深い涙比例ダメージも通常補正にしない");
   assert.equal(ctx.api.damageValue(derived), 42, "25-2d10を3回振る基礎EV42だけを資源未考慮の値として示す");
   assert.equal(row.conditionalSkill.damageEV, 42);
-  assert.ok(row.effectReasons.some(x => x.includes("のダメージEV +42")), "資源上限を除いた基本EVが内訳に明示される");
+  assert.ok(ctx.api.damageBreakdown(row).some(x => x.includes("条件成立時に使用するスキル「アルカナ・ティアー・アンド・ピアース」ダメージEV +42")), "replacement damage remains visible in the damage view");
+  assert.ok(!row.effectCandidates.some(x => /ダメージEV/.test(String(x.label || ""))), "replacement damage cannot be a match-power candidate");
 });
