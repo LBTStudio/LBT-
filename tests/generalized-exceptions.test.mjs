@@ -21,7 +21,7 @@ function load() {
   };
   const ctx = { document };
   vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,damageValue,deferredSkillBonus,conditionModifierEnabled};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,damageValue,deferredSkillBonus,conditionModifierEnabled,damageBreakdown,conditionalBonus};", ctx);
   return Object.assign(ctx.api,{element});
 }
 
@@ -105,6 +105,35 @@ test("AならB、CならD exclusive branches keep only the later branch", () => 
   assert.equal(matchDValue.manualExcluded, true, "「代わりに」以降が成立する場合、先行するマッチd値は排他として除外する");
   assert.notEqual(skillDValue.manualExcluded, true, "後段のスキルd値+1は成立条件に応じて残す");
   assert.equal(hankDValues.filter(x => x.manualExcluded && /d値/.test(x.label)).length, 1);
+});
+
+test("Jefta's single-die damage modifiers stay out of match EV and respect their conditions", () => {
+  const jefta = find("終止符事務所フィクサー ジェフタ", "高速粉砕");
+  assert.ok(jefta, "the reviewed appendix skill exists");
+  const fd = api.flatDamage(jefta);
+  assert.deepEqual(Array.from(fd.flatDice), [0], "呼吸3ごとのダメージ量+1 is resource-scaled and excluded from the base EV");
+  assert.deepEqual(Array.from(fd.critDice), [13], "special-ammo +10 and the one-die passive +3 are damage-only critical bonuses");
+  assert.equal(fd.critCandidates.length, 1, "target bind critical damage is a separate conditional candidate");
+  assert.equal(fd.critCandidates[0].value, 5);
+  assert.equal(fd.critCandidates[0].targetConditions[0].kind, "targetStatus");
+  assert.equal(fd.critCandidates[0].targetConditions[0].value, "束縛");
+
+  api.element("includeConditional").checked = false;
+  api.element("critRate").value = "0";
+  assert.equal(api.damageValue(jefta), 22, "unconditional damage EV excludes unverified resource and target-state values");
+  api.element("critRate").value = "100";
+  assert.equal(api.damageValue(jefta), 37, "100% critical applies +2 base, special-ammo +10 and passive +3 only");
+
+  api.element("includeConditional").checked = true;
+  api.element("critRate").value = "0";
+  assert.equal(api.damageValue(jefta), 29, "selected conditional skill-power bonuses may apply, but target critical damage only matters on a critical");
+  api.element("critRate").value = "100";
+  assert.equal(api.damageValue(jefta), 49, "target-bound +5 critical damage is applied only through the conditional gate");
+
+  const reset = find("終止符事務所フィクサー ジェフタ", "リセット");
+  assert.equal(reset.conditionalSkill?.name, "高速粉砕");
+  assert.ok(!candidates(reset).some(x => /ダメージEV/.test(String(x.label || ""))), "replacement damage must not be inserted into match-power candidates");
+  assert.ok(api.damageBreakdown(reset).some(x => x.includes("条件成立時に使用するスキル「高速粉砕」ダメージEV")), "replacement damage remains visible in the damage breakdown");
 });
 
 test("conditions phrased with 〜との / 対象と are not treated as recipient changes", () => {
