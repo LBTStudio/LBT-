@@ -1013,6 +1013,9 @@ async function captureProfile(browser, mode) {
         else await tab.click({ timeout: 4000 });
         await page.waitForFunction((tabId) =>
           document.querySelector("#build-params-tab-" + tabId)?.getAttribute("aria-selected") === "true", id);
+        /* Reactの描画と2段のrequestAnimationFrameによる位置復元が完了してから測る。 */
+        await page.evaluate(() => new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const currentScrollTop = await main.evaluate((el) => el.scrollTop);
         if (Math.abs(currentScrollTop - initialScrollTop) > 2) {
           throw new Error("ST／ラベル／代入式の切替でスクロール位置が変化しています: " + JSON.stringify({ id, initialScrollTop, currentScrollTop }));
