@@ -1351,7 +1351,17 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   };
   const critCapped=(raw,targets=allDieTargets,sourceGroup="effect")=>{
    let v=0;
-   const source=String(raw||""),conditionalOffsets=new Set();
+   const source=norm(raw),conditionalOffsets=new Set();
+   // 「クリティカルダメージ量+（式）（最大N）」は固定値ではなく、
+   // 式が参照する資源・対象状態に連動する候補として分離する。
+   const formulaRe=/クリティカルダメージ(?:量)?\s*(?:\+|＋)?\s*[（(]([^）)]{1,80})[）)]\s*[（(]\s*最大\s*(\d+)\s*[）)]/g;
+   for(const m of source.matchAll(formulaRe)){
+    const clauseStart=Math.max(source.lastIndexOf("。",m.index),source.lastIndexOf("\n",m.index))+1;
+    const periodEnd=source.indexOf("。",m.index),lineEnd=source.indexOf("\n",m.index);
+    const ends=[periodEnd,lineEnd].filter(x=>x>=0),clauseEnd=ends.length?Math.min(...ends):source.length;
+    const clause=source.slice(clauseStart,clauseEnd);
+    if(!resourceScalingDetails(clause)&&addConditionalCrit(clause,Number(m[2]),targets,m[0],sourceGroup))conditionalOffsets.add(m.index);
+   }
    for(const m of source.matchAll(critRe)){
     const near=source.slice(Math.max(0,m.index-25),m.index+m[0].length+25);
     if(/次のR[のに][^。]{0,20}クリティカルダメージ|クリティカルダメージ[^。]{0,15}を付与|味方の[^。]{0,10}クリティカルダメージ(?=[^。]{0,60}(?:自分以外|自分を除く|使用させる|味方1名))/.test(near))continue;
