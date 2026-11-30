@@ -51,6 +51,13 @@ function scopeSlotText(text,skill){
   return lines.filter((_,i)=>keep.has(i)).join("\\n");
 }
 `;
+  const targetStart=script.indexOf("function targetConditionDetails(");
+  const resourceStart=script.indexOf("function resourceScalingDetails(",targetStart);
+  const resourceEnd=script.indexOf("\\nfunction resourceConditionDetails(",resourceStart);
+  const conditionStart=script.indexOf("function conditionClasses(");
+  const conditionEnd=script.indexOf("\\nfunction ",conditionStart+12);
+  assert.ok(targetStart>=0&&resourceStart>targetStart&&resourceEnd>resourceStart&&conditionStart>resourceEnd&&conditionEnd>conditionStart,"conditional damage helpers exist");
+  const conditionalHelpers=script.slice(targetStart,resourceStart)+script.slice(resourceStart,resourceEnd)+script.slice(conditionStart,conditionEnd);
   vm.runInContext(helpers + script.slice(start, end) + "\nglobalThis.flatDamage = flatDamage;", context);
   return context.flatDamage;
 }
@@ -86,7 +93,10 @@ test("formula-based critical damage with an explicit cap is counted in crit only
   assert.deepEqual(arr(formula.critDice), [6]);
   assert.deepEqual(arr(formula.flatDice), [0]);
   const scaling = flatDamage(record(["クリティカルダメージ量が対象の火傷の数だけ増加（最大10）"]));
-  assert.deepEqual(arr(scaling.critDice), [10]);
+  assert.deepEqual(arr(scaling.critDice), [0], "target-state critical damage is not unconditional");
+  assert.equal(scaling.critCandidates.length, 1);
+  assert.equal(scaling.critCandidates[0].value, 10);
+  assert.equal(scaling.critCandidates[0].targetConditions[0].value, "火傷");
 });
 
 test("ダメージ量+Nを付与 (ally / next-round grant) is excluded", () => {
@@ -839,11 +849,15 @@ test("exclusions hold on real dataset records, not just synthetic strings", () =
 });
 
 
-test("critical-only cap formula is not added to normal damage", () => {
+test("critical-only cap formula is not added to normal damage and target condition remains conditional", () => {
   const r = record([""]);
   r.skill.effect = "対象の束縛の数だけクリティカルダメージ量増加（最大5）";
-  assert.deepEqual(arr(flatDamage(r).flatDice), [0]);
-  assert.deepEqual(arr(flatDamage(r).critDice), [5]);
+  const fd = flatDamage(r);
+  assert.deepEqual(arr(fd.flatDice), [0]);
+  assert.deepEqual(arr(fd.critDice), [0], "target-bound critical damage is not unconditional");
+  assert.equal(fd.critCandidates.length, 1);
+  assert.equal(fd.critCandidates[0].value, 5);
+  assert.equal(fd.critCandidates[0].targetConditions[0].value, "束縛");
 });
 
 
