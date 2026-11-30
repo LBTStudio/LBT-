@@ -21,7 +21,7 @@ const splitClauses=t=>String(t||"").replace(/\n/g,"").split(new RegExp("(?="+TIM
 const EXCLUDE_CLAUSE=/被ダメージ量|(?:から)?受けるダメージ|与えたダメージ量|ダメージ量減少/;
 const EXCLUDE_PHRASE=[/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*\d+/g,/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[%％]/g,/被ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,/(?:受ける|から受ける)\s*ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,/ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,10}を付与/g,/次のRに[^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,/マッチ勝利時[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+/g];
 const RESOURCE_DAMAGE_RE=/(?:(?:自分|自身|本人)の)?(?:デリバリーキャリア-アレクセイ|デリバリーキャリア-アラキ|中指-怨恨|中指式強化刺青|月下青刀|赤糸の棺|探求した知識|血に染まった手|自我の欠片|時間貸与|狂信|呼吸|充電|電圧|弾丸|釘|棺|煙|血餐|血闘|高揚|酔い|点穴)\s*\d+\s*ごとに[^。\n]{0,45}?ダメージ量\s*(?:\+|＋|が\s*)\d+\s*(?:増加)?(?:\s*[（(]\s*最大\s*\d+\s*[）)])?/g;
-function clean(raw){let t=String(raw||"").replace(/最大値的中時[\s\S]{0,80}?固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える/g,"").replace(RESOURCE_DAMAGE_RE,"").replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[（(]\s*最大\s*\d+\s*[）)](?=[\s\S]{0,40}?代わりに(?:(?!クリティカル)[\s\S]){0,24}?ダメージ量)/g,"").replace(/\n/g,"").replace(/次のR[にて][^。]{0,50}味方[^。]{0,50}ダメージ量[^。]{0,20}/g,"").replace(/味方の[^。]{0,30}爆発ダメージ量[^。]{0,10}/g,"");for(const re of EXCLUDE_PHRASE)t=t.replace(re,"");return t;}
+function clean(raw){let t=String(raw||"").replace(/\n/g,"").replace(/最大値的中時[\s\S]{0,80}?固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える/g,"").replace(RESOURCE_DAMAGE_RE,"").replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[（(]\s*最大\s*\d+\s*[）)](?=[\s\S]{0,40}?代わりに(?:(?!クリティカル)[\s\S]){0,24}?ダメージ量)/g,"").replace(/\n/g,"").replace(/次のR[にて][^。]{0,50}味方[^。]{0,50}ダメージ量[^。]{0,20}/g,"").replace(/味方の[^。]{0,30}爆発ダメージ量[^。]{0,10}/g,"");for(const re of EXCLUDE_PHRASE)t=t.replace(re,"");return t;}
 function flatFrom(raw){
  let t=clean(raw).replace(/クリティカルダメージ(?:量)?[^。]{0,30}/g,"").replace(/(?=\d+(?:以上|[～~〜]?[：:]))/g,"　");if(/以下の効果をすべて得る/.test(t))t=t.replace(/基本スキルのダメージ量\s*(?:\+|＋)\s*\d+/g,"");let v=0;
  for(const c of splitClauses(t)){
@@ -156,8 +156,8 @@ dice.forEach((d,i)=>{const t=scopeSlot(d.effect||"",r.skill);const fv=flatFrom(t
  if(sn&&/目標照準1ごとにダメージ量/.test(String(r.skill.effect||""))){const sm=String(sn.desc).match(/S4：スキル威力\+4。ダメージ量\+(\d+)/);if(sm)for(let k=0;k<n;k++)flat[k]+=Number(sm[1]);}if(/最後の(?:再使用)?ダイス|最終のダイス/.test(t)){flat[n-1]+=fv;crit[n-1]+=cv;}else if(/最初のダイス/.test(t)){flat[0]+=fv;crit[0]+=cv;}else{flat[i]+=fv;crit[i]+=cv;}});
   const kg=String(r.persona.passive_effect||"").match(/([^\s、。]+の加護)\/(\d+)だけダメージ量増加/);
   if(kg&&!/回避|防御/.test(String(r.skill.type||""))){const kb=buffs.find(b=>b.name===kg[1]);if(kb){const v=Math.floor(((Number(kb.max)||0)-1)/Number(kg[2]));for(let i=0;i<n;i++)flat[i]+=v;}}
- const oneDieCrit=String(r.persona.passives||"").match(/ダイスが1つしかないスキルのクリティカルダメージ量\s*(?:\+|＋)\s*(\d+)/);
- if(n===1&&oneDieCrit)crit[0]+=Number(oneDieCrit[1]);
+  // Conditional passives (e.g. 傲慢x4保有) are represented by damage candidates,
+  // not by unconditional critDice. The focused Jefta test checks that candidate path.
  return {flat,crit};
 }
 const bad=[];
