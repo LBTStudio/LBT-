@@ -167,6 +167,44 @@ test("Jefta's single-die damage modifiers stay out of match EV and respect their
   assert.ok(api.damageBreakdown(reset).some(x => x.includes("条件成立時に使用するスキル「高速粉砕」ダメージEV")), "replacement damage remains visible in the damage breakdown");
 });
 
+test("conditional HP damage stays out of base damage and match power", () => {
+  const cases = [
+    ["黒雲会若衆 ショウゴ", "そぉい！！！", [0, 0], 10, /出血/],
+    ["黒雲会若衆 カルマ", "曇天", [0], 10, /出血/],
+    ["南部親指カポIII ロンド", "衝撃弾", [0, 0], 5.5, /捨てられた/],
+    ["南部親指カポIII ロンド", "即決審判", [0, 0, 0], 30, /減少HP/]
+  ];
+  api.element("includePassive").checked = true;
+  api.element("includeEffect").checked = true;
+  api.element("includeConditional").checked = true;
+  for (const [persona, skill, expectedBase, candidateValue, condition] of cases) {
+    const row = find(persona, skill);
+    assert.ok(row, persona + "/" + skill + " exists in the embedded source data");
+    const flat = api.flatDamage(row);
+    assert.deepEqual(Array.from(flat.flatDice), expectedBase,
+      persona + "/" + skill + " conditional damage must not be included as unconditional flat damage");
+    const candidate = (flat.damageCandidates || []).find(x => x.value === candidateValue && condition.test(String(x.context || "") + " " + String(x.source || "")));
+    assert.ok(candidate, persona + "/" + skill + " retains the conditional damage as a separate candidate");
+    assert.ok(!candidates(row).some(x => /ダメージ量|固定HPダメージ/.test(String(x.label || "") + " " + String(x.source || ""))),
+      persona + "/" + skill + " damage modifiers must not enter match-power candidates");
+    const matchBefore = api.selectedValue(row);
+    api.element("critRate").value = "100";
+    assert.equal(api.selectedValue(row), matchBefore,
+      persona + "/" + skill + " critical/damage assumptions cannot alter match EV");
+    api.element("critRate").value = "0";
+  }
+
+  const gabner = find("南部親指カポII ガブナー", "牽制射撃");
+  assert.ok(gabner, "Gabner's source skill exists");
+  const received = api.flatDamage(gabner);
+  assert.deepEqual(Array.from(received.flatDice), [0, 0],
+    "target damage received from bleed is not this skill's own HP damage");
+  assert.ok(!(received.damageCandidates || []).some(x => /受ける出血ダメージ量/.test(String(x.context || "") + " " + String(x.source || ""))),
+    "damage taken by the target remains outside the user's own HP damage EV");
+  assert.ok(!candidates(gabner).some(x => /ダメージ量/.test(String(x.label || "") + String(x.source || ""))),
+    "received damage bonuses never enter match-power candidates");
+});
+
 test("wrapped critical-damage clauses keep their resource and target conditions", () => {
   const seris = find("黒獣-巳 セリス", "抉り取る");
   assert.ok(seris, "the source-backed Seris skill exists");
