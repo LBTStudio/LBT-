@@ -121,6 +121,21 @@ test("与ダメージ量+N is own damage; 与ダメージ量-N on another target
   assert.deepEqual(arr(flatDamage(record(["ラ・マンチャランド所属人格への与ダメージ量-5"])).flatDice), [0]);
 });
 
+test("最大値的中時の固定HPダメージ is probability weighted by the roll maximum", () => {
+  const r = record(["銃撃。最大値的中時、固定HPダメージ15を与える"]);
+  r.skill.dice[0].roll = "8d2";
+  r.dieRows[0].roll = "8d2";
+  const fd = flatDamage(r);
+  assert.equal(fd.flatDice[0], 15 / 256);
+  assert.deepEqual(fd.maximumHitDamage.map(x => ({ roll:x.roll, amount:x.amount, probability:x.probability, expected:x.expected })), [
+    { roll:"8d2", amount:15, probability:1/256, expected:15/256 }
+  ]);
+  const two = record(["最大値的中時、固定HPダメージ15を与える"]);
+  two.skill.dice[0].roll = "2d8";
+  two.dieRows[0].roll = "2d8";
+  assert.equal(flatDamage(two).flatDice[0], 15 / 64);
+});
+
 test("fixed damage written as Nの固定ダメージ is counted, received form is not", () => {
   assert.deepEqual(arr(flatDamage(record(["的中時、7の固定HPダメージを与える"])).flatDice), [7]);
   assert.deepEqual(arr(flatDamage(record(["的中時、0~3の固定ダメ―ジを与える"])).flatDice), [1.5], "range midpoint");
