@@ -88,6 +88,25 @@ test("newline-split クリティカル keyword is still detected", () => {
   assert.deepEqual(arr(flatDamage(record(["このダイスはサブターゲットのみ。ク\nリティカルダメージ+5。"])).critDice), [5]);
 });
 
+test("OCR splits after クリ without making cumulative-bullet critical damage unconditional", () => {
+  const r = record(["", ""], "", {
+    passives: [
+      "人生賛歌",
+      "傲慢x3 保有",
+      "舞台開始時、最初のRのスキル威力+2。弾丸が0の間、",
+      "銃撃を撤廃。呼吸が10以上の時、クリティカル判定が",
+      "呼吸x5から呼吸x10になる。合計消費弾丸6につきクリ",
+      "ティカルダメージ量+1（最大3）"
+    ].join("\n")
+  });
+  const fd = flatDamage(r);
+  assert.deepEqual(arr(fd.critDice), [0, 0], "cumulative-bullet critical increase must not enter unconditional critical damage");
+  assert.equal(fd.critCandidates.length, 1, "the cumulative-bullet increase remains a conditional candidate");
+  assert.equal(fd.critCandidates[0].value, 3);
+  assert.ok(fd.critCandidates[0].conditionCategories.includes("resource"));
+  assert.match(fd.critCandidates[0].context, /合計消費弾丸6につき/);
+});
+
 test("formula-based critical damage with an explicit cap is counted in crit only", () => {
   const formula = flatDamage(record(["クリティカルダメージ量+（自分の呼吸+対象の火傷）（最大6）"]));
   assert.deepEqual(arr(formula.critDice), [0], "a formula involving breath and target burn is not an unconditional critical bonus");
