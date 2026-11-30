@@ -53,12 +53,12 @@ function scopeSlotText(text,skill){
 `;
   const targetStart=script.indexOf("function targetConditionDetails(");
   const resourceStart=script.indexOf("function resourceScalingDetails(",targetStart);
-  const resourceEnd=script.indexOf("\\nfunction resourceConditionDetails(",resourceStart);
+  const resourceEnd=script.indexOf("\nfunction resourceConditionDetails(",resourceStart);
   const conditionStart=script.indexOf("function conditionClasses(");
-  const conditionEnd=script.indexOf("\\nfunction ",conditionStart+12);
+  const conditionEnd=script.indexOf("\nfunction ",conditionStart+12);
   assert.ok(targetStart>=0&&resourceStart>targetStart&&resourceEnd>resourceStart&&conditionStart>resourceEnd&&conditionEnd>conditionStart,"conditional damage helpers exist");
   const conditionalHelpers=script.slice(targetStart,resourceStart)+script.slice(resourceStart,resourceEnd)+script.slice(conditionStart,conditionEnd);
-  vm.runInContext(helpers + script.slice(start, end) + "\nglobalThis.flatDamage = flatDamage;", context);
+  vm.runInContext(helpers + conditionalHelpers + script.slice(start, end) + "\nglobalThis.flatDamage = flatDamage;", context);
   return context.flatDamage;
 }
 const flatDamage = loadFlatDamage();
