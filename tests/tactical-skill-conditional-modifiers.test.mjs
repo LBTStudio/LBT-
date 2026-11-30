@@ -21,24 +21,26 @@ function sourceBetween(startMarker, endMarker) {
 
 function loadHelpers() {
   const controls = Object.fromEntries(
-    ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "targetConditionFilter", "resourceSupportPassiveNames", "condTrigger", "condOther", "condDeferred"]
+    ["includeConditional", "includePassive", "includeEffect", "condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "targetConditionFilter", "resourceSupportPassiveNames", "condTrigger", "condOther", "condDeferred", "critRate", "targetCount"]
       .map((id) => [id, { type: ["targetConditionFilter", "resourceSupportPassiveNames"].includes(id) ? "search" : "checkbox", checked: true, value: "" }])
   );
   controls.includePassive.checked = false;
   controls.includeEffect.checked = false;
   const context = { $: (id) => controls[id] ?? { checked: false, value: "", type: "text" }, EMBEDDED_DB: { support_passives: [] }, customSortColumn: "", customSortDirection: "desc" };
   vm.createContext(context);
+  vm.runInContext(sourceBetween("function evRoll", "function slotOf"), context);
   vm.runInContext(sourceBetween("function slotOf", "const CONDITION_FILTER_IDS"), context);
   vm.runInContext(sourceBetween("const CONDITION_FILTER_IDS=", "function formatModifierReason"), context);
   vm.runInContext(sourceBetween("function formatModifierReason", "function passiveBonus"), context);
   vm.runInContext(sourceBetween("function passiveBonus", "function deferredSkillBonus"), context);
   vm.runInContext(sourceBetween("function targetConditionMatches", "function selectedValue"), context);
   vm.runInContext(sourceBetween("function filterKey()", "function filteredRecords"), context);
+  vm.runInContext(sourceBetween("function dieMetric(", "function render()"), context);
   vm.runInContext(sourceBetween("function deferredSkillBonus", "function normalizeDbPersona"), context);
   vm.runInContext(sourceBetween("function affiliationFromName", "function addAppendix"), context);
   vm.runInContext(sourceBetween("function normalizeDbPersona", "function addPersona"), context);
   vm.runInContext(`
-    globalThis.api = { kindMods, candidateValue, uniqueEffectText, formatModifierReason, conditionClasses, targetConditionDetails, targetConditionMatches, resourceScalingDetails, affiliationFromName, normalizeDbPersona, normalizeSkillRecord, normalizeSkillSet, derivedSkillMatches, slotOf, resourceSupplyFor, passiveBonus, skillBonus, deferredSkillBonus, filterKey, conditionalPerDie, conditionalBonus };
+    globalThis.api = { evRoll, kindMods, candidateValue, uniqueEffectText, formatModifierReason, conditionClasses, targetConditionDetails, targetConditionMatches, resourceScalingDetails, affiliationFromName, normalizeDbPersona, normalizeSkillRecord, normalizeSkillSet, derivedSkillMatches, slotOf, resourceSupplyFor, passiveBonus, skillBonus, deferredSkillBonus, filterKey, conditionalPerDie, conditionalBonus, conditionModifierEnabled, flatDamage, selectedFlatDamage, matchPowerPerDie, matchOnlyDicePerDie, dieMetric, dieDamage, damageValue };
   `, context);
   return { api: context.api, controls, context };
 }
@@ -2036,37 +2038,82 @@ test("実データの火力集中にある捨てたスキルのランク比例�
 });
 
 
-test("DEBUG ジェフタ戦術4の実データ補正内訳", () => {
-  const { api } = loadHelpers();
-  const open = '<script id="appendix-data" type="application/json">';
-  const start = html.indexOf(open);
-  assert.notEqual(start, -1);
-  const body = start + open.length;
+test("終止符事務所ジェフタ「高速粉砕」のマッチEVとダメージEVを分離する", () => {
+  const { api, controls } = loadHelpers();
+  const marker = '<script id="appendix-data" type="application/json">';
+  const start = html.indexOf(marker);
+  assert.notEqual(start, -1, "別冊データが埋め込まれている");
+  const body = start + marker.length;
   const end = html.indexOf("</script>", body);
+  assert.notEqual(end, -1, "別冊データのJSONが閉じている");
   const appendix = JSON.parse(html.slice(body, end));
   const persona = appendix.find(item => item.name === "終止符事務所フィクサー ジェフタ");
-  assert.ok(persona);
-  const summarize = skill => {
-    const pass = api.passiveBonus(persona, skill);
-    const effect = api.skillBonus(skill, persona);
-    const explain = x => ({
-      label:x.label,value:x.value,source:x.source,context:x.context,conditional:x.conditional,
-      unresolved:x.unresolved,afterResolution:x.afterResolution,categories:x.conditionCategories,
-      target:x.targetConditions,resourceScaling:x.resourceScaling,resourceName:x.resourceName,
-      resourceSupply:x.resourceSupply
-    });
-    const row = {dieRows:skill.dice.map(()=>({base:15})),passCandidates:pass.candidates,effectCandidates:effect.candidates};
-    return {
-      name:skill.name,rank:skill.rank,roll:skill.dice.map(d=>d.roll),
-      passBonus:pass.bonus,skillBonus:effect.bonus,
-      passCandidates:pass.candidates.map(explain),effectCandidates:effect.candidates.map(explain),
-      allConditional:api.conditionalBonus(row,"all","both"),
-      totalWithAll:15+pass.bonus+effect.bonus+api.conditionalBonus(row,"all","both")
-    };
+  assert.ok(persona, "ジェフタ本人の別冊データが存在する");
+  const skill = persona.skills.find(item => item.rank === "スキル4-2" && item.name === "高速粉砕");
+  assert.ok(skill, "S4-2「高速粉砕」が存在する");
+  assert.deepEqual(skill.dice.map(die => die.roll), ["30-1d15"]);
+  assert.equal(api.evRoll(skill.dice[0].roll), 22, "30-1d15の基礎期待値は22");
+
+  const pass = api.passiveBonus(persona, skill);
+  const effect = api.skillBonus(skill, persona);
+  assert.equal(effect.bonus, 0, "呼吸3ごとのダメージ量+1はスキル威力に加算しない");
+  assert.equal(pass.bonus, 0, "条件付きパッシブ威力を無条件の値へ加算しない");
+
+  const power = pass.candidates.filter(item => ["スキル威力", "威力増加"].includes(item.label));
+  const targetPower = power.find(item => item.source === "スキル威力+2");
+  const passivePower = power.find(item => item.source === "貫通威力増加3");
+  assert.ok(targetPower, "対象が束縛状態ならスキル威力+2を検出する");
+  assert.equal(targetPower.value, 2);
+  assert.ok(targetPower.targetConditions.some(item => item.kind === "targetStatus" && item.value === "束縛状態"));
+  assert.ok(passivePower, "傲慢x4保有パッシブの貫通威力+3を検出する");
+  assert.equal(passivePower.value, 3);
+  assert.ok(passivePower.conditionCategories.includes("resource"));
+  assert.ok([...pass.candidates, ...effect.candidates].every(item => !/ダメージ量|クリティカルダメージ/.test(String(item.label || "") + String(item.source || ""))),
+    "ダメージ量・クリティカルの数値はマッチ威力候補へ混入しない");
+
+  const row = {
+    persona,
+    skill,
+    dieRows: skill.dice.map((die, index) => ({
+      roll: die.roll,
+      base: api.evRoll(die.roll),
+      passive: pass.perDie[index] || 0,
+      effect: effect.perDie[index] || 0
+    })),
+    passCandidates: pass.candidates,
+    effectCandidates: effect.candidates
   };
-  console.log("[JEFTA-MATCH-AUDIT]",JSON.stringify({
-    persona:persona.name,passives:persona.passives,skills:persona.skills.filter(s=>String(s.rank).startsWith("スキル4")).map(summarize)
-  }));
+
+  controls.includePassive.checked = true;
+  controls.includeEffect.checked = true;
+  controls.includeConditional.checked = true;
+  for (const id of ["condStatus", "condResource", "condStats", "condTeam", "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation", "condTrigger", "condOther", "condDeferred"]) {
+    controls[id].checked = true;
+  }
+  assert.equal(api.conditionalBonus(row, "selected", "both"), 5, "マッチ側へ入るのは束縛時+2と貫通威力+3だけ");
+  const matchMetric = api.dieMetric(row, 0);
+  assert.equal(matchMetric.base, 22);
+  assert.equal(matchMetric.selected, 27, "条件成立時のマッチ用ダイス期待値は22+2+3=27");
+  assert.equal(api.matchPowerPerDie(row, 0), 0, "マッチ威力の候補自体は別に加算されていない");
+  assert.equal(api.matchOnlyDicePerDie(row, 0), 0);
+
+  const damage = api.flatDamage(row);
+  assert.deepEqual(Array.from(damage.flatDice), [0], "呼吸3ごとのダメージ量+1（最大10）は資源未評価のため除外");
+  assert.deepEqual(Array.from(damage.critDice), [0], "条件付きクリティカルは通常ダメージへ合算しない");
+  assert.deepEqual(Array.from(damage.critCandidates.map(item => item.value).sort((a, b) => a - b)), [3, 5, 10],
+    "単一ダイスパッシブ+3、対象の束縛数による最大+5、特殊弾丸消費時+10を別候補として保持する");
+  assert.ok(damage.critCandidates.every(item => item.conditional), "クリティカル補正はすべて条件付きのまま保持する");
+  const bindCrit = damage.critCandidates.find(item => item.value === 5);
+  assert.ok(bindCrit.targetConditions.some(item => item.kind === "targetStatus" && item.value === "束縛"));
+  const passiveCrit = damage.critCandidates.find(item => item.value === 3);
+  assert.match(passiveCrit.context, /傲慢x4\s*保有/, "単一ダイス+3のパッシブ条件を落とさない");
+  const specialAmmoCrit = damage.critCandidates.find(item => item.value === 10);
+  assert.match(specialAmmoCrit.context, /特殊弾丸-ロジックアトリエを消費/, "特殊弾丸を消費した場合だけ+10");
+
+  controls.critRate.value = "0";
+  assert.equal(api.damageValue(row), 27, "クリティカル率0%では基礎ダメージ22と適用済み威力補正+5だけ");
+  controls.critRate.value = "100";
+  assert.equal(api.damageValue(row), 47, "クリティカル率100%では基礎22+威力5+クリティカル(基本2+条件候補18)");
 });
 
 test("実データのアニス「決死の境界線」のダイス威力+45は条件付き候補として保持される", () => {
