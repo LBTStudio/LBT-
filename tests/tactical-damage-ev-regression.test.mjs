@@ -90,8 +90,11 @@ test("newline-split クリティカル keyword is still detected", () => {
 
 test("formula-based critical damage with an explicit cap is counted in crit only", () => {
   const formula = flatDamage(record(["クリティカルダメージ量+（自分の呼吸+対象の火傷）（最大6）"]));
-  assert.deepEqual(arr(formula.critDice), [6]);
+  assert.deepEqual(arr(formula.critDice), [0], "a formula involving breath and target burn is not an unconditional critical bonus");
   assert.deepEqual(arr(formula.flatDice), [0]);
+  assert.equal(formula.critCandidates.length, 1);
+  assert.equal(formula.critCandidates[0].value, 6);
+  assert.ok(formula.critCandidates[0].conditionCategories.includes("resource"));
   const scaling = flatDamage(record(["クリティカルダメージ量が対象の火傷の数だけ増加（最大10）"]));
   assert.deepEqual(arr(scaling.critDice), [0], "target-state critical damage is not unconditional");
   assert.equal(scaling.critCandidates.length, 1);
