@@ -82,7 +82,7 @@ test("conditional skill replacement damage stays in damage data, not match EV", 
   const r = find(ctx.api, "ワザリングハイツ・ワイルドハント", "レクイエム");
   assert.ok(r?.conditionalSkill);
   assert.equal(r.conditionalSkill.name, "死ぬまで走れ、デュラハンよ");
-  assert.equal(r.conditionalSkill.damageEV, 60, "the replacement's damage EV remains available as damage data");
+  assert.equal(r.conditionalSkill.damageEV, 80, "the source-backed replacement's damage EV remains available as damage data");
   // Even at 100% critical success, the replacement damage must not alter match-die values.
   element("critRate").value = "100";
   const per = Array.from(r.dieRows, (_, i) => ctx.api.dieMetric(r, i).all);
