@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import test from "node:test";
+import { expandEmbeddedJson } from "../tools/embedded-json.mjs";
 
 const html = readFileSync(new URL("../exports/リンバスTRPG_戦術スキル期待値ランキング.html", import.meta.url), "utf8");
 const mainMatch = html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/);
@@ -12,7 +13,7 @@ function embeddedJson(id) {
   const re = new RegExp('<script id="' + id + '" type="application/json">([\\s\\S]*?)</script>');
   const match = html.match(re);
   assert.ok(match, "embedded JSON exists: " + id);
-  return JSON.parse(match[1]);
+  return expandEmbeddedJson(JSON.parse(match[1]));
 }
 
 function parseHelpers() {
