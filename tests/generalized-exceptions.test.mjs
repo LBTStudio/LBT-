@@ -147,6 +147,8 @@ test("Jefta's single-die damage modifiers stay out of match EV and respect their
 
   api.element("includePassive").checked = true;
   api.element("includeEffect").checked = true;
+  api.element("includePassive").checked = true;
+  api.element("includeEffect").checked = true;
   api.element("includeConditional").checked = true;
   api.element("critRate").value = "0";
   assert.equal(api.damageValue(jefta), 29, "selected conditional skill-power bonuses may apply, but target critical damage only matters on a critical");
