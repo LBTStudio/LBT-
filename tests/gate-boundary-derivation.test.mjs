@@ -42,6 +42,8 @@ test("experimental raw-context boundary audit reports incomplete coverage withou
   assert.ok(summary.matchedByContextForm.helperWholePrefix + summary.matchedByContextForm.helperClausePrefix > 0,
     "the audit must reconstruct helper-generated prefix contexts as well as local contexts");
   assert.equal(report.structuralSamples.length, summary.structuralTransitions);
+  assert.ok(report.structuralSamples.every(x => x.kind === "damage-only-replacement" && Number.isFinite(x.damageEV)),
+    "replacement damage is recorded separately and cannot be mistaken for a match-power modifier");
   assert.equal(report.manualRuleSamples.length, summary.manualRuleCandidates);
   assert.ok(report.manualRuleSamples.every(x => x.candidateOrigin === "リファレンス141-147 (一般規則)" && x.sourceHits.some(hit => hit.startsWith("normalized:skill:") || hit.startsWith("raw-json:skill:"))),
     "manual general-rule candidates must be separated only when their exact skill source phrase is present");
