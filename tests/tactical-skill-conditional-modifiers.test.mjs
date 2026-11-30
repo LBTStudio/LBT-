@@ -2068,6 +2068,7 @@ test("終止符事務所ジェフタ「高速粉砕」のマッチEVとダメー
   assert.ok(passivePower, "傲慢x4保有パッシブの貫通威力+3を検出する");
   assert.equal(passivePower.value, 3);
   assert.ok(passivePower.conditionCategories.includes("resource"));
+  assert.ok(passivePower.conditionCategories.includes("trigger"), "舞台開始時の+3は初回ラウンド条件として分類する");
   assert.ok([...pass.candidates, ...effect.candidates].every(item => !/ダメージ量|クリティカルダメージ/.test(String(item.label || "") + String(item.source || ""))),
     "ダメージ量・クリティカルの数値はマッチ威力候補へ混入しない");
 
