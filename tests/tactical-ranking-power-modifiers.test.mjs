@@ -226,7 +226,7 @@ test("conditional filters change selected EV, and breakdown columns do not doubl
 
   element("includeConditional").checked = true;
   assert.equal(tool.selectedValue(row), 10, "平均マッチEVへ呼吸の閾値補正を1/2だけ加算する");
-  assert.equal(tool.conditionalBonus(row), 1, "conditional match bonus is averaged over both dice");
+  assert.equal(tool.conditionalBonus(row), 2, "diagnostic conditionalBonus retains the per-row total while selectedValue shows the average");
   const breathThreshold=row.effectCandidates.find(item=>item.resourceName==="呼吸");
   assert.ok(breathThreshold,"呼吸の閾値補正は候補として残る");
   assert.equal(breathThreshold.value,null);
