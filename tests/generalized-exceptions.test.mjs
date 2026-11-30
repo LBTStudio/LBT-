@@ -186,6 +186,23 @@ test("wrapped critical-damage clauses keep their resource and target conditions"
   assert.ok(fd.critCandidates.every(x => api.conditionModifierEnabled(x)), "restoring the target-status filter allows both reviewed candidates");
 });
 
+test("appendix passive critical damage preserves its previous activation gate", () => {
+  const seris = find("黒獣-巳 セリス", "抉り取る");
+  assert.ok(seris, "the appendix Persona and skill exist");
+  const fd = api.flatDamage(seris);
+  assert.deepEqual(Array.from(fd.critDice), [0, 0], "both critical bonuses depend on conditions");
+  const sumGate = fd.critCandidates.find(x => x.value === 2);
+  const passiveGate = fd.critCandidates.find(x => x.value === 5);
+  assert.ok(sumGate, "呼吸＋対象の破裂10以上の critical +2 is retained");
+  assert.ok(sumGate.conditionCategories.includes("resource"));
+  assert.ok(sumGate.targetConditions.some(x => x.value === "破裂の合計"));
+  assert.ok(passiveGate, "the passive's target-poison critical +5 is retained");
+  assert.ok(passiveGate.origin === "passive");
+  assert.ok(passiveGate.conditionCategories.includes("resource"));
+  assert.ok(passiveGate.targetConditions.some(x => x.value === "呪殺【毒】"));
+  assert.match(passiveGate.context, /暴食x3 保有/, "the activation requirement on the preceding line remains attached");
+});
+
 test("conditions phrased with 〜との / 対象と are not treated as recipient changes", () => {
   const r = find("カジノ警備員 トウテツ", "もしかして…");
   assert.ok(candidates(r).some(x => x.source === "マッチ威力+2" && x.value === 2));
