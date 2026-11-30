@@ -1389,10 +1389,12 @@ function flatDamage(r){
    const clauseAt=index=>{
     let start=source.lastIndexOf("。",index)+1;
     const before=source.slice(start,index);
-    for(const marker of before.matchAll(timingBoundary))start+=marker.index+marker[0].length;
+    let lastMarker=null;
+    for(const marker of before.matchAll(timingBoundary))lastMarker=marker;
+    if(lastMarker)start+=lastMarker.index+lastMarker[0].length;
     let end=source.indexOf("。",index);
     if(end<0)end=source.length;
-    const after=source.slice(index+1,end),next=after.match(timingBoundary);
+    const after=source.slice(index+1,end),next=after.match(new RegExp(timingBoundary.source));
     if(next)end=Math.min(end,index+1+next.index);
     return source.slice(start,end);
    };
