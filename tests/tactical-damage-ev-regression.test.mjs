@@ -124,9 +124,9 @@ test("OCR line wrapping preserves target gates and cumulative bullet scaling for
   const cumulative = record(["", ""], "", {
     passives: [
       "人生賛歌",
-      "傲慢x3 保有",
-      "舞台開始時、呼吸が10以上の時、クリティカル判定が呼吸x5から呼吸x10になる。合計消費弾丸6につきクリ",
-      "ティカルダメージ量+1（最大3）"
+      "なし",
+      "舞台開始時、呼吸が10以上の時、クリティカル判定が呼吸x5から呼吸x10になる。合計消費弾丸10ごと",
+      "にクリティカルダメージ量+1（最大3）"
     ].join("\n")
   });
   const cumulativeResult = flatDamage(cumulative);
