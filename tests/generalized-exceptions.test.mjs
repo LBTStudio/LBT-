@@ -165,10 +165,9 @@ test("conditional gate audit finds no unexplained enable/disable mismatch", () =
   const root = new URL("..", import.meta.url);
   const out = execFileSync(process.execPath, ["tools/conditional-gate-independent-audit.mjs"], { cwd: root, encoding: "utf8" });
   const r = JSON.parse(out);
-  // Four candidates formerly inherited an unrelated condition across a new timing boundary.
-  // One additional RYU deep-tears candidate is excluded because this ranking does not evaluate resource consumption.
-  // The source-scoped parser now checks 2,252 in-scope conditional candidates with zero gate mismatch.
-  assert.equal(r.checked, 2252);
+  // The 24 skill-replacement damage entries are stored in conditionalSkill metadata,
+  // outside the match candidate arrays. The match-side gate therefore checks 2,228 candidates.
+  assert.equal(r.checked, 2228);
   assert.ok(r.reviewedExclusive > 0, "manually reviewed exclusive branches are separately grounded against their original phrases");
   assert.equal(r.mismatch, 0, JSON.stringify(r.samples));
 });
