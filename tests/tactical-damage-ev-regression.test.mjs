@@ -130,6 +130,17 @@ test("ダメージ量+Nを付与 (ally / next-round grant) is excluded", () => {
   assert.deepEqual(arr(flatDamage(record(["対象の出血4ごとにダメージ量+2"])).flatDice), [2], "own damage bonus must still be counted");
 });
 
+test("conditional last-die critical damage stays gated and scoped to the last die", () => {
+  const conditional = flatDamage(record(["", ""], "戦闘開始時：指令の加護が6以上なら、このスキルの全ダイスが破壊不能ダイスに変更され、最後のダイスのクリティカルダメージ量+8"));
+  assert.deepEqual(arr(conditional.critDice), [0, 0], "a gated last-die +8 must not be copied into unconditional critical damage");
+  assert.equal(conditional.critCandidates.length, 1);
+  assert.equal(conditional.critCandidates[0].value, 8);
+  assert.deepEqual(arr(conditional.critCandidates[0].targets), [1], "the conditional candidate affects only the final die");
+
+  const unconditional = flatDamage(record(["", ""], "最後のダイスのクリティカルダメージ量+4"));
+  assert.deepEqual(arr(unconditional.critDice), [0, 4], "an unconditional last-die bonus still moves to the final die");
+});
+
 test("die-specific ダメージ量+N is scoped per die", () => {
   assert.deepEqual(arr(flatDamage(record(["最初のダイスのダメージ量+3", "最後のダイスのダメージ量+7"])).flatDice), [3, 7]);
 });
