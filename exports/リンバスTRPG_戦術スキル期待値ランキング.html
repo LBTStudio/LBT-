@@ -326,7 +326,7 @@ function targetConditionDetails(context){
 }
 function resourceScalingDetails(context){
  const s=String(context||"");
- const re=/(?:(?:自分|自身|本人)の)?(デリバリーキャリア-アレクセイ|デリバリーキャリア-アラキ|中指-怨恨|中指式強化刺青|月下青刀|赤糸の棺|探求した知識|血に染まった手|自我の欠片|時間貸与|狂信|呼吸|充電|電圧|弾丸|釘|棺|煙|血餐|血闘|高揚|酔い|点穴|振動|火傷|出血|沈潜|破裂|麻痺|毒)\s*(\d+)\s*ごとに/g;
+ const re=/(?:(?:自分|自身|本人)の)?(デリバリーキャリア-アレクセイ|デリバリーキャリア-アラキ|中指-怨恨|中指式強化刺青|月下青刀|赤糸の棺|探求した知識|血に染まった手|自我の欠片|時間貸与|狂信|呼吸|充電|電圧|弾丸|釘|棺|煙|血餐|血闘|高揚|酔い|点穴|振動|火傷|出血|沈潜|破裂|麻痺|毒)\s*(\d+)\s*(?:ごとに|につき)/g;
  const common=/^(?:呼吸|充電|電圧|狂信|弾丸|釘|煙|棺|振動|火傷|出血|沈潜|破裂|麻痺|毒|血餐|血に染まった手)$/;
  for(const match of s.matchAll(re)){
   const before=s.slice(Math.max(0,match.index-18),match.index);
@@ -1317,7 +1317,8 @@ function flatDamage(r){
    return norm(raw).split(/[。\n]/).filter(clause=>/クリティカルダメージ/.test(clause)&&/ダイスが1つしかないスキル/.test(clause)).map(clause=>gate?gate+"、"+clause:clause);
   });
   const other=[norm(r.persona?.passive_effect),...buffs.filter(b=>b.name!=="武器").map(b=>norm(scopeSlotText(b.desc,r.skill)))];
-  const passiveCritClauses=String(r.persona?.passives||"").split(/\r?\n/).flatMap((line,index,lines)=>{
+  const passiveCriticalText=String(r.persona?.passives||"").replace(/(クリティカ)\s*\n\s*(ルダメージ)/g,"$1$2").replace(/(クリ)\s*\n\s*(ティカルダメージ)/g,"$1$2");
+  const passiveCritClauses=passiveCriticalText.split(/\r?\n/).flatMap((line,index,lines)=>{
    if(!/クリティカルダメージ/.test(line)||/ダイスが1つしかないスキル/.test(line))return [];
    let clause=line;
    for(let next=index+1;next<Math.min(lines.length,index+4);next++){
