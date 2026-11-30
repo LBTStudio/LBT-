@@ -249,7 +249,12 @@ test("Jefta 高速粉砕 keeps match EV separate from damage and gates passive c
   set("includeEffect", true);
   rate(100);
   assert.equal(api.selectedValue(r), 22, "the die's +10 critical damage must not enter match EV");
-  assert.equal(api.damageValue(r), 34, "the skill effect contributes +10 critical damage, plus the universal +2");
+  assert.equal(api.damageValue(r), 24, "special-bullet critical +10 remains resource-gated until its condition is enabled");
+  set("includeConditional", true);
+  set("condResource", true);
+  set("condTrigger", true);
+  set("condTargetStatus", false);
+  assert.equal(api.damageValue(r), 34, "the resource filter enables the skill's special-bullet +10 on the damage side only");
 
   set("includeEffect", false);
   set("includePassive", true);
@@ -278,8 +283,9 @@ test("Jefta 高速粉砕 keeps match EV separate from damage and gates passive c
   assert.equal(api.selectedValue(r), 29, "match EV contains only the +2 target skill power, +3 passive Pierce Power and +2 deferred Pierce Power");
   assert.equal(api.damageValue(r), 49, "damage EV separately adds +10 special-bullet crit, +3 gated passive crit, +5 target-bound crit and the universal +2");
   const raw = api.flatDamage(r);
-  assert.deepEqual(Array.from(raw.critDice), [10], "the gated passive +3 is not stored as unconditional critical damage");
-  assert.ok(raw.critCandidates.some(x => x.value === 3 && x.origin === "passive" && x.conditionCategories.includes("resource")), "the passive +3 is preserved as a resource-gated candidate");
+  assert.deepEqual(Array.from(raw.critDice), [0], "all three critical bonuses have explicit conditions and are not baked into unconditional critical damage");
+  assert.ok(raw.critCandidates.some(x => x.value === 3 && x.origin === "passive" && x.conditionCategories.includes("resource") && /傲慢x4\\s*保有/.test(x.context)), "the passive +3 retains its 傲慢x4 resource gate");
   assert.ok(raw.critCandidates.some(x => x.value === 5 && x.origin === "effect" && x.targetConditions.some(y => y.value === "束縛")), "the target-bound +5 remains an effect-side candidate");
+  assert.ok(raw.critCandidates.some(x => x.value === 10 && x.origin === "effect" && x.conditionCategories.includes("resource")), "the special-bullet +10 remains a resource-conditioned skill effect");
   assert.ok(!candidates(r).some(x => /ダメージ量|クリティカルダメージ/.test(String(x.label || "") + String(x.source || ""))), "damage-only sources never enter the match modifier candidate arrays");
 });
