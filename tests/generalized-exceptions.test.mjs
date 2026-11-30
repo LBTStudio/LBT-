@@ -50,7 +50,7 @@ test("reviewed dice whitelist is scoped and does not inflate every skill", () =>
 test("replacement-before clause is excluded by shared scaling pattern", () => {
   const r = api.records.find(x => x.persona.name === "蜘蛛の巣 親指の親方" && x.skill.name === "失せろ！");
   assert.ok(r);
-  assert.deepEqual(Array.from(api.flatDamage(r).flatDice), [10, 10]);
+  assert.deepEqual(Array.from(api.flatDamage(r).flatDice), [8, 8], "the unique-buff 呼吸5ごと damage scaler is excluded because resource quantities are not evaluated");
 });
 
 test("cross-skill deferred bonuses are collected by the source attribute", () => {
