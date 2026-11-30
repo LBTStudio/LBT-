@@ -163,6 +163,29 @@ test("Jefta's single-die damage modifiers stay out of match EV and respect their
   assert.ok(api.damageBreakdown(reset).some(x => x.includes("条件成立時に使用するスキル「高速粉砕」ダメージEV")), "replacement damage remains visible in the damage breakdown");
 });
 
+test("wrapped critical-damage clauses keep their resource and target conditions", () => {
+  const seris = find("黒獣-巳 セリス", "抉り取る");
+  assert.ok(seris, "the source-backed Seris skill exists");
+  const fd = api.flatDamage(seris);
+  assert.deepEqual(Array.from(fd.critDice), [0, 0], "the sum-of-breath-and-rupture +2 is not unconditional");
+  assert.ok(fd.critCandidates.some(x =>
+    x.value === 2 &&
+    x.conditionCategories.includes("resource") &&
+    x.targetConditions.some(y => y.value === "破裂の合計")
+  ), "the line-wrapped self-resource + target-state +2 remains conditional");
+  assert.ok(fd.critCandidates.some(x =>
+    x.value === 5 &&
+    x.conditionCategories.includes("resource") &&
+    x.targetConditions.some(y => y.value === "呪殺【毒】")
+  ), "the passive's 暴食x3 gate and target poison condition remain attached to the capped +5");
+
+  api.element("includeConditional").checked = true;
+  api.element("condTargetStatus").checked = false;
+  assert.ok(fd.critCandidates.every(x => !api.conditionModifierEnabled(x)), "disabling target-status conditions prevents either critical bonus from applying");
+  api.element("condTargetStatus").checked = true;
+  assert.ok(fd.critCandidates.every(x => api.conditionModifierEnabled(x)), "restoring the target-status filter allows both reviewed candidates");
+});
+
 test("conditions phrased with 〜との / 対象と are not treated as recipient changes", () => {
   const r = find("カジノ警備員 トウテツ", "もしかして…");
   assert.ok(candidates(r).some(x => x.source === "マッチ威力+2" && x.value === 2));
