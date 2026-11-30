@@ -216,9 +216,13 @@ test("チュートリアルのスマホ撮影は数pxの端スクロールだけ
   assert.match(capture, /scrollport\.scrollTop = 0/);
 });
 
-test("画面・サブ画面の切替時は中央スクロールを先頭へ戻し、同一画面の編集では保持する", () => {
-  assert.match(app, /const mainScrollRouteKey = \[[\s\S]*?current,[\s\S]*?libraryTab[\s\S]*?shopView[\s\S]*?settingsView[\s\S]*?basicFormatTab/);
+test("ビルド内のパラメータタブ切替ではスクロールを保持し、別画面では先頭へ戻す", () => {
+  assert.match(app, /const isBuildWorkspace = \["baseinfo", "persona", "skill", "passive", "enh", "support", "ego", "spirit", "items-build"\]/);
+  assert.match(app, /const mainScrollRouteKey = \[[\s\S]*?isBuildWorkspace \? "build" : current,[\s\S]*?libraryTab[\s\S]*?shopView[\s\S]*?settingsView/);
+  assert.doesNotMatch(app.match(/const mainScrollRouteKey = \[[\s\S]*?\]\.join\("::"\);/)?.[0] || "", /basicFormatTab/);
   assert.match(app, /React\.useLayoutEffect\(\(\) => \{[\s\S]*?previousMainScrollRouteKeyRef\.current = mainScrollRouteKey[\s\S]*?main\.scrollTop = 0/);
+  assert.match(captureAudit, /build-section-scroll-preserved/);
+  assert.match(captureAudit, /build-params-scroll-preserved/);
   assert.match(captureAudit, /section-navigation-scroll-reset/);
   assert.match(captureAudit, /ホームのスクロール位置が残っています/);
 });

@@ -1469,7 +1469,7 @@ const HomeLauncher = ({
     {
       id: "formulas", title: "カスタム代入式", description: "ビルド → 基本 → 代入式で人格ごとの式を編集",
       terms: "カスタム代入式 代入式 計算式 独自計算式 変数",
-      run: () => navigate("baseinfo", { basicFormatTab: "formulas" })
+      run: () => navigate("baseinfo", { basicFormatTab: "formulas", focusBasicFormulaPanel: true })
     },
     {
       id: "settings", title: "詳細設定・組込式", description: "組込式・自動補正・追加出力を調整",
@@ -1981,16 +1981,16 @@ const App = () => {
     return () => document.removeEventListener("focusin", onFocusIn, true);
   }, []);
   const current = state.ui.currentSection || "home";
-  /* 画面本体は同じ scroll container を使うため、currentSection だけ変えても
-     scrollTop が残り、次画面の見出しが画面外へ飛ぶ。実際の画面/サブ画面が
-     切り替わった時だけ先頭へ戻し、検索や入力など同一画面内の更新では保持する。 */
+  const isBuildWorkspace = ["baseinfo", "persona", "skill", "passive", "enh", "support", "ego", "spirit", "items-build"].includes(current);
+  /* ビルドの9タブは同じ作業面を切り替えるだけなので、編集中のスクロール位置を維持する。
+     ST／ラベル／代入式も同じ基本画面内のタブであり、切替時に先頭へ戻さない。
+     ビルド外の画面・サブ画面へ移動したときだけ、共有スクロール領域を先頭へ戻す。 */
   const mainScrollRouteKey = [
-    current,
+    isBuildWorkspace ? "build" : current,
     state.ui.libraryTab || "",
     state.ui.shopView || "",
     state.ui.shopTab || "",
-    state.ui.settingsView || "",
-    state.ui.basicFormatTab || ""
+    state.ui.settingsView || ""
   ].join("::");
   const previousMainScrollRouteKeyRef = React.useRef(mainScrollRouteKey);
   React.useLayoutEffect(() => {
@@ -2003,7 +2003,6 @@ const App = () => {
     main.scrollTop = 0;
     main.style.scrollBehavior = previousBehavior;
   }, [mainScrollRouteKey]);
-  const isBuildWorkspace = ["baseinfo", "persona", "skill", "passive", "enh", "support", "ego", "spirit", "items-build"].includes(current);
   const sec = SECTIONS.find((s) => s.id === current) || SECTIONS[0];
   const renderSection = () => {
     switch (current) {

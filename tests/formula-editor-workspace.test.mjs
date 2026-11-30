@@ -34,8 +34,9 @@ test("custom formulas live in Build → Basic while Settings keeps only built-in
   assert.match(harness, /build-params-tab-formulas/);
   assert.match(harness, /\.build-formula-panel/);
   assert.match(app, /id: "formulas", title: "カスタム代入式"/);
-  assert.match(app, /basicFormatTab: "formulas"/);
-  assert.match(persona, /basicFormatTab !== "formulas"[\s\S]*?panel\.scrollIntoView/);
+  assert.match(app, /basicFormatTab: "formulas", focusBasicFormulaPanel: true/);
+  assert.match(sections, /focusBasicFormulaPanel: true/);
+  assert.match(persona, /focusBasicFormulaPanel !== true[\s\S]*?panel\.scrollIntoView[\s\S]*?focusBasicFormulaPanel: false/);
   assert.match(sections, /const canEdit = Boolean\(state\.personaSrc && state\.personaMode != null && state\.personaNo != null\)/);
   assert.match(sections, /disabled: !canEdit/);
   assert.match(settings, /setF\("builtinFormulasOverride", \{\}\)/);

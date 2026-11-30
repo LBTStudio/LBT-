@@ -8087,7 +8087,25 @@ const BuildParamsPanel = ({ state, dispatch }) => {
   const h = React.createElement;
   const buildParamTabIds = ["statuses", "labels", "formulas"];
   const activeBuildParamsTab = buildParamTabIds.includes(state.ui?.basicFormatTab) ? state.ui.basicFormatTab : "statuses";
-  const setActiveBuildParamsTab = (tab) => dispatch({ type: "SET_UI", ui: { basicFormatTab: tab } });
+  const setActiveBuildParamsTab = (tab) => {
+    if (tab === activeBuildParamsTab) return;
+    const main = typeof document !== "undefined" ? document.getElementById("main-content") : null;
+    const previousScrollTop = main?.scrollTop;
+    dispatch({ type: "SET_UI", ui: { basicFormatTab: tab } });
+    if (!main || !Number.isFinite(previousScrollTop) || typeof requestAnimationFrame !== "function") return;
+    /* 非表示パネルの高さが切り替わった後、ブラウザーの自動スクロール補正が落ち着いてから
+       操作開始時の位置を戻す。ショートカットからの初回フォーカス移動は対象外。 */
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!main.isConnected) return;
+      const maxScroll = Math.max(0, main.scrollHeight - main.clientHeight);
+      const nextScrollTop = Math.min(previousScrollTop, maxScroll);
+      if (Math.abs(main.scrollTop - nextScrollTop) <= 1) return;
+      const previousBehavior = main.style.scrollBehavior;
+      main.style.scrollBehavior = "auto";
+      main.scrollTop = nextScrollTop;
+      main.style.scrollBehavior = previousBehavior;
+    }));
+  };
   const setF = (field, value) => dispatch({ type: "SET_FIELD", field, value });
   const addCs = (place = "status") => setF("customStatuses", [...(state.customStatuses || []), { id: `cs-${Date.now()}`, label: "", initial: 0, max: 99, place }]);
   const patchCs = (id, patch) => setF("customStatuses", (state.customStatuses || []).map((c) => c.id === id ? { ...c, ...patch } : c));
@@ -8419,7 +8437,7 @@ h("details", { className: "settings-major", "data-settings-category": "share" },
           h("div", { className: "settings-major-body stack-2" },
             h("p", { className: "settings-section-note" }, "カスタム代入式は「ビルド → 基本 → 代入式」で人格ごとに編集します。標準の組込式や自動補正は、ここから調整できます。"),
             h("button", { type: "button", className: "btn btn-secondary", onClick: () => dispatch({ type: "SET_UI", ui: { settingsView: "formulas" } }) }, "組込式・出力補助を調整"),
-            h("button", { type: "button", className: "btn btn-secondary", onClick: () => dispatch({ type: "SET_UI", ui: { currentSection: "baseinfo", basicFormatTab: "formulas" } }) }, "カスタム代入式を編集")
+            h("button", { type: "button", className: "btn btn-secondary", onClick: () => dispatch({ type: "SET_UI", ui: { currentSection: "baseinfo", basicFormatTab: "formulas", focusBasicFormulaPanel: true } }) }, "カスタム代入式を編集")
           )
         ),
         h("details", { className: "settings-major", "data-settings-category": "accounts", open: true },

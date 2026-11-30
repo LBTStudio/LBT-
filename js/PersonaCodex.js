@@ -554,14 +554,19 @@ const BaseInfoPanel = ({ state, dispatch }) => {
 const BaseInfoWorkspace = ({ state, dispatch }) => {
   const h = React.createElement;
   const equipped = !!state.personaSrc;
-  /* クイック検索・設定のショートカット・基本タブ内の式タブ選択では、
-     下部にある編集パネルへ直接フォーカスを移して操作開始点を揃える。 */
+  /* クイック検索・詳細設定のショートカットから直接開いた場合だけ、
+     下部の編集パネルへ移動する。基本画面内でタブを手動切替したときは現在位置を保つ。 */
   React.useEffect(() => {
-    if (state.ui?.currentSection !== "baseinfo" || state.ui?.basicFormatTab !== "formulas") return;
+    if (state.ui?.currentSection !== "baseinfo"
+      || state.ui?.basicFormatTab !== "formulas"
+      || state.ui?.focusBasicFormulaPanel !== true) return;
     if (typeof document === "undefined") return;
     const panel = document.getElementById("build-params-panel-formulas");
-    if (panel && !panel.hidden) panel.scrollIntoView({ block: "start", behavior: "auto" });
-  }, [state.ui?.currentSection, state.ui?.basicFormatTab]);
+    if (panel && !panel.hidden) {
+      panel.scrollIntoView({ block: "start", behavior: "auto" });
+      dispatch({ type: "SET_UI", ui: { focusBasicFormulaPanel: false } });
+    }
+  }, [state.ui?.currentSection, state.ui?.basicFormatTab, state.ui?.focusBasicFormulaPanel, dispatch]);
   return h("div", { className: "baseinfo-workspace piece-workspace" },
     h("div", { className: "equipped-unified" }, h(BaseInfoPanel, { state, dispatch })),
     !equipped && h("p", { className: "ledger-note", style: { marginTop: "var(--s-2)" } },
