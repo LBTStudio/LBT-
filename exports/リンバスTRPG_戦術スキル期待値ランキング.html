@@ -1391,13 +1391,16 @@ function flatDamage(r){
   }
   const criticalTimingBoundary=/(?:舞台開始時|戦闘開始時|R開始時|R終了時|ターン終了時|使用前|使用時|使用後|攻撃前|攻撃後|攻撃時|的中時|敵討伐時|マッチ開始時|マッチ進行時|マッチ勝利時|マッチ敗北時|一方攻撃時|被攻撃時|相殺時|守備成功時|回避成功時|クリティカル成功時|クリティカル失敗時)[:：]/g;
   const normalizeCriticalText=raw=>String(raw||"")
-    .replace(/(クリティカ)\s*\n\s*(ルダメージ)/g,"$1$2")
-    .replace(/(クリ)\s*\n\s*(ティカルダメージ)/g,"$1$2")
-    .replace(/(クリティカル)\s*\n\s*(ダメージ)/g,"$1$2")
-    .replace(/(な)\s*\n\s*(らクリティカルダメージ)/g,"$1$2")
-    .replace(/(なら|ならば|であれば|の場合|の時)\s*\n\s*(?=クリティカルダメージ)/g,"$1")
-    .replace(/(クリティカルダメージ(?:量)?(?:増加)?)\s*\n\s*(?=[がをはにだけ+＋増加])/g,"$1")
-    .replace(/(最大)\s*\n\s*(\d+)/g,"$1$2");
+     // OCRの折返し改行は句点等で閉じていない限り同一文として復元する。
+     // 条件節と「クリティカルダメージ量+N」の間だけ改行が入るケースを落とさない。
+     .replace(/([^\n。！？])\n(?=[^\n])/g,"$1")
+     .replace(/(クリティカ)\s*\n\s*(ルダメージ)/g,"$1$2")
+     .replace(/(クリ)\s*\n\s*(ティカルダメージ)/g,"$1$2")
+     .replace(/(クリティカル)\s*\n\s*(ダメージ)/g,"$1$2")
+     .replace(/(な)\s*\n\s*(らクリティカルダメージ)/g,"$1$2")
+     .replace(/(なら|ならば|であれば|の場合|の時)\s*\n\s*(?=クリティカルダメージ)/g,"$1")
+     .replace(/(クリティカルダメージ(?:量)?(?:増加)?)\s*\n\s*(?=[がをはにだけ+＋増加])/g,"$1")
+     .replace(/(最大)\s*\n\s*(\d+)/g,"$1$2");
   const criticalClauseAt=(source,index)=>{
     let start=Math.max(source.lastIndexOf("。",index),source.lastIndexOf("\n",index))+1;
     const before=source.slice(start,index);
@@ -1725,6 +1728,6 @@ addAppendix();
  $("loadStatus").textContent="内蔵データを読み込みました。外部通信は行いません。";
  $("sourceStatus").textContent=`計${new Set(records.map(r=>r.persona.name)).size}人格 / ${records.length}スキル`;
 }
-</script>
+
 </body>
 </html>
