@@ -2092,6 +2092,12 @@ test("終止符事務所ジェフタ「高速粉砕」のマッチEVとダメー
     controls[id].checked = true;
   }
   assert.equal(api.conditionalBonus(row, "selected", "both"), 5, "マッチ側へ入るのは束縛時+2と貫通威力+3だけ");
+  controls.condTrigger.checked = false;
+  assert.equal(api.conditionalBonus(row, "selected", "both"), 2, "舞台開始時の貫通威力+3はtrigger filterを通さないと無効");
+  controls.condTrigger.checked = true;
+  controls.condResource.checked = false;
+  assert.equal(api.conditionalBonus(row, "selected", "both"), 2, "傲慢x4保有の貫通威力+3はresource filterも必要");
+  controls.condResource.checked = true;
   const matchMetric = api.dieMetric(row, 0);
   assert.equal(matchMetric.base, 22);
   assert.equal(matchMetric.selected, 27, "条件成立時のマッチ用ダイス期待値は22+2+3=27");
