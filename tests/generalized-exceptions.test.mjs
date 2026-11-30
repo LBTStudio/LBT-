@@ -27,7 +27,7 @@ function load() {
   };
   const ctx = { document };
   vm.createContext(ctx);
-  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,damageValue,deferredSkillBonus,conditionModifierEnabled,damageBreakdown,conditionalBonus,selectedValue,dieDamage};", ctx);
+  vm.runInContext(script + "\nglobalThis.api={records,flatDamage,selectedFlatDamage,damageValue,deferredSkillBonus,conditionModifierEnabled,damageBreakdown,conditionalBonus,selectedValue,dieDamage};", ctx);
   return Object.assign(ctx.api,{element});
 }
 
@@ -123,6 +123,21 @@ test("Jefta's single-die damage modifiers stay out of match EV and respect their
   assert.ok(fd.critCandidates.some(x => x.value === 5 && x.origin === "effect" && x.targetConditions.some(y => y.kind === "targetStatus" && y.value === "束縛")));
   assert.ok(fd.critCandidates.some(x => x.value === 3 && x.origin === "passive" && x.conditionCategories.includes("resource")));
   assert.ok(fd.critCandidates.some(x => x.value === 10 && x.origin === "effect" && x.conditionCategories.includes("resource")));
+
+  // A cached effect-only parse must not retain the Persona's +3 passive critical bonus,
+  // and the later passive-only parse must not retain the skill's special-ammo +10.
+  api.element("includePassive").checked = false;
+  api.element("includeEffect").checked = true;
+  const effectOnly = api.selectedFlatDamage(jefta);
+  assert.ok(effectOnly.critCandidates.some(x => x.origin === "effect" && x.value === 10));
+  assert.ok(!effectOnly.critCandidates.some(x => x.origin === "passive"), "passive critical bonuses do not leak into effect-only damage");
+  api.element("includePassive").checked = true;
+  api.element("includeEffect").checked = false;
+  const passiveOnly = api.selectedFlatDamage(jefta);
+  assert.ok(passiveOnly.critCandidates.some(x => x.origin === "passive" && x.value === 3));
+  assert.ok(!passiveOnly.critCandidates.some(x => x.origin === "effect"), "skill critical bonuses do not leak into passive-only damage");
+  api.element("includePassive").checked = false;
+  api.element("includeEffect").checked = false;
 
   api.element("includeConditional").checked = false;
   api.element("critRate").value = "0";
