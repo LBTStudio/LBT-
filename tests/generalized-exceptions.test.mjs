@@ -214,6 +214,31 @@ test("conditions phrased with 〜との / 対象と are not treated as recipient
   assert.ok(candidates(h).some(x => x.source === "マッチ威力+1" && x.value === 1));
 });
 
+test("match-power candidate labels and source phrases never contain damage modifiers", () => {
+  const forbidden = /ダメージ量|クリティカルダメージ|固定(?:HP)?ダメージ|与ダメージ量|被ダメージ量/;
+  const samples = [];
+  for (const r of api.records) {
+    for (const field of ["passCandidates", "effectCandidates"]) {
+      for (const candidate of (r[field] || [])) {
+        const sourceIdentity = String(candidate.label || "") + " " + String(candidate.source || "");
+        if (forbidden.test(sourceIdentity)) {
+          samples.push({
+            persona: r.persona.name,
+            skill: r.skill.name,
+            field,
+            label: candidate.label,
+            source: candidate.source
+          });
+          if (samples.length >= 10) break;
+        }
+      }
+      if (samples.length >= 10) break;
+    }
+    if (samples.length >= 10) break;
+  }
+  assert.equal(samples.length, 0, "damage-only phrases must not enter match candidate identity: " + JSON.stringify(samples));
+});
+
 test("raw-JSON-only audit agrees on all base EVs, deferred bonuses and weapon scores", () => {
   const root = new URL("..", import.meta.url);
   const out = execFileSync(process.execPath, ["tools/raw-json-independent-audit.mjs"], { cwd: root, encoding: "utf8" });
