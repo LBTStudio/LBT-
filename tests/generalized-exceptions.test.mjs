@@ -9,8 +9,14 @@ const script = html.match(/<script>\s*("use strict";[\s\S]*?)<\/script>/)[1];
 
 function load() {
   const elements = new Map();
+  const checkboxIds = new Set([
+    "includePassive", "includeEffect", "includeExtra", "excludeCounter", "excludeDefense",
+    "excludeNormal", "includeConditional", "condStatus", "condResource", "condStats", "condTeam",
+    "condTargetStatus", "condTargetStats", "condTargetType", "condTargetAffiliation",
+    "condTrigger", "condOther", "condDeferred"
+  ]);
   const element = id => {
-    if (!elements.has(id)) elements.set(id, { id, type: "text", value: "", checked: true, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {}, add() {}, remove() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
+    if (!elements.has(id)) elements.set(id, { id, type: checkboxIds.has(id) ? "checkbox" : (id === "critRate" ? "number" : "text"), value: "", checked: true, textContent: "", innerHTML: "", hidden: false, nextElementSibling: { textContent: "" }, classList: { toggle() {}, add() {}, remove() {} }, addEventListener() {}, setAttribute() {}, dataset: {} });
     return elements.get(id);
   };
   const document = {
@@ -112,17 +118,17 @@ test("Jefta's single-die damage modifiers stay out of match EV and respect their
   assert.ok(jefta, "the reviewed appendix skill exists");
   const fd = api.flatDamage(jefta);
   assert.deepEqual(Array.from(fd.flatDice), [0], "呼吸3ごとのダメージ量+1 is resource-scaled and excluded from the base EV");
-  assert.deepEqual(Array.from(fd.critDice), [13], "special-ammo +10 and the one-die passive +3 are damage-only critical bonuses");
-  assert.equal(fd.critCandidates.length, 1, "target bind critical damage is a separate conditional candidate");
-  assert.equal(fd.critCandidates[0].value, 5);
-  assert.equal(fd.critCandidates[0].targetConditions[0].kind, "targetStatus");
-  assert.equal(fd.critCandidates[0].targetConditions[0].value, "束縛");
+  assert.deepEqual(Array.from(fd.critDice), [0], "all three critical bonuses are conditional and stay out of unconditional critDice");
+  assert.equal(fd.critCandidates.length, 3, "target, passive and special-ammo critical damage are separate conditional candidates");
+  assert.ok(fd.critCandidates.some(x => x.value === 5 && x.origin === "effect" && x.targetConditions.some(y => y.kind === "targetStatus" && y.value === "束縛")));
+  assert.ok(fd.critCandidates.some(x => x.value === 3 && x.origin === "passive" && x.conditionCategories.includes("resource")));
+  assert.ok(fd.critCandidates.some(x => x.value === 10 && x.origin === "effect" && x.conditionCategories.includes("resource")));
 
   api.element("includeConditional").checked = false;
   api.element("critRate").value = "0";
   assert.equal(api.damageValue(jefta), 22, "unconditional damage EV excludes unverified resource and target-state values");
   api.element("critRate").value = "100";
-  assert.equal(api.damageValue(jefta), 37, "100% critical applies +2 base, special-ammo +10 and passive +3 only");
+  assert.equal(api.damageValue(jefta), 24, "without the conditional gate, only the universal +2 critical result is applied");
 
   api.element("includeConditional").checked = true;
   api.element("critRate").value = "0";
