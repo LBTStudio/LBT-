@@ -1,4 +1,5 @@
 import test from "node:test";
+import { parseEmbeddedJson } from "../tools/embedded-json.mjs";
 // Independent oracle v4 — written from docs/tactical-ranking-terminology-reference.md only.
 // Tool source is loaded ONLY to obtain records and to compare final numbers.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -11,8 +12,8 @@ const el = id => { if(!els.has(id)) els.set(id,{id,type:defs[id]?.type||"text",v
 const document = { getElementById:id=>(id==="persona-data"||id==="appendix-data")?{textContent:html.match(new RegExp('<script id="'+id+'" type="application/json">([\\s\\S]*?)</script>'))[1]}:el(id), querySelector:s=>el(s.replace(/^#/,"")), querySelectorAll:()=>[], createElement:()=>({click(){}}) };
 const ctx={document};vm.createContext(ctx);vm.runInContext(script+"\nglobalThis.api={records,flatDamage};",ctx);
 const A=ctx.api;
-const rawDb=JSON.parse(html.match(/<script id="persona-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
-const rawApp=JSON.parse(html.match(/<script id="appendix-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+const rawDb=parseEmbeddedJson(html,"persona-data");
+const rawApp=parseEmbeddedJson(html,"appendix-data");
 const hpMap=new Map();for(const p of [...(rawDb.normal_personas||[]),...(rawDb.tokui_personas||[]),...rawApp])if(p.name&&p.hp)hpMap.set(p.name,Number(p.hp)||0);
 
 const stripReplaced=t=>String(t||"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[（(]\s*最大\s*\d+\s*[）)](?=[\s\S]{0,40}?代わりに(?:(?!クリティカル)[\s\S]){0,24}?ダメージ量)/g,"");

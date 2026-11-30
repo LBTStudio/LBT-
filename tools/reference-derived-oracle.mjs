@@ -3,11 +3,12 @@
 // and the raw JSON in <script id="persona-data"> / <script id="appendix-data">.
 // Tool output is loaded only AFTER all rules below are fixed, solely for the final differential.
 import { readFileSync } from "node:fs";
+import { parseEmbeddedJson } from "./embedded-json.mjs";
 import vm from "node:vm";
 
 const html=readFileSync("exports/リンバスTRPG_戦術スキル期待値ランキング.html","utf8");
-const data=JSON.parse(html.match(/<script id="persona-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
-const appendix=JSON.parse(html.match(/<script id="appendix-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+const data=parseEmbeddedJson(html,"persona-data");
+const appendix=parseEmbeddedJson(html,"appendix-data");
 // doc 153-160: collect passive / buff / skill / die texts.
 const PERSONAS=[...(data.normal_personas||[]),...(data.tokui_personas||[]),...appendix];
 const byName=new Map();for(const p of PERSONAS)if(p.name)byName.set(p.name,p);
