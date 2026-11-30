@@ -1500,7 +1500,7 @@ function selectedFlatDamage(r){
  const value=flatDamage({...r,skill,persona});
  cached.set(key,value);return value;
 }
-function dieDamage(r,index){const m=dieMetric(r,index),d=selectedFlatDamage(r),rate=critRateValue(r),conditionalCrit=(d.critCandidates||[]).reduce((sum,x)=>sum+(x.targets||[]).includes(index)&&conditionModifierEnabled(x)?candidateValue(x):0,0);return m.selected-matchPowerPerDie(r,index)-matchOnlyDicePerDie(r,index)+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]+conditionalCrit);}
+function dieDamage(r,index){const m=dieMetric(r,index),d=selectedFlatDamage(r),rate=critRateValue(r),conditionalCrit=(d.critCandidates||[]).reduce((sum,x)=>sum+((x.targets||[]).includes(index)&&conditionModifierEnabled(x)?candidateValue(x):0),0);return m.selected-matchPowerPerDie(r,index)-matchOnlyDicePerDie(r,index)+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]+conditionalCrit);}
 let damageVersion=0;const damageCache=new WeakMap();
 function damageValue(r){const key=r.skill,hit=damageCache.get(key),v=filterKey();if(hit&&hit.v===v)return hit.value;let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);const value=sum;damageCache.set(key,{v,value});return value;}
 function dieDisplayValue(r,index){return viewMode==="damage"?dieDamage(r,index):dieMetric(r,index).selected;}
