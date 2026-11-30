@@ -9,11 +9,12 @@
 // Tool candidates are used only as the subject of the differential.
 import { readFileSync, writeFileSync } from "node:fs";
 import vm from "node:vm";
+import { parseEmbeddedJson } from "./embedded-json.mjs";
 
 const html=readFileSync("exports/リンバスTRPG_戦術スキル期待値ランキング.html","utf8");
 const data=parseEmbeddedJson(html,"persona-data");
 const appendix=parseEmbeddedJson(html,"appendix-data");
-const PERSONAS=[...(data.normal_personas||[]),...(data.tokui_personas||[]),...(data.egos||[]),...app];
+const PERSONAS=[...(data.normal_personas||[]),...(data.tokui_personas||[]),...(data.egos||[]),...appendix];
 
 function rawTexts(p){
   const out=[String(p.passive_effect||""),String(p.passive_always||""),String(p.passives||"")];
