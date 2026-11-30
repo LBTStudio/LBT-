@@ -316,6 +316,11 @@ const boundaryMismatchesByGeneration={
 const structuralSamples=[],manualRuleSamples=[];
 const bad={afterResolution:[],excludedRecipient:[],recipientUnresolved:[],unmatched:[]};
 for(const r of A.records){
+ if(r.conditionalSkill?.name){
+  structuralTransitions++;
+  structuralSamples.push({p:r.persona.name,s:r.skill.name,src:"「"+r.conditionalSkill.name+"」に変更",ctx:"",kind:"damage-only-replacement",damageEV:r.conditionalSkill.damageEV});
+ }
+
  for(const field of ["passCandidates","effectCandidates"])for(const x of (r[field]||[])){
   if(!x.conditional)continue;
   checked++;
