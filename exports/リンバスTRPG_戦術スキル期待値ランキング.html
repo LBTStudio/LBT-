@@ -852,7 +852,7 @@ const MANUAL_AUDIT_NOTES=[
   "呼吸3ごとのダメージ量+1（最大10）は、資源量を評価しない方針のため通常EVから除外",
   "対象の束縛数によるクリティカルダメージ（最大5）は、対象条件付き候補として分離",
   "集中の消費数に比例するクリティカル補正は、消費量が未確定のため加算しない",
-  "特殊弾丸消費時のクリティカルダメージ+10はダメージ側（スキル効果）にのみ計上。単一ダイス限定の+3は傲慢x4保有パッシブ条件付きとして分離し、条件未選択時は加算しない"
+  "特殊弾丸消費時のクリティカル+10は資源条件付きのスキル効果としてダメージ側に分離。単一ダイス限定の+3は傲慢x4保有パッシブ条件付きとして分離し、条件未選択時は加算しない"
  ]}
 ];
 function manualAuditNotes(r){
@@ -1303,11 +1303,11 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   const n=r.dieRows.length,allDieTargets=Array.from({length:n},(_,i)=>i),conditionalCritCandidates=[];
   const passiveCriticalSources=[r.persona?.passive_always,r.persona?.passives].filter(Boolean).flatMap(raw=>{
    if(n!==1)return [];
-   const lines=String(raw||"").replace(/\\r\\n?/g,"\\n").split("\\n");
+   const lines=String(raw||"").replace(/\r\n?/g,"\n").split("\n");
    const criticalLine=lines.findIndex(line=>/ダイスが1つしかないスキル/.test(line)&&/クリティカルダメージ/.test(line));
    if(criticalLine<0)return [];
-   const gate=String(r.persona?.passive_cond||"").trim()||lines.slice(0,criticalLine).reverse().find(line=>/(?:憤怒|色欲|暴食|怠惰|憂鬱|傲慢|嫉妬)\\s*[xｘ×]\\s*\\d+\\s*(?:保有|共鳴)/.test(line))||"";
-   return norm(raw).split(/[。\\n]/).filter(clause=>/クリティカルダメージ/.test(clause)&&/ダイスが1つしかないスキル/.test(clause)).map(clause=>gate?gate+"、"+clause:clause);
+   const gate=String(r.persona?.passive_cond||"").trim()||lines.slice(0,criticalLine).reverse().find(line=>/(?:憤怒|色欲|暴食|怠惰|憂鬱|傲慢|嫉妬)\s*[xｘ×]\s*\d+\s*(?:保有|共鳴)/.test(line))||"";
+   return norm(raw).split(/[。\n]/).filter(clause=>/クリティカルダメージ/.test(clause)&&/ダイスが1つしかないスキル/.test(clause)).map(clause=>gate?gate+"、"+clause:clause);
   });
   const other=[norm(r.persona?.passive_effect),...buffs.filter(b=>b.name!=="武器").map(b=>norm(scopeSlotText(b.desc,r.skill)))];
   const critOther=[String(r.persona?.passive_effect||""),...buffs.filter(b=>b.name!=="武器").map(b=>String(scopeSlotText(b.desc,r.skill)||""))];
@@ -1342,7 +1342,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   const addConditionalCrit=(clause,value,targets,source,sourceGroup="effect")=>{
     const targetConditions=targetConditionDetails(clause);
     const conditionCategories=conditionClasses(clause);
-    if(/(?:憤怒|色欲|暴食|怠惰|憂鬱|傲慢|嫉妬)\\s*[xｘ×]\\s*\\d+\\s*(?:保有|共鳴)/.test(clause)&&!conditionCategories.includes("resource"))conditionCategories.push("resource");
+    if(/(?:憤怒|色欲|暴食|怠惰|憂鬱|傲慢|嫉妬)\s*[xｘ×]\s*\d+\s*(?:保有|共鳴)/.test(clause)&&!conditionCategories.includes("resource"))conditionCategories.push("resource");
     if(!targetConditions.length&&!conditionCategories.some(k=>["resource","status","stats","team"].includes(k)))return false;
     const candidate={label:"クリティカルダメージ",value,scope:"all",targets:[...targets],conditional:true,afterResolution:false,conditionCategories,targetConditions,recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,source,origin:sourceGroup,context:clause};
     const key=[candidate.source,candidate.value,candidate.targets.join(","),candidate.targetConditions.map(x=>x.kind+":"+x.value).join(",")].join("|");
