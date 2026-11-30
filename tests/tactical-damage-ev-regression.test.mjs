@@ -88,8 +88,8 @@ test("newline-split クリティカル keyword is still detected", () => {
   assert.deepEqual(arr(flatDamage(record(["このダイスはサブターゲットのみ。ク\nリティカルダメージ+5。"])).critDice), [5]);
 });
 
-test("OCR splits after クリ without making cumulative-bullet critical damage unconditional", () => {
-  const r = record(["", ""], "", {
+test("OCR splits after クリ without admitting cumulative-bullet critical scaling into EV", () => {
+  const wrapped = record(["", ""], "", {
     passives: [
       "人生賛歌",
       "傲慢x3 保有",
@@ -99,12 +99,16 @@ test("OCR splits after クリ without making cumulative-bullet critical damage u
       "ティカルダメージ量+1（最大3）"
     ].join("\n")
   });
-  const fd = flatDamage(r);
-  assert.deepEqual(arr(fd.critDice), [0, 0], "cumulative-bullet critical increase must not enter unconditional critical damage");
-  assert.equal(fd.critCandidates.length, 1, "the cumulative-bullet increase remains a conditional candidate");
-  assert.equal(fd.critCandidates[0].value, 3);
-  assert.ok(fd.critCandidates[0].conditionCategories.includes("resource"));
-  assert.match(fd.critCandidates[0].context, /合計消費弾丸6につき/);
+  const wrappedResult = flatDamage(wrapped);
+  assert.deepEqual(arr(wrappedResult.critDice), [0, 0], "cumulative-bullet critical increase must not enter unconditional critical damage");
+  assert.equal(wrappedResult.critCandidates.length, 0, "resource quantities are not evaluated, so per-6-bullets critical scaling stays out of EV entirely");
+
+  const plain = record(["", ""], "", {
+    passives: "合計消費弾丸6につきクリティカルダメージ量+1（最大3）"
+  });
+  const plainResult = flatDamage(plain);
+  assert.deepEqual(arr(plainResult.critDice), [0, 0]);
+  assert.equal(plainResult.critCandidates.length, 0, "the unwrapped form is excluded by the same resource-scaling rule");
 });
 
 test("formula-based critical damage with an explicit cap is counted in crit only", () => {
