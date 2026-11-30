@@ -844,13 +844,19 @@ const MANUAL_AUDIT_NOTES=[
  ]},
  {persona:"ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU",skill:"アルカナ・ティアー・アンド・ピアース",notes:[
   "深い涙の消費量に比例するダメージ量補正・スキル威力補正は、資源量を評価しない方針のためEV対象外"
+ ]},
+ {persona:"終止符事務所フィクサー ジェフタ",skill:"高速粉砕",notes:[
+  "呼吸3ごとのダメージ量+1（最大10）は、資源量を評価しない方針のため通常EVから除外",
+  "対象の束縛数によるクリティカルダメージ（最大5）は、対象条件付き候補として分離",
+  "集中の消費数に比例するクリティカル補正は、消費量が未確定のため加算しない",
+  "単一ダイスのクリティカルダメージ+3と、特殊弾丸消費時の+10はダメージ側にのみ計上"
  ]}
 ];
 function manualAuditNotes(r){
  const hit=MANUAL_AUDIT_NOTES.find(x=>x.persona===r.persona.name&&x.skill===r.skill.name);
  return hit?hit.notes:[];
 }
-function damageBreakdown(r){const d=flatDamage(r),rate=critRateValue(r),out=[];const per=[...new Set(d.flatDice.map(x=>Math.round(x*100)/100))];out.push("ダメージ量候補 "+per.map(x=>(x>=0?"+":"")+x).join("/")+" / ダイス");out.push("想定クリティカル成功率 "+(rate*100).toFixed(1).replace(/\.0$/,"")+"%（成功時：全ダイス+2＋明記分を確率加重）");out.push("ダメージEV(1体) +"+damageValue(r).toFixed(2));if(r.conditionalSkill)out.push("条件成立時に使用するスキル「"+r.conditionalSkill.name+"」ダメージEV +"+r.conditionalSkill.damageEV.toFixed(2));for(const note of manualAuditNotes(r))out.push("【目視監査】"+note);return out;}
+function damageBreakdown(r){const d=flatDamage(r),rate=critRateValue(r),out=[];const per=[...new Set(d.flatDice.map(x=>Math.round(x*100)/100))];out.push("ダメージ量候補 "+per.map(x=>(x>=0?"+":"")+x).join("/")+" / ダイス");out.push("想定クリティカル成功率 "+(rate*100).toFixed(1).replace(/\.0$/,"")+"%（成功時：全ダイス+2＋明記分を確率加重）");for(const x of d.critCandidates||[])out.push("条件付きクリティカルダメージ候補 +"+candidateValue(x)+"（対象："+(x.targetConditions||[]).map(y=>y.value).join("・")+"）");out.push("ダメージEV(1体) +"+damageValue(r).toFixed(2));if(r.conditionalSkill)out.push("条件成立時に使用するスキル「"+r.conditionalSkill.name+"」ダメージEV +"+r.conditionalSkill.damageEV.toFixed(2));for(const note of manualAuditNotes(r))out.push("【目視監査】"+note);return out;}
 function uniqueEffectText(u){
  const name=String(u?.name||"");
  const desc=String(u?.desc||"").replace(/数値/g,name||"数値")
@@ -1099,11 +1105,10 @@ for(const r of records){
   for(const m of raw.matchAll(/「([^」]+)」に変更/g)){
    const alt=records.find(x=>x.persona===p&&x.skill.name===m[1]);
    if(!alt||alt===r)continue;
-   const altDamage=damageValue(alt),delta=altDamage-damageValue(r);
+   const altDamage=damageValue(alt);
+   // Skill-replacement damage belongs to the damage view only. Never put it in
+   // effectCandidates: that list is consumed by the match-power EV calculation.
    r.conditionalSkill={name:m[1],damageEV:altDamage};
-   r.effectReasons.push(`条件成立時に使用するスキル「${m[1]}」のダメージEV +${altDamage.toFixed(2)}（現在 ${damageValue(r).toFixed(2)} → ${delta>=0?"+":""}${delta.toFixed(2)}）`);
-   const diceCount=(r.skill.dice||[]).length||1;
-   r.effectCandidates.push({label:`条件成立時に使用するスキル「${m[1]}」のダメージEV ${altDamage.toFixed(2)}`,value:delta/diceCount,conditional:true,targets:Array.from({length:diceCount},(_,i)=>i),scope:"all",source:m[0],afterResolution:false,excludedRecipient:false,recipientUnresolved:false,unresolved:false});
   }
  }
 }
@@ -1289,13 +1294,18 @@ function scopeSlotText(text,skill){
 }
 function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(cached)return cached;
   const norm=t=>String(t||"").replace(/([^\d\s])\n(?=[^\d\s])/g,"$1");
-  const skillText=norm(r.skill?.effect),dieTexts=(r.skill?.dice||[]).map(d=>norm(d.effect));
+  const rawSkillText=String(r.skill?.effect||""),rawDieTexts=(r.skill?.dice||[]).map(d=>String(d.effect||""));
+  const skillText=norm(rawSkillText),dieTexts=rawDieTexts.map(norm);
   const buffs=r.persona?.unique_buffs||[];
+  const n=r.dieRows.length,allDieTargets=Array.from({length:n},(_,i)=>i),conditionalCritCandidates=[];
+  const passiveCriticalSources=[r.persona?.passive_always,r.persona?.passives].map(norm).filter(Boolean).map(raw=>raw.split(/[。\\n]/).filter(clause=>/クリティカルダメージ/.test(clause)&&(!/ダイスが1つしかないスキル/.test(clause)||n===1)).join("。")).filter(Boolean);
   const other=[norm(r.persona?.passive_effect),...buffs.filter(b=>b.name!=="武器").map(b=>norm(scopeSlotText(b.desc,r.skill)))];
+  const critOther=[String(r.persona?.passive_effect||""),...buffs.filter(b=>b.name!=="武器").map(b=>String(scopeSlotText(b.desc,r.skill)||""))];
   const dmgRe=/ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g,critRe=/クリティカルダメージ(?:量)?\s*(?:\+|＋|増加)\s*(\d+)/g,fixedRe=/固定(?:HP)?ダメ[ー―]?ジ\s*(\d+)/g;const one=(re,t)=>{const m=String(t).match(new RegExp(re.source));return m?Number(m[1]):0;};const times=(t,m)=>{const x=t.slice(m.index+m[0].length).match(/^\s*を\s*(\d+)\s*回/);return x?Number(x[1]):1;};const dealt=(t,i,len)=>{const near=t.slice(i,i+len+30);if(/を受け|軽減|無効|防ぐ|耐える/.test(near))return false;if(/自分(?:自身)?に[^。]{0,10}固定|固定[^。]{0,10}自分(?:自身)?に/.test(t.slice(Math.max(0,i-20),i+len+30)))return false;if(/与え/.test(near))return true;const clause=t.slice(Math.max(0,i-50),i+len+30);return /的中時|対象に/.test(clause);};
   let common=0,critCommon=0;
   const passive=norm(r.persona?.passive_effect);
-  const capped=(raw)=>{const omitDeepTearsCap=r.persona?.name==="ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU"&&["アルカナ・ピアース","アルカナ・ティアー・アンド・ピアース"].includes(r.skill?.name);const prepared=omitDeepTearsCap?raw.replace(/深い涙\s*\/\s*2\s*だけダメージ量増加\s*[（(]\s*最大\s*\d+\s*[）)]/g,""):raw;const t=prepared.replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(critRe,"").replace(/次のR[にて][^。]{0,40}味方[^。]{0,40}ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,10}を付与/g,"").replace(/次のRに[^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[%％]/g,"").replace(/被ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/(?:受ける|から受ける)\s*ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/クリティカル成功時[^。]{0,40}味方[^。]{0,20}ダメージ量\s*(?:\+|＋)\s*\d+/g,"").replace(/マッチ勝利時[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+/g,"");let v=0;for(const m of t.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[2])-Number(m[1]))/2;for(const m of t.matchAll(dmgRe)){if(/対象数\d+名ごとに\s*$/.test(t.slice(Math.max(0,m.index-25),m.index)))continue;v+=Number(m[1]);}for(const m of t.matchAll(new RegExp(dmgRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(fixedRe))if(dealt(t,m.index,m[0].length))v+=Number(m[1])*times(t,m);for(const m of t.matchAll(/(?<![\d~～〜])(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){if(!dealt(t,m.index,m[0].length))continue;const near=t.slice(m.index,m.index+m[0].length+30);const capm=near.match(/[（(]\s*最大\s*(\d+)\s*[）)]/);v+=(capm?Number(capm[1]):Number(m[1]))*times(t,m);}for(const m of t.matchAll(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g))if(dealt(t,m.index,m[0].length))v+=(Number(m[2])-Number(m[1]))/2*times(t,m);for(const m of t.matchAll(new RegExp(fixedRe.source+"\\s*[^。]{0,8}[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))if(dealt(t,m.index,m[0].length))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/ダメージ量\s*[-−]\s*(\d+)/g)){const c=t.slice(Math.max(0,m.index-30),m.index+m[0].length+30);if(/被ダメージ|与ダメージ|味方に攻撃|クリティカル失敗|マッチ敗北|複製品|サブターゲット|受ける|同じ攻撃属性の武器|それ以外の場合/.test(c))continue;v-=Number(m[1]);}for(const m of t.matchAll(/敵の数だけダメージ量\s*(?:\+|＋|増加)\s*(\d+)[^。]{0,12}最大\s*(\d+)/g))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/対象数\d+名ごとにダメージ量\s*(?:\+|＋)\s*(\d+)/g)){const cap=t.slice(m.index,m.index+m[0].length+20).match(/最大\s*(\d+)/);v+=cap?Number(cap[1]):Number(m[1]);}
+  const resourceScaledDamageRe=/(?:(?:自分|自身|本人)の)?(?:デリバリーキャリア-アレクセイ|デリバリーキャリア-アラキ|中指-怨恨|中指式強化刺青|月下青刀|赤糸の棺|探求した知識|血に染まった手|自我の欠片|時間貸与|狂信|呼吸|充電|電圧|弾丸|釘|棺|煙|血餐|血闘|高揚|酔い|点穴|振動|火傷|出血|沈潜|破裂|麻痺|毒)\s*\d+\s*ごとに[^。\n]{0,45}?ダメージ量\s*(?:\+|＋|が\s*)\d+\s*(?:増加)?(?:\s*[（(]\s*最大\s*\d+\s*[）)])?/g;
+  const capped=(raw)=>{const omitDeepTearsCap=r.persona?.name==="ロボトミーE.G.O::涙で研ぎ澄まされた剣 RYU"&&["アルカナ・ピアース","アルカナ・ティアー・アンド・ピアース"].includes(r.skill?.name);const prepared=omitDeepTearsCap?raw.replace(/深い涙\s*\/\s*2\s*だけダメージ量増加\s*[（(]\s*最大\s*\d+\s*[）)]/g,""):raw;const t=prepared.replace(resourceScaledDamageRe,"").replace(/(固定(?:HP)?ダメ[ー―]?ジ\s*)(\d+)(\s*を与える)(?=[\s\S]{0,80}対象が[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+\s*を与える)/g,"").replace(critRe,"").replace(/次のR[にて][^。]{0,40}味方[^。]{0,40}ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,10}を付与/g,"").replace(/次のRに[^。]{0,30}ダメージ量\s*(?:\+|＋|増加)\s*\d+[^。]{0,12}を得る/g,"").replace(/ダメージ量\s*(?:\+|＋|増加)\s*\d+\s*[%％]/g,"").replace(/被ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/(?:受ける|から受ける)\s*ダメージ量\s*(?:\+|＋|増加)\s*\d+/g,"").replace(/クリティカル成功時[^。]{0,40}味方[^。]{0,20}ダメージ量\s*(?:\+|＋)\s*\d+/g,"").replace(/マッチ勝利時[^。]{0,40}固定(?:HP)?ダメ[ー―]?ジ\s*\d+/g,"");let v=0;for(const m of t.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[2])-Number(m[1]))/2;for(const m of t.matchAll(dmgRe)){if(/対象数\d+名ごとに\s*$/.test(t.slice(Math.max(0,m.index-25),m.index)))continue;v+=Number(m[1]);}for(const m of t.matchAll(new RegExp(dmgRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(fixedRe))if(dealt(t,m.index,m[0].length))v+=Number(m[1])*times(t,m);for(const m of t.matchAll(/(?<![\d~～〜])(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g)){if(!dealt(t,m.index,m[0].length))continue;const near=t.slice(m.index,m.index+m[0].length+30);const capm=near.match(/[（(]\s*最大\s*(\d+)\s*[）)]/);v+=(capm?Number(capm[1]):Number(m[1]))*times(t,m);}for(const m of t.matchAll(/(\d+)\s*[~～〜]\s*(\d+)\s*の固定(?:HP)?ダメ[ー―]?ジ/g))if(dealt(t,m.index,m[0].length))v+=(Number(m[2])-Number(m[1]))/2*times(t,m);for(const m of t.matchAll(new RegExp(fixedRe.source+"\\s*[^。]{0,8}[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))if(dealt(t,m.index,m[0].length))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/ダメージ量\s*[-−]\s*(\d+)/g)){const c=t.slice(Math.max(0,m.index-30),m.index+m[0].length+30);if(/被ダメージ|与ダメージ|味方に攻撃|クリティカル失敗|マッチ敗北|複製品|サブターゲット|受ける|同じ攻撃属性の武器|それ以外の場合/.test(c))continue;v-=Number(m[1]);}for(const m of t.matchAll(/敵の数だけダメージ量\s*(?:\+|＋|増加)\s*(\d+)[^。]{0,12}最大\s*(\d+)/g))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const m of t.matchAll(/対象数\d+名ごとにダメージ量\s*(?:\+|＋)\s*(\d+)/g)){const cap=t.slice(m.index,m.index+m[0].length+20).match(/最大\s*(\d+)/);v+=cap?Number(cap[1]):Number(m[1]);}
    for(const clause of t.replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|被攻撃時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/)){if(/このダイス|最後のダイス|最終のダイス|最初のダイス|1番目のダイス/.test(clause))continue;if(/被ダメージ量|ダメージ量減少|次のR|次R|付与|回復|SAN|％|%|与えたダメージ量|受ける/.test(clause))continue;for(const m of clause.matchAll(/(?<!クリティカル)ダメージ量\s*(?:が)?[^。]{0,24}?増加[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);}return v;};
   for(const b of buffs){
     if(b.name==="武器"||!Number.isFinite(b.max))continue;
@@ -1307,7 +1317,49 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
       for(const m of line.matchAll(/ダメージ量が\s*数値\s*(?:\+\s*(\d+))?\s*だけ増加(?!\s*[（(]\s*最大)/g))common+=b.max+Number(m[1]||0);
     }
   }
-  const critCapped=(raw)=>{let v=0;for(const m of raw.matchAll(critRe)){const c=raw.slice(Math.max(0,m.index-25),m.index+m[0].length+25);if(/次のR[のに][^。]{0,20}クリティカルダメージ|クリティカルダメージ[^。]{0,15}を付与|味方の[^。]{0,10}クリティカルダメージ(?=[^。]{0,60}(?:自分以外|自分を除く|使用させる|味方1名))/.test(c))continue;v+=Number(m[1]);}for(const m of raw.matchAll(new RegExp(critRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g")))v+=Math.max(0,Number(m[2])-Number(m[1]));for(const line of String(raw).replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|被攻撃時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/)){if(/被クリティカル|受け|味方|付与|回復|SAN|％|%/.test(line))continue;for(const m of line.matchAll(/クリティカルダメージ(?:量)?\s*(?:が)?[^。]{0,30}?(?:\+|増加)\s*(?!\d)[^。]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g))v+=Number(m[1]);}return v;};
+  const addConditionalCrit=(clause,value,targets,source)=>{
+    const targetConditions=targetConditionDetails(clause);
+    if(!targetConditions.length)return false;
+    const candidate={label:"クリティカルダメージ",value,scope:"all",targets:[...targets],conditional:true,afterResolution:false,conditionCategories:conditionClasses(clause),targetConditions,recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,source,context:clause};
+    const key=[candidate.source,candidate.value,candidate.targets.join(","),candidate.targetConditions.map(x=>x.kind+":"+x.value).join(",")].join("|");
+    if(!conditionalCritCandidates.some(x=>[x.source,x.value,x.targets.join(","),x.targetConditions.map(y=>y.kind+":"+y.value).join(",")].join("|")===key))conditionalCritCandidates.push(candidate);
+    return true;
+  };
+  const critCapped=(raw,targets=allDieTargets)=>{
+   let v=0;
+   const source=String(raw||""),conditionalOffsets=new Set();
+   for(const m of source.matchAll(critRe)){
+    const near=source.slice(Math.max(0,m.index-25),m.index+m[0].length+25);
+    if(/次のR[のに][^。]{0,20}クリティカルダメージ|クリティカルダメージ[^。]{0,15}を付与|味方の[^。]{0,10}クリティカルダメージ(?=[^。]{0,60}(?:自分以外|自分を除く|使用させる|味方1名))/.test(near))continue;
+    const clauseStart=Math.max(source.lastIndexOf("。",m.index),source.lastIndexOf("\n",m.index))+1;
+    const periodEnd=source.indexOf("。",m.index),lineEnd=source.indexOf("\n",m.index);
+    const ends=[periodEnd,lineEnd].filter(x=>x>=0),clauseEnd=ends.length?Math.min(...ends):source.length;
+    const clause=source.slice(clauseStart,clauseEnd);
+    if(resourceScalingDetails(clause))continue;
+    const cap=source.slice(m.index+m[0].length).match(/^\s*[（(]\s*最大\s*(\d+)\s*[）)]/);
+    if(addConditionalCrit(clause,Math.max(Number(m[1]),Number(cap?.[1]||0)),targets,m[0])){
+     conditionalOffsets.add(m.index);
+     continue;
+    }
+    v+=Number(m[1]);
+   }
+   for(const m of source.matchAll(new RegExp(critRe.source+"\\s*[（(]\\s*最大\\s*(\\d+)\\s*[）)]","g"))){
+    if(conditionalOffsets.has(m.index))continue;
+    const clauseStart=Math.max(source.lastIndexOf("。",m.index),source.lastIndexOf("\n",m.index))+1;
+    const periodEnd=source.indexOf("。",m.index),lineEnd=source.indexOf("\n",m.index);
+    const ends=[periodEnd,lineEnd].filter(x=>x>=0),clauseEnd=ends.length?Math.min(...ends):source.length;
+    const clause=source.slice(clauseStart,clauseEnd);
+    if(resourceScalingDetails(clause))continue;
+    if(!addConditionalCrit(clause,Number(m[2]),targets,m[0]))v+=Math.max(0,Number(m[2])-Number(m[1]));
+   }
+   for(const line of source.replace(/(最大\s*)\n(\s*\d+)/g,"$1$2").split(/(?=(?:攻撃前|攻撃後|攻撃時|使用時|使用後|使用前|マッチ勝利時|マッチ敗北時|マッチ開始時|マッチ進行時|R開始時|R終了時|戦闘開始時|敵討伐時|被攻撃時|クリティカル成功時|クリティカル失敗時|一方攻撃時|防御成功時|回避成功時)[:：])|[。\n]/)){
+    if(/被クリティカル|受け|味方|付与|回復|SAN|％|%/.test(line)||resourceScalingDetails(line))continue;
+    for(const m of line.matchAll(/クリティカルダメージ(?:量)?\s*(?:が)?[^。]{0,30}?(?:\+|増加)\s*(?!\d)[^。\n]{0,12}?[（(]\s*最大\s*(\d+)\s*[）)]/g)){
+     if(!addConditionalCrit(line,Number(m[1]),targets,m[0]))v+=Number(m[1]);
+    }
+   }
+   return v;
+  };
   for(const raw of [skillText,...other]){
    let t=String(raw||"");
    // リファレンス71行: 同一の「…ごとにダメージ量+N」を「代わりに」で置き換える場合、
@@ -1320,7 +1372,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   const weaponList=buffs.filter(b=>b.name==="武器").flatMap(b=>norm(b.desc).split(/(?=・)/).filter(x=>x.includes("└")));
   let wPlus=0,wMinus=0;
   if(attrPair&&weaponList.length){wPlus=Number(attrPair[1]);wMinus=Number(attrPair[2]);common-=wPlus;}
-  critCommon+=critCapped(skillText);for(const raw of other)critCommon+=critCapped(raw);
+  critCommon+=critCapped(rawSkillText,allDieTargets);for(const raw of critOther)critCommon+=critCapped(raw,allDieTargets);for(const raw of passiveCriticalSources)critCommon+=critCapped(raw,allDieTargets);
   for(const m of (r.persona?.passive_effect||"").matchAll(/([^\s。、]{1,20})\/(\d+)だけダメージ量増加/g)){
     const div=Number(m[2]),b=buffs.find(x=>x.name===m[1]&&Number.isFinite(x.max));
     if(b&&div>0)common+=b.max/div;
@@ -1347,7 +1399,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
   for(const m of skillText.matchAll(critFirstRe))critFirst+=Number(m[1]);
   for(const m of skillText.matchAll(critLastRe))critLast+=Number(m[1]);
   critCommon-=critFirst+critLast;
-  const n=r.dieRows.length,flatDice=Array(n).fill(common).map((v,i)=>v+capped(dieTexts[i]||"")),critDice=Array(n).fill(critCommon).map((v,i)=>v+critCapped(dieTexts[i]||""));
+  const flatDice=Array(n).fill(common).map((v,i)=>v+capped(dieTexts[i]||"")),critDice=Array(n).fill(critCommon).map((v,i)=>v+critCapped(dieTexts[i]||"",[i]));
   if(n){critDice[0]+=critFirst;critDice[n-1]+=critLast;}
   if(n){flatDice[0]+=firstBonus+addFirst;flatDice[n-1]+=lastBonus+addLast;}
   dieTexts.forEach((raw,i)=>{
@@ -1383,7 +1435,7 @@ function flatDamage(r){const cacheKey=r.skill,cached=flatCache.get(cacheKey);if(
       flatDice[i]+=Number(capMatch[1])*mult;
     }
   });
-  const out={flat:common,flatDice,critDice};flatCache.set(cacheKey,out);return out;
+  const out={flat:common,flatDice,critDice,critCandidates:conditionalCritCandidates};flatCache.set(cacheKey,out);return out;
 }
 function matchPowerPerDie(r,index){
  let total=0;
@@ -1397,7 +1449,7 @@ function matchPowerPerDie(r,index){
  }
  return total;
 }
-function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r);return m.selected-matchPowerPerDie(r,index)-matchOnlyDicePerDie(r,index)+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]);}
+function dieDamage(r,index){const m=dieMetric(r,index),d=flatDamage(r),rate=critRateValue(r),conditionalCrit=(d.critCandidates||[]).reduce((sum,x)=>sum+(x.targets||[]).includes(index)&&conditionModifierEnabled(x)?candidateValue(x):0,0);return m.selected-matchPowerPerDie(r,index)-matchOnlyDicePerDie(r,index)+(d.flatDice?.[index]??d.flat)+rate*(2+d.critDice[index]+conditionalCrit);}
 let damageVersion=0;const damageCache=new WeakMap();
 function damageValue(r){const key=r.skill,hit=damageCache.get(key),v=filterKey();if(hit&&hit.v===v)return hit.value;let sum=0;for(let i=0;i<r.dieRows.length;i++)sum+=dieDamage(r,i);const value=sum;damageCache.set(key,{v,value});return value;}
 function dieDisplayValue(r,index){return viewMode==="damage"?dieDamage(r,index):dieMetric(r,index).selected;}
