@@ -611,7 +611,7 @@ function conditionClasses(context){
  if(targetConditions.some(x=>x.kind==="targetType"))tags.push("targetType");
  if(targetConditions.some(x=>x.kind==="targetStat"))tags.push("targetStat");
  if(targetConditions.some(x=>x.kind==="targetAffiliation"))tags.push("targetAffiliation");
- if(/マッチ|クリティカル|敵討伐|攻撃的中|被攻撃|マッチ勝利時|マッチ敗北時|一方攻撃時|使用時|舞台開始時|戦闘開始時|R開始時|R終了時|ターン終了時|攻撃前|攻撃後|次のR|次R|的中時|相殺時|守備成功時|回避成功時/.test(s))tags.push("trigger");
+ if(/マッチ|クリティカル|敵討伐|攻撃的中|被攻撃|マッチ勝利時|マッチ敗北時|一方攻撃時|使用時|舞台開始時|戦闘開始時|R開始時|R終了時|ターン終了時|攻撃前|攻撃時|攻撃後|次のR|次R|的中時|相殺時|守備成功時|回避成功時/.test(s))tags.push("trigger");
  return tags.length?tags:["other"];
 }
 function targetsForModifier(scope,count,dice,targetType,skillType,currentDieIndex=null){
@@ -1385,7 +1385,7 @@ function flatDamage(r){
     const conditionCategories=conditionClasses(clause);
     if(/(?:憤怒|色欲|暴食|怠惰|憂鬱|傲慢|嫉妬)\s*[xｘ×]\s*\d+\s*(?:保有|共鳴)/.test(clause)&&!conditionCategories.includes("resource"))conditionCategories.push("resource");
     const typedCondition=targetConditions.length>0||conditionCategories.some(k=>["resource","status","stats","team","targetStatus","targetType","targetStat","targetAffiliation"].includes(k));
-    const explicitGate=/(?:なら|ならば|であれば|の場合|の時|以上|以下|未満|ごとに|につき|超過したなら|保有しているなら|状態なら)/.test(clause);
+    const explicitGate=/(?:なら|ならば|であれば|の場合|の時|以上|以下|未満|ごとに|につき|攻撃時|超過したなら|保有しているなら|状態なら)/.test(clause);
     if(explicitGate&&!typedCondition&&!conditionCategories.includes("other"))conditionCategories.push("other");
     return {targetConditions,conditionCategories,conditional:typedCondition||explicitGate};
   };
