@@ -145,6 +145,8 @@ test("Jefta's single-die damage modifiers stay out of match EV and respect their
   api.element("critRate").value = "100";
   assert.equal(api.damageValue(jefta), 24, "without the conditional gate, only the universal +2 critical result is applied");
 
+  api.element("includePassive").checked = true;
+  api.element("includeEffect").checked = true;
   api.element("includeConditional").checked = true;
   api.element("critRate").value = "0";
   assert.equal(api.damageValue(jefta), 29, "selected conditional skill-power bonuses may apply, but target critical damage only matters on a critical");
@@ -347,7 +349,7 @@ test("Jefta 高速粉砕 keeps match EV separate from damage and gates passive c
   assert.equal(api.damageValue(r), 49, "damage EV separately adds +10 special-bullet crit, +3 gated passive crit, +5 target-bound crit and the universal +2");
   const raw = api.flatDamage(r);
   assert.deepEqual(Array.from(raw.critDice), [0], "all three critical bonuses have explicit conditions and are not baked into unconditional critical damage");
-  assert.ok(raw.critCandidates.some(x => x.value === 3 && x.origin === "passive" && x.conditionCategories.includes("resource") && /傲慢x4\\s*保有/.test(x.context)), "the passive +3 retains its 傲慢x4 resource gate");
+  assert.ok(raw.critCandidates.some(x => x.value === 3 && x.origin === "passive" && x.conditionCategories.includes("resource") && /傲慢x4\s*保有/.test(x.context)), "the passive +3 retains its 傲慢x4 resource gate");
   assert.ok(raw.critCandidates.some(x => x.value === 5 && x.origin === "effect" && x.targetConditions.some(y => y.value === "束縛")), "the target-bound +5 remains an effect-side candidate");
   assert.ok(raw.critCandidates.some(x => x.value === 10 && x.origin === "effect" && x.conditionCategories.includes("resource")), "the special-bullet +10 remains a resource-conditioned skill effect");
   assert.ok(!candidates(r).some(x => /ダメージ量|クリティカルダメージ/.test(String(x.label || "") + String(x.source || ""))), "damage-only sources never enter the match modifier candidate arrays");
