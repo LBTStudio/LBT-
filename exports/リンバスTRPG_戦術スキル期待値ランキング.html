@@ -1317,7 +1317,13 @@ function flatDamage(r){
    return norm(raw).split(/[。\n]/).filter(clause=>/クリティカルダメージ/.test(clause)&&/ダイスが1つしかないスキル/.test(clause)).map(clause=>gate?gate+"、"+clause:clause);
   });
   const other=[norm(r.persona?.passive_effect),...buffs.filter(b=>b.name!=="武器").map(b=>norm(scopeSlotText(b.desc,r.skill)))];
-  const critOther=[String(r.persona?.passive_effect||""),...buffs.filter(b=>b.name!=="武器").map(b=>String(scopeSlotText(b.desc,r.skill)||""))];
+  const passiveCritClauses=String(r.persona?.passives||"").split(/\r?\n/).flatMap((line,index,lines)=>{
+   if(!/クリティカルダメージ/.test(line)||/ダイスが1つしかないスキル/.test(line))return [];
+   const gatePattern=/(?:憤怒|色欲|暴食|怠惰|憂鬱|傲慢|嫉妬)\s*[xｘ×]\s*\d+\s*(?:保有|共鳴)/;
+   const gate=lines.slice(Math.max(0,index-3),index).reverse().find(previous=>gatePattern.test(previous))||"";
+   return [gate?gate+"、"+line:line];
+  });
+  const critOther=[String(r.persona?.passive_effect||""),...passiveCritClauses,...buffs.filter(b=>b.name!=="武器").map(b=>String(scopeSlotText(b.desc,r.skill)||""))];
   const maximumHitDamageRe=/最大値的中時[^。\n]{0,80}?固定(?:HP)?ダメ[ー―]?ジ\s*(\d+)\s*を与える/g;
   const maxFaceProbability=roll=>{
     const terms=[...String(roll||"").replace(/\s/g,"").matchAll(/(\d*)d(\d+)/ig)];
