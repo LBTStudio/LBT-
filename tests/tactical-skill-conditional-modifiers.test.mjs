@@ -735,7 +735,7 @@ test("実データのN社人格は狂信10ではなく本人が次Rへ持ち越�
   assert.notEqual(start, -1);
   const contentStart = start + open.length;
   const end = html.indexOf("</script>", contentStart);
-  const db = expandEmbeddedJson(JSON.parse(html.slice(contentStart, end));
+  const db = expandEmbeddedJson(JSON.parse(html.slice(contentStart, end)));
   const all = [...(db.normal_personas || []), ...(db.tokui_personas || [])];
   const byName = (name) => all.find(persona => persona.name === name);
   const attainable = (persona) => Math.max(0, ...(persona.skills || []).map(skill =>
@@ -838,12 +838,12 @@ test("固有資源のR開始時「数値が増加」も本人の供給量へ反�
   assert.notEqual(dataStart, -1);
   const jsonStart = dataStart + marker.length;
   const jsonEnd = html.indexOf("</script>", jsonStart);
-  const db = expandEmbeddedJson(JSON.parse(html.slice(jsonStart, jsonEnd));
+  const db = expandEmbeddedJson(JSON.parse(html.slice(jsonStart, jsonEnd)));
   const appendixMarker = '<script id="appendix-data" type="application/json">';
   const appendixStart = html.indexOf(appendixMarker);
   const appendixJsonStart = appendixStart + appendixMarker.length;
   const appendixJsonEnd = html.indexOf("</script>", appendixJsonStart);
-  const appendix = expandEmbeddedJson(JSON.parse(html.slice(appendixJsonStart, appendixJsonEnd));
+  const appendix = expandEmbeddedJson(JSON.parse(html.slice(appendixJsonStart, appendixJsonEnd)));
   const actual = [...(db.normal_personas || []), ...(db.tokui_personas || []), ...appendix]
     .find(item => item.name === "北部ヂェーヴィチ協会3課フィクサー アレクセイ");
   assert.ok(actual, "the reviewed Alexei persona is present in embedded source data");
@@ -927,7 +927,7 @@ test("カンパネルラの狂信は固有上限10ではなく本人の現実的
   assert.notEqual(start, -1);
   const contentStart = start + open.length;
   const end = html.indexOf("</script>", contentStart);
-  const appendix = expandEmbeddedJson(JSON.parse(html.slice(contentStart, end));
+  const appendix = expandEmbeddedJson(JSON.parse(html.slice(contentStart, end)));
   const persona = appendix.find(item => item.name === "N社 握らんとする者 カンパネルラ");
   assert.ok(persona, "カンパネルラの別冊人格データが存在する");
   assert.equal(persona.unique.find(item => item.name === "狂信").max, 10);
@@ -971,7 +971,7 @@ test("実データのN社握らんとする者は5名編成の狂信付与を除
   assert.notEqual(start, -1);
   const contentStart = start + open.length;
   const end = html.indexOf("</script>", contentStart);
-  const db = expandEmbeddedJson(JSON.parse(html.slice(contentStart, end));
+  const db = expandEmbeddedJson(JSON.parse(html.slice(contentStart, end)));
   const persona = (db.tokui_personas || []).find(item => item.name === "N社握らんとする者");
   assert.ok(persona, "実データの対象人格が存在する");
   const skill = persona.skills.find(item => item.name === "自滅的浄化");
@@ -988,7 +988,7 @@ test("N社中鎚の狂信はHP条件と前ラウンドのスキル獲得を合�
   assert.notEqual(start, -1);
   const contentStart = start + open.length;
   const end = html.indexOf("</script>", contentStart);
-  const appendix = expandEmbeddedJson(JSON.parse(html.slice(contentStart, end));
+  const appendix = expandEmbeddedJson(JSON.parse(html.slice(contentStart, end)));
   const persona = appendix.find(item => item.name === "N社中鎚 ガブナー");
   assert.ok(persona, "N社中鎚の別冊人格データが存在する");
   assert.equal(persona.unique.find(item => item.name === "狂信").max, 10);
@@ -1975,13 +1975,13 @@ test("実データのR社ランダム味方向け最終ダイス補正は本人�
   assert.notEqual(start, -1);
   const body = start + marker.length;
   const end = html.indexOf("</script>", body);
-  const db = expandEmbeddedJson(JSON.parse(html.slice(body, end));
+  const db = expandEmbeddedJson(JSON.parse(html.slice(body, end)));
   const appendixMarker = '<script id="appendix-data" type="application/json">';
   const appendixStart = html.indexOf(appendixMarker);
   assert.notEqual(appendixStart, -1);
   const appendixBody = appendixStart + appendixMarker.length;
   const appendixEnd = html.indexOf("</script>", appendixBody);
-  const appendix = expandEmbeddedJson(JSON.parse(html.slice(appendixBody, appendixEnd));
+  const appendix = expandEmbeddedJson(JSON.parse(html.slice(appendixBody, appendixEnd)));
   const all = [...(db.normal_personas || []), ...(db.tokui_personas || []), ...appendix];
   const persona = all.find(p => p.name === "R社第4群トナカイチーム エーゲ");
   assert.ok(persona, "トナカイチームのエーゲが実データに存在する");
@@ -2010,13 +2010,13 @@ test("実データの火力集中にある捨てたスキルのランク比例�
   assert.notEqual(start, -1);
   const body = start + marker.length;
   const end = html.indexOf("</script>", body);
-  const db = expandEmbeddedJson(JSON.parse(html.slice(body, end));
+  const db = expandEmbeddedJson(JSON.parse(html.slice(body, end)));
   const appendixMarker = '<script id="appendix-data" type="application/json">';
   const appendixStart = html.indexOf(appendixMarker);
   assert.notEqual(appendixStart, -1);
   const appendixBody = appendixStart + appendixMarker.length;
   const appendixEnd = html.indexOf("</script>", appendixBody);
-  const appendix = expandEmbeddedJson(JSON.parse(html.slice(appendixBody, appendixEnd));
+  const appendix = expandEmbeddedJson(JSON.parse(html.slice(appendixBody, appendixEnd)));
   const all = [...(db.normal_personas || []), ...(db.tokui_personas || []), ...appendix];
   const persona = all.find(p => p.name === "南部親指カポIII ロンド");
   assert.ok(persona, "ロンドの実人格データが存在する");
@@ -2047,7 +2047,7 @@ test("終止符事務所ジェフタ「高速粉砕」のマッチEVとダメー
   const body = start + marker.length;
   const end = html.indexOf("</script>", body);
   assert.notEqual(end, -1, "別冊データのJSONが閉じている");
-  const appendix = expandEmbeddedJson(JSON.parse(html.slice(body, end));
+  const appendix = expandEmbeddedJson(JSON.parse(html.slice(body, end)));
   const persona = appendix.find(item => item.name === "終止符事務所フィクサー ジェフタ");
   assert.ok(persona, "ジェフタ本人の別冊データが存在する");
   const skill = persona.skills.find(item => item.rank === "スキル4-2" && item.name === "高速粉砕");
