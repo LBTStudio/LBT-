@@ -130,6 +130,17 @@ test("ダメージ量+Nを付与 (ally / next-round grant) is excluded", () => {
   assert.deepEqual(arr(flatDamage(record(["対象の出血4ごとにダメージ量+2"])).flatDice), [2], "own damage bonus must still be counted");
 });
 
+test("attack-timing passive critical bonuses remain conditional", () => {
+  const r = record(["", ""], "", {
+    passives: "前のRとは違う対象を攻撃時、クリティカルダメージ量+3"
+  });
+  const fd = flatDamage(r);
+  assert.deepEqual(arr(fd.critDice), [0, 0], "an attack-timing bonus must not be treated as unconditional");
+  assert.equal(fd.critCandidates.length, 1);
+  assert.equal(fd.critCandidates[0].value, 3);
+  assert.ok(fd.critCandidates[0].conditionCategories.includes("trigger"));
+});
+
 test("conditional last-die critical damage stays gated and scoped to the last die", () => {
   const conditional = flatDamage(record(["", ""], "戦闘開始時：指令の加護が6以上なら、このスキルの全ダイスが破壊不能ダイスに変更され、最後のダイスのクリティカルダメージ量+8"));
   assert.deepEqual(arr(conditional.critDice), [0, 0], "a gated last-die +8 must not be copied into unconditional critical damage");
