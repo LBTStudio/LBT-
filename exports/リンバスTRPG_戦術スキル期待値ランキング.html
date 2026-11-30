@@ -1359,12 +1359,14 @@ function flatDamage(r){
   const critCapped=(raw,targets=allDieTargets,sourceGroup="effect")=>{
    let v=0;
    const source=String(raw||"")
-    // Join only OCR line wraps inside the critical-damage term/value. Preserve line breaks
-    // between separate effect clauses so a neighboring resource scaler cannot suppress them.
-    .replace(/(クリティカ)\\s*\\n\\s*(ルダメージ)/g,"$1$2")
-    .replace(/(クリティカル)\\s*\\n\\s*(ダメージ)/g,"$1$2")
-    .replace(/(クリティカルダメージ(?:量)?(?:増加)?)\\s*\\n\\s*(?=[+＋]|[（(])/g,"$1")
-    .replace(/(最大)\\s*\\n\\s*(\\d+)/g,"$1$2");
+    // Join OCR wraps only when they split a critical-damage expression or its condition.
+    // Keep a newline at every independent clause boundary.
+    .replace(/(クリティカ)\s*\n\s*(ルダメージ)/g,"$1$2")
+    .replace(/(クリティカル)\s*\n\s*(ダメージ)/g,"$1$2")
+    .replace(/(な)\s*\n\s*(らクリティカルダメージ)/g,"$1$2")
+    .replace(/(なら|ならば|であれば|の場合|の時)\s*\n\s*(?=クリティカルダメージ)/g,"$1")
+    .replace(/(クリティカルダメージ(?:量)?(?:増加)?)\s*\n\s*(?=[がをはにだけ+＋増加])/g,"$1")
+    .replace(/(最大)\s*\n\s*(\d+)/g,"$1$2");
    const conditionalOffsets=new Set();
    // 「クリティカルダメージ量+（式）（最大N）」は固定値ではなく、
    // 式が参照する資源・対象状態に連動する候補として分離する。
