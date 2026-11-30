@@ -1362,7 +1362,12 @@ function flatDamage(r){
     const targetConditions=targetConditionDetails(clause);
     const conditionCategories=conditionClasses(clause);
     if(/(?:憤怒|色欲|暴食|怠惰|憂鬱|傲慢|嫉妬)\s*[xｘ×]\s*\d+\s*(?:保有|共鳴)/.test(clause)&&!conditionCategories.includes("resource"))conditionCategories.push("resource");
-    if(!targetConditions.length&&!conditionCategories.some(k=>["resource","status","stats","team"].includes(k)))return false;
+    const typedCondition=targetConditions.length>0||conditionCategories.some(k=>["resource","status","stats","team","targetStatus","targetType","targetStat","targetAffiliation"].includes(k));
+    const explicitGate=/(?:なら|ならば|であれば|の場合|の時|以上|以下|未満|超過したなら|保有しているなら|状態なら)/.test(clause);
+    // Do not silently treat a clearly conditional +N as unconditional merely because
+    // the condition noun is not yet in the typed taxonomy (e.g. a skill's marked state).
+    if(!typedCondition&&!explicitGate)return false;
+    if(explicitGate&&!typedCondition&&!conditionCategories.includes("other"))conditionCategories.push("other");
     const candidate={label:"クリティカルダメージ",value,scope:"all",targets:[...targets],conditional:true,afterResolution:false,conditionCategories,targetConditions,recipientScope:"selfOrUnspecified",recipientUnresolved:false,excludedRecipient:false,unresolved:false,source,origin:sourceGroup,context:clause};
     const key=[candidate.source,candidate.value,candidate.targets.join(","),candidate.targetConditions.map(x=>x.kind+":"+x.value).join(",")].join("|");
     if(!conditionalCritCandidates.some(x=>[x.source,x.value,x.targets.join(","),x.targetConditions.map(y=>y.kind+":"+y.value).join(",")].join("|")===key))conditionalCritCandidates.push(candidate);
