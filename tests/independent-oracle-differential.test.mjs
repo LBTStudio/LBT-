@@ -25,6 +25,9 @@ function clean(raw){let t=String(raw||"").replace(/\n/g,"").replace(/最大値�
 function flatFrom(raw){
  let t=clean(raw).replace(/クリティカルダメージ(?:量)?[^。]{0,30}/g,"").replace(/(?=\d+(?:以上|[～~〜]?[：:]))/g,"　");if(/以下の効果をすべて得る/.test(t))t=t.replace(/基本スキルのダメージ量\s*(?:\+|＋)\s*\d+/g,"");let v=0;
  for(const c of splitClauses(t)){
+   // Compare unconditional damage only; target-, status-, resource- and event-bound
+   // damage effects remain conditional and cannot inflate the base damage EV.
+   if(/対象|相手|敵|味方|自分|自身|本人|呼吸|破裂|火傷|出血|沈潜|振動|束縛|士気低下|混乱|弾丸|特殊弾丸|集中|共鳴|保有|消費|ごとに|につき|数だけ|以上|以下|未満|なら|ならば|一方攻撃時/.test(c))continue;
   for(const m of c.matchAll(/ダメージ量\s*(?:\+|＋)\s*(\d+)\s*[~～〜]\s*(\d+)/g))v+=(Number(m[2])-Number(m[1]))/2;
   for(const m of c.matchAll(/(?:与)?ダメージ量\s*(?:\+|＋|増加)\s*(\d+)/g)){
    const before=c.slice(Math.max(0,m.index-22),m.index),after=c.slice(m.index+m[0].length,m.index+m[0].length+16);
@@ -82,11 +85,10 @@ function scopeSlot(text,skill){
 function perUnitResolve(text,buffMax){
  let f=0,c=0;
  const flatRe=/数値(\d+)ごとにダメージ量が(\d+)増加/g;
- const critRe=/数値(\d+)ごとにクリティカルダメージ(?:量)?\s*(?:\+|＋)\s*(\d+)/g;
  let stripped=text;
  function take(re,isCrit){for(const m of stripped.matchAll(re)){const after=stripped.slice(m.index+m[0].length,m.index+m[0].length+18);const cap=after.match(/[（(]\s*最大\s*(\d+)\s*[）)]/);const v=cap?Number(cap[1]):(/最大\s*\d+/.test(text)?Math.floor((buffMax||0)/Number(m[1]))*Number(m[2]):Number(m[2]));if(isCrit)c+=v;else f+=v;}stripped=stripped.replace(re,"");}
  if(/スキル・パッシブに影響を及ぼす|基本スキルのダメージ量が数値だけ増加/.test(text))for(const m of text.matchAll(/1Rに最大(\d+)まで得られる/g))f+=Number(m[1]);
-  take(flatRe,false);take(critRe,true);
+   take(flatRe,false); // resource-scaled critical damage remains conditional, not unconditional critDice.
  return {f,c,stripped};
 }
 function maxFaceProbability(roll){
