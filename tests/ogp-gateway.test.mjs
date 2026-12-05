@@ -407,6 +407,50 @@ test("共有snapshotのSPD未設定は共有HTMLと同じ「—」でOGPへ表�
   assert.match(preview.description, /SPD —/);
 });
 
+
+test("公式参照人格はPC名が存在しても、OGPタイトルに公式人格名を使う", async () => {
+  const shareToken = token({
+    charName: "プレイヤーPC名",
+    personaMode: "n",
+    personaRef: { mode: "n", no: 123 },
+    hp: "120",
+    san: "45",
+    speed: "3d6",
+    roster: { personas: [] }
+  });
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(String(url));
+    if (String(url) === "https://rentry.co/lbt-persona-name") {
+      return new Response("LBT_SHARE_TOKEN=" + shareToken, { status: 200 });
+    }
+    if (String(url) === "https://lbtstudio.github.io/LIMBUS_BUILD_TERMINAL/data/db.json") {
+      return new Response(JSON.stringify({
+        normal_personas: [{ no: 123, name: "公式人格の名前", hp: 120, san: 45, speed: "3d6", skills: [] }],
+        tokui_personas: []
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    throw new Error("unexpected URL: " + url);
+  };
+  const response = await handleRequest(new Request("https://lbt-ogp.example/s?s=r:lbt-persona-name"), { fetchImpl });
+  const html = await response.text();
+  assert.match(html, /<meta property="og:title" content="公式人格の名前">/);
+  assert.doesNotMatch(html, /og:title" content="プレイヤーPC名/);
+  assert.match(html, /HP 120 ｜ SAN 45 ｜ SPD 3d6/);
+  assert.ok(calls.includes("https://lbtstudio.github.io/LIMBUS_BUILD_TERMINAL/data/db.json"),
+    "official persona reference triggers a name lookup even when the PC name exists");
+});
+
+test("snapshot OGP speed falls back to personaSrc.speed for custom personas", () => {
+  const preview = previewFromSnapshot({
+    charName: "PC名",
+    personaMode: "custom",
+    personaSrc: { name: "カスタム人格", hp: "100", san: "42", speed: "2d4+1" }
+  });
+  assert.match(preview.description, /SPD 2d4\+1/);
+});
+
+
 test("HP/SAN/SPDがすべて明示された新summaryは未設定値も「—」で保持する", () => {
   const preview = previewFromQuery(new URL("https://lbt-ogp.example/s?s=t:abc&lbt_n=人格&lbt_hp=—&lbt_san=—&lbt_spd=—&lbt_img=0"));
   assert.equal(preview.description, "HP — ｜ SAN — ｜ SPD —");
