@@ -7,7 +7,7 @@ import { loadRuntime } from "../tools/provenance/pipeline-harness.mjs";
 /* 抽出チケットは卓で報酬として受け渡されるため、リザルトの収入として管理する。
    所持の残数は「全リザルトの収入 − 全明細の消費」で求める。 */
 
-const DB = { normal_personas: [{ no: 1, name: "黒雲会組員" }], tokui_personas: [{ no: 7, name: "特異人格テスト" }], egos: [], items: [] };
+const DB = { normal_personas: [{ no: 1, name: "黒雲会組員" }], tokui_personas: [{ no: 1, name: "特異人格テスト" }], egos: [], items: [] };
 const window = { DB, console, URL, TextEncoder, TextDecoder, setTimeout, clearTimeout };
 const context = { window, console, URL, TextEncoder, TextDecoder, setTimeout, clearTimeout };
 context.globalThis = context;
@@ -415,7 +415,7 @@ test("特異人格の抽出は purchase ではなく gachaPaid として所持�
   const acquired = reducer(fresh, {
     type: "ADD_ROSTER",
     mode: "t",
-    no: 7,
+    no: 1,
     purchase: true,
     acquisition: "gachaPaid",
     cost: { lp: 0, shards: 0 }
@@ -437,7 +437,7 @@ test("所持人格がある場合の特異人格抽出は100LPを支払い、所
   const acquired = reducer(state, {
     type: "ADD_ROSTER",
     mode: "t",
-    no: 7,
+    no: 1,
     purchase: true,
     acquisition: "gachaPaid",
     cost: { lp: 100, shards: 0 }
@@ -448,12 +448,26 @@ test("所持人格がある場合の特異人格抽出は100LPを支払い、所
     "抽出100LPだけを差し引き、初期収入30LPは維持する");
 });
 
+test("通常人格と特異人格のNoが重複していても、名前不一致なら通常人格へすり替えない", () => {
+  const state = freshState();
+  const rejected = reducer(state, {
+    type: "ADD_ROSTER",
+    mode: "n",
+    no: 1,
+    personaName: "特異人格テスト",
+    purchase: true,
+    acquisition: "gachaPaid",
+    cost: { lp: 0, shards: 0 }
+  });
+  assert.strictEqual(rejected, state, "特異人格のカードから通常人格を追加しない");
+});
+
 test("特異人格を指定購入として送った場合は、成功扱いせず状態を変更しない", () => {
   const state = freshState();
   const rejected = reducer(state, {
     type: "ADD_ROSTER",
     mode: "t",
-    no: 7,
+    no: 1,
     purchase: true,
     acquisition: "purchase",
     cost: { lp: 200, shards: 0 }
@@ -473,7 +487,7 @@ test("特異人格の配布チケット取得は1枚だけ消費し、所持を�
   const acquired = reducer(withTicket, {
     type: "ADD_ROSTER",
     mode: "t",
-    no: 7,
+    no: 1,
     purchase: true,
     acquisition: "gachaTicket",
     cost: { lp: 0, shards: 0 }
@@ -496,7 +510,7 @@ test("人格チケットが無い場合、特異人格のチケット取得をre
   const rejected = reducer(withoutTicket, {
     type: "ADD_ROSTER",
     mode: "t",
-    no: 7,
+    no: 1,
     purchase: true,
     acquisition: "gachaTicket",
     cost: { lp: 0, shards: 0 }
