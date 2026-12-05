@@ -130,3 +130,61 @@ test("派生スキルは実在するスロットだけを参照し、番号は�
     }
   }
 });
+
+
+test("原典本文で切替条件を確認できた派生形態21件の条件を保持する", () => {
+  const checks = [
+    ["normal_personas", 136, "LCE E.G.O::AEDD", "出力最大-超高圧電流放電", "スキル4-2", "自分の電圧が3以上"],
+    ["normal_personas", 137, "LCE E.G.O::次元裂き", "四次角歪曲時系列切断", "スキル4-2", "自分の充電が15以上"],
+    ["tokui_personas", 16, "剣契頭目", "骨断", "スキル4-2", "マッチ敗北時（対象の攻撃終了後）"],
+    ["tokui_personas", 28, "夜の錐カピターノ", "夜の錐", "スキル4-2", "対象に深い傷がある"],
+    ["tokui_personas", 29, "鴻園 家主", "全黒仙丸-酉", "スキル2-2", "全黒仙丸-巳の攻撃後"],
+    ["tokui_personas", 29, "鴻園 家主", "全黒仙丸-寅", "スキル3-2", "全黒仙丸-卯の攻撃後"],
+    ["tokui_personas", 33, "黒獣-卯 筆頭", "黒獣 卯 奥義-雲解顕現", "スキル4-2", "天究星刀が10以上"],
+    ["tokui_personas", 34, "黒獣-酉 筆頭", "血天下鷄舞乱刀", "スキル4-2", "血闘本能が20"],
+    ["tokui_personas", 35, "黒獣-午 筆頭", "黒風馬脚月斬", "スキル4-2", "次のRに脚力【午】3を得た後、敵陣走破が5以上"],
+    ["tokui_personas", 36, "R社第四群 司令官", "処分", "スキル4-2", "自分の充電が15以上"],
+    ["tokui_personas", 40, "薬指野獣派 ドーセント", "クリティーク", "スキル0-2", "自分にレフレクスィヨンがなく、対象のデバフが3種以上"],
+    ["tokui_personas", 40, "薬指野獣派 ドーセント", "あなたの皮膚の下で脈動する赤い絵具を荒く", "スキル4-2", "対象のデバフが6種以上"],
+    ["tokui_personas", 44, "蜘蛛の巣 薬指の子方", "始まった展示会", "スキル0-2", "作品名：ファシアがある"],
+    ["tokui_personas", 44, "蜘蛛の巣 薬指の子方", "ファシアの食事時間よ", "スキル3-2", "作品名：ファシアがある"],
+    ["tokui_personas", 44, "蜘蛛の巣 薬指の子方", "抑圧された肉体の解放", "スキル4-2", "作品名：ファシアがある"],
+    ["tokui_personas", 45, "蜘蛛の巣 小指の子方", "回", "スキル0-2", "自分の呼吸が20以上"],
+    ["tokui_personas", 49, "蜘蛛の巣 薬指の親方", "設置美術第3号「簡易肋骨」", "スキル3-2", "対象のデバフの種類が5以上（第3ダイス的中時）"],
+    ["tokui_personas", 49, "蜘蛛の巣 薬指の親方", "閉場 - 設置美術第1号「あなた方がまき散らした肉と骨が客席となり」", "スキル4-2", "眺望が0（1戦闘に1回）"],
+    ["tokui_personas", 53, "夜明事務所フィクサーA", "正午の解体", "スキル0-2", "炎蝶の棺が30以上（加熱された棺がある場合は発動しない）"],
+    ["tokui_personas", 53, "夜明事務所フィクサーA", "射出-正午", "スキル4-2", "炎蝶の棺が30（加熱された棺がある場合は発動しない）"],
+    ["tokui_personas", 54, "夜明事務所フィクサーB", "燃えたぎる一撃", "スキル4-2", "不安定E.G.O::蜜蝋の翼状態"]
+  ];
+  for (const [collection, no, personaName, skillName, rank, condition] of checks) {
+    const persona = findPersona(collection, no);
+    assert.equal(persona.name, personaName, `人格 #${no} の識別`);
+    const skill = findSkill(persona, skillName);
+    assert.equal(skill.rank, rank, `${persona.name}: ${skillName} のランク`);
+    assert.equal(skill.derived_condition, condition, `${persona.name}: ${skillName} の切替条件`);
+  }
+});
+
+test("ランキングHTMLの内蔵人格DBはdata/db.jsonの派生条件と一致する", () => {
+  const html = readFileSync(new URL("../exports/リンバスTRPG_戦術スキル期待値ランキング.html", import.meta.url), "utf8");
+  const marker = '<script id="persona-data" type="application/json">';
+  const start = html.indexOf(marker);
+  assert.notEqual(start, -1, "ランキングHTMLにpersona-dataがある");
+  const contentStart = start + marker.length;
+  const end = html.indexOf("</script>", contentStart);
+  assert.notEqual(end, -1, "persona-dataが閉じている");
+  const embedded = JSON.parse(html.slice(contentStart, end));
+  for (const collection of ["normal_personas", "tokui_personas", "egos"]) {
+    const embeddedPeople = new Map((embedded[collection] || []).map((persona) => [`${persona.no}|${persona.name}`, persona]));
+    for (const persona of db[collection] || []) {
+      const counterpart = embeddedPeople.get(`${persona.no}|${persona.name}`);
+      assert.ok(counterpart, `${persona.name} がランキングHTML内にある`);
+      const embeddedSkills = new Map((counterpart.skills || []).map((skill) => [`${skill.name}|${skill.rank}`, skill]));
+      for (const skill of persona.skills || []) {
+        const embeddedSkill = embeddedSkills.get(`${skill.name}|${skill.rank}`);
+        assert.ok(embeddedSkill, `${persona.name}: ${skill.name} がランキングHTML内にある`);
+        assert.equal(embeddedSkill.derived_condition, skill.derived_condition, `${persona.name}: ${skill.name} の派生条件が一致する`);
+      }
+    }
+  }
+});
