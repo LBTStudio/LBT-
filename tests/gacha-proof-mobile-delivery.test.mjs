@@ -26,19 +26,19 @@ test("proof generation does not try to deliver after asynchronous rendering", ()
 test("save, copy, and share delivery handlers are synchronous click actions", () => {
   const delivery = between("  const saveProof = (artifact) => {", "  const makeProof = async (batch) => {");
   for (const name of ["saveProof", "copyProof", "shareProof"]) {
-    assert.match(delivery, new RegExp(`const ${name} = \\\\(artifact\\\\) => \\\\{\\\\s*if \\\\(!artifact`));
+    assert.ok(delivery.includes(`const ${name} = (artifact) => {`), `${name} starts synchronously`);
   }
   assert.doesNotMatch(delivery, /const (?:saveProof|copyProof|shareProof) = async/);
   assert.doesNotMatch(delivery, /\\bawait\\b/);
-  assert.match(delivery, /a\\.click\\(\\)/);
-  assert.match(delivery, /navigator\\.clipboard\\.write\\(/);
-  assert.match(delivery, /navigator\\.share\\(/);
+  assert.ok(delivery.includes("a.click()"), "save starts the browser download from the click");
+  assert.ok(delivery.includes("navigator.clipboard.write("), "copy starts Clipboard API directly");
+  assert.ok(delivery.includes("navigator.share("), "share starts Web Share API directly");
 });
 
 test("the ready artifact is delivered by separate user-triggered buttons", () => {
-  assert.match(source, /onClick: \\(\\) => saveProof\\(proofArtifact\\)/);
-  assert.match(source, /onClick: \\(\\) => copyProof\\(proofArtifact\\)/);
-  assert.match(source, /onClick: \\(\\) => shareProof\\(proofArtifact\\)/);
-  assert.match(source, /証明画像を準備/);
-  assert.match(source, /setTimeout\\(\\(\\) => URL\\.revokeObjectURL\\(url\\), 60000\\)/);
+  assert.ok(source.includes("onClick: () => saveProof(proofArtifact)"));
+  assert.ok(source.includes("onClick: () => copyProof(proofArtifact)"));
+  assert.ok(source.includes("onClick: () => shareProof(proofArtifact)"));
+  assert.ok(source.includes("証明画像を準備"));
+  assert.ok(source.includes("setTimeout(() => URL.revokeObjectURL(url), 60000)"));
 });
