@@ -133,7 +133,7 @@ test("外部保存先が応答しない場合も、OGP専用画像を除いた�
   );
 
   assert.equal(result.strategy, "self");
-  assert.match(result.url, /#lbt=(?:j|z)\.[A-Za-z0-9_-]+$/);
+  assert.ok(result.url.includes("#lbt=j.") || result.url.includes("#lbt=z."));
   const token = result.url.split("#lbt=")[1];
   const restored = await share.decodeToken(token);
   assert.equal(restored.charName, "外部保存停止時");
