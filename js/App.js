@@ -656,13 +656,10 @@ all.forEach(({ p, m }) => {
 function exportState(state) {
   const { ui, ...data } = state;
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  const _pn = state.personaSrc?.name ? `_${state.personaSrc.name.replace(/[\\/:*?"<>|\s]+/g, "")}` : "";
-  a.download = `${(state.charName || "character").replace(/[\\/:*?"<>|\s]+/g, "")}${_pn}_current-work_lbt.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
-  toast("\u73FE\u5728\u306E\u4F5C\u696D\u72B6\u614B\u3092\u4FDD\u5B58\u3057\u307E\u3057\u305F");
+  const _pn = state.personaSrc?.name ? `_${state.personaSrc.name.replace(/[\\/:*?"<>|\\s]+/g, "")}` : "";
+  const filename = `${(state.charName || "character").replace(/[\\/:*?"<>|\\s]+/g, "")}${_pn}_current-work_lbt.json`;
+  window.LBT_core.downloadBlob(blob, filename);
+  toast("現在の作業状態を保存しました");
 }
 /* V22: 所持人格・所持E.G.Oのみを単体ファイルとしてエクスポートする。
    統合セーブデータから分離し、所持データだけを別端末へ引き継ぐ運用を可能にする。
@@ -677,12 +674,8 @@ function exportRoster(state) {
     historyRecent: state.historyRecent || []
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  const cn = (state.charName || "character").replace(/[\\/:*?"<>|\s]+/g, "");
-  a.download = `${cn}_owned-library_lbt.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
+  const cn = (state.charName || "character").replace(/[\\/:*?"<>|\\s]+/g, "");
+  window.LBT_core.downloadBlob(blob, `${cn}_owned-library_lbt.json`);
   toast("所持ライブラリを保存しました");
 }
 
