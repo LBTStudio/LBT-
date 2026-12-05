@@ -133,7 +133,7 @@ test("外部保存先が応答しない場合も、OGP専用画像を除いた�
   );
 
   assert.equal(result.strategy, "self");
-  assert.ok(result.url.includes("#lbt=j.") || result.url.includes("#lbt=z."));
+  assert.match(result.url, /#lbt=(?:j|z)\.[A-Za-z0-9_-]+$/);
   const token = result.url.split("#lbt=")[1];
   const restored = await share.decodeToken(token);
   assert.equal(restored.charName, "外部保存停止時");
@@ -227,7 +227,7 @@ test("共有画像が未設定なら、残存するアップロードエラー�
     async () => { throw new Error("offline"); }
   );
   assert.equal(result.strategy, "self");
-  assert.match(result.url, /#lbt=(?:j|z)\\.[A-Za-z0-9_-]+$/);
+  assert.ok(result.url.includes("#lbt=j.") || result.url.includes("#lbt=z."));
   const restored = await share.decodeToken(result.url.split("#lbt=")[1]);
   assert.equal(restored.shareImageData, "");
 });
