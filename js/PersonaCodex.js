@@ -829,6 +829,7 @@ const PersonaCodex = ({ state, dispatch, ownedOnly = false }) => {
       type: "ADD_ROSTER",
       mode: personaMode,
       no: persona.no,
+      personaName: persona.name,
       purchase: true,
       acquisition,
       cost: { lp: cost.lp || 0, shards: cost.shards || 0 }
