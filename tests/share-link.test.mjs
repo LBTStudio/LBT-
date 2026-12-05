@@ -1260,6 +1260,69 @@ test("OGPカードはHTMLと同じく全角数字のHP/SAN強化値を反映す�
   assert.ok(drawnText.includes("55"), "SANは50+5として描画される");
 });
 
+
+test("手動共有画像がある場合も統計OGPカードを別生成し、人格名・HP・SAN・SPDを保持する", () => {
+  const drawnText = [];
+  const context = new Proxy({}, {
+    get(_target, property) {
+      if (property === "createLinearGradient") return () => ({ addColorStop() {} });
+      if (property === "fillText") return (value) => drawnText.push(String(value));
+      return () => {};
+    }
+  });
+  const document = {
+    createElement() {
+      return {
+        getContext: () => context,
+        toDataURL: () => "data:image/webp;base64,T0dQ"
+      };
+    }
+  };
+  const db = {
+    normal_personas: [{
+      no: 17, name: "共有人格の正式名", hp: "120", san: "45", speed: "3d6",
+      skills: [{ sin: "憤怒" }]
+    }],
+    tokui_personas: []
+  };
+  const share = loadShareLink(db, { document });
+  const manualImage = "data:image/webp;base64,VVNFUg==";
+  const snapshot = share.snapshotState({
+    charName: "プレイヤーPC名",
+    personaMode: "n",
+    personaNo: 17,
+    personaSrc: { name: "共有人格の正式名" },
+    hp: "120",
+    san: "45",
+    speed: "3d6",
+    skills: [{ sin: "憤怒" }],
+    shareImageData: manualImage,
+    roster: { personas: [] }
+  });
+
+  assert.equal(snapshot.shareImageData, manualImage, "シート用の手動画像は変更しない");
+  assert.equal(snapshot.ogpImageData, "data:image/webp;base64,T0dQ", "OGPカードを別に同梱する");
+  assert.ok(drawnText.includes("共有人格の正式名"), "PC名ではなく人格名を画像へ描画する");
+  assert.ok(drawnText.includes("120"), "現在のHPを画像へ描画する");
+  assert.ok(drawnText.includes("45"), "現在のSANを画像へ描画する");
+  assert.ok(drawnText.includes("3d6"), "現在の速度を画像へ描画する");
+});
+
+test("カスタム人格のOGP速度はpersonaSrc.speedから補完する", () => {
+  const share = loadShareLink();
+  const preview = share.sharePreview({
+    charName: "PC名",
+    personaMode: "custom",
+    personaSrc: { name: "カスタム人格名", hp: "111", san: "52", speed: "2d4+1" },
+    roster: { personas: [] }
+  });
+  assert.equal(preview.personaName, "カスタム人格名");
+  assert.equal(preview.hp, "111");
+  assert.equal(preview.san, "52");
+  assert.equal(preview.speed, "2d4+1");
+});
+
+
 test("基礎HP/SANが存在しない場合、OGPカードも共有HTMLと同じく未設定表示にする", () => {
   const share = loadShareLink();
   const preview = share.sharePreview({ charName: "未設定PC", personaMode: "custom", roster: { personas: [] } });
