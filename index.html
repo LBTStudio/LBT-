@@ -44,7 +44,7 @@ function loadDB(){
           return r.json();
         });
       }
-      readJSON("data/db.json?v=b7c452387abc6520130bc40518879cbcff0f3d06d901f9d7667164d2bbc456a7", {priority:"high"}).then(function(db){
+      readJSON("data/db.json?v=4e0e1ccd", {priority:"high"}).then(function(db){
         return Promise.allSettled([
           readJSON("data/items.json?v=b185394a"),
           readJSON("data/gacha-theme-packs.json?v=8d4dced2"),
@@ -87,7 +87,7 @@ function loadDB(){
       });
     }
     Promise.all([
-      readXHR("data/db.json?v=b7c452387abc6520130bc40518879cbcff0f3d06d901f9d7667164d2bbc456a7"),
+      readXHR("data/db.json?v=4e0e1ccd"),
       readXHR("data/items.json?v=b185394a"),
       readXHR("data/gacha-theme-packs.json?v=8d4dced2", true),
       readXHR("data/special-items.json?v=aaa21cfb")
