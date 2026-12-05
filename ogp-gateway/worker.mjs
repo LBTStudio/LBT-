@@ -195,7 +195,9 @@ export function previewFromSnapshot(snapshot) {
   };
   const hp = statusWithEnhancements("hp").trim().slice(0, 12) || "—";
   const san = statusWithEnhancements("san").trim().slice(0, 12) || "—";
-  const speed = String(snapshot?.speed ?? "—").trim().slice(0, 16) || "—";
+  const resolvedSpeed = [snapshot?.speed, snapshot?.personaSrc?.speed]
+    .find((value) => value !== "" && value !== null && value !== undefined);
+  const speed = String(resolvedSpeed ?? "—").trim().slice(0, 16) || "—";
   const primarySin = String(snapshot?.primarySin || primaryResourceAttribute(snapshot?.skills) || primaryResourceAttribute(snapshot?.personaSrc?.skills) || "").trim();
   const sync = selectedSync(snapshot);
   return {
@@ -254,8 +256,11 @@ async function enrichOfficialPersona(snapshot, fetchImpl) {
   // 新形式は personaRef.no、旧形式は personaNo を持つ。両方の識別子を解決する。
   const personaNo = ref?.no ?? snapshot?.personaNo;
   const hasOwn = (key) => Object.prototype.hasOwnProperty.call(snapshot || {}, key);
-  const needsName = !String(snapshot?.personaSrc?.name || snapshot?.charName || "").trim();
   const officialMode = ["n", "t"].includes(mode);
+  // 公式人格名はPC名（charName）とは別。PC名が存在してもpersonaRefのDB照合を省略しない。
+  const needsName = officialMode
+    ? !String(snapshot?.personaSrc?.name || ref?.name || "").trim()
+    : !String(snapshot?.personaSrc?.name || snapshot?.charName || "").trim();
   // 公式参照の欠落値はDBから補い、参照圧縮された強化もOGP計算用に解決する。
   const needsHp = officialMode && (!hasOwn("hp") || snapshot.hp === null || snapshot.hp === "");
   const needsSan = officialMode && (!hasOwn("san") || snapshot.san === null || snapshot.san === "");
@@ -337,7 +342,7 @@ function ogpHtml(requestUrl, snapshot, { skipImageRoute = false, forceImageRoute
      snapshot を渡さない場合にのみ previewFromSnapshot で求める。 */
   const preview = givenPreview || previewFromSnapshot(snapshot);
   const target = shareTarget(url);
-  const imageData = preview.shareImageData || preview.ogpImageData;
+  const imageData = preview.ogpImageData || preview.shareImageData;
   /* summary 経路は画像の有無を snapshot 読まずに判定できないため、
      静的な既定カードを使う。共有画像は /i を個別に叩いたときだけ効く。 */
   const image = skipImageRoute
@@ -381,7 +386,7 @@ export async function handleRequest(request, { fetchImpl = fetch } = {}) {
       }
     }
     const snapshot = await loadSnapshot(sources, fetchImpl);
-    if (url.pathname === "/i") return imageResponse(snapshot.shareImageData, request.method) || imageResponse(snapshot.ogpImageData, request.method) || new Response(null, { status: 302, headers: { Location: STATIC_FALLBACK_IMAGE, "Cache-Control": CACHE_CONTROL, "X-Content-Type-Options": "nosniff" } });
+    if (url.pathname === "/i") return imageResponse(snapshot.ogpImageData, request.method) || imageResponse(snapshot.shareImageData, request.method) || new Response(null, { status: 302, headers: { Location: STATIC_FALLBACK_IMAGE, "Cache-Control": CACHE_CONTROL, "X-Content-Type-Options": "nosniff" } });
     return ogpHtml(request.url, await enrichOfficialPersona(snapshot, fetchImpl));
   } catch (error) {
     return fallbackHtml(url, error?.message || "共有データの取得に失敗しました");

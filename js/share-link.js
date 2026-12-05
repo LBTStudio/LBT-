@@ -536,8 +536,9 @@
       snapshot.personaRef = { mode: source.personaMode, no: source.personaNo };
     }
     compactOfficialReferences(snapshot, window.DB);
-    // 手動画像が未設定の場合だけ、無料・無状態で読める既定OGPカードを共有データへ同梱する。
-    if (options.includeOgpImage !== false && !snapshot.shareImageData) {
+    // シートに表示する手動画像と、共有URLのOGPに使う統計カードは別用途。
+    // 手動画像が登録済みでも、人格名・HP・SAN・速度を含むOGPカードを独立して同梱する。
+    if (options.includeOgpImage !== false) {
       const generatedOgpImage = createDefaultOgpImageData(source);
       if (generatedOgpImage) snapshot.ogpImageData = generatedOgpImage;
     }
@@ -714,9 +715,10 @@
     // 速度は共有HTML側がstate.speedのみを表示する。公式参照化でキー自体が
     // 省略された場合に限りDBから戻し、明示的な空欄は「—」のままにする。
     const hasExplicitSpeed = !!state
-      && Object.prototype.hasOwnProperty.call(state, "speed")
-      && state.speed !== "";
-    const speedValue = String(hasExplicitSpeed ? state.speed ?? "" : (isOfficial ? official?.speed ?? "" : "")).trim();
+      && Object.prototype.hasOwnProperty.call(state, "speed");
+    const speedValue = String(hasExplicitSpeed
+      ? state.speed ?? ""
+      : (isOfficial ? official?.speed ?? "" : state?.personaSrc?.speed ?? "")).trim();
     const fallbackPersona = isOfficial && official ? official : state?.personaSrc;
     const primarySin = primaryResourceAttribute(state?.skills)
       || primaryResourceAttribute(fallbackPersona?.skills);

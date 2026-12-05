@@ -91,9 +91,14 @@ test("KV共有発行は人物別OGP画像URLを設定し、短いURLと復元用
   assert.ok(Number.isFinite(Date.parse(stored.options.metadata.lastAccessRefreshAt)));
 });
 
-test("短縮共有の画像ルートはtoken内の自動生成カードを返す", async () => {
+test("短縮共有の画像ルートは手動画像より統計OGPカードを優先し、カード未設定時は手動画像へ戻す", async () => {
   const env = makeEnv();
-  const snapshot = { _lbtShare: 1, charName: "画像を持つ人格", ogpImageData: "data:image/webp;base64,QUJDRA==" };
+  const snapshot = {
+    _lbtShare: 1,
+    charName: "画像を持つ人格",
+    shareImageData: "data:image/webp;base64,VVNFUg==",
+    ogpImageData: "data:image/webp;base64,T0dQ"
+  };
   const token = "j." + Buffer.from(JSON.stringify(snapshot), "utf8").toString("base64url");
   const published = await worker.fetch(publishRequest({
     token, preview: { personaName: "画像を持つ人格", hp: "120", san: "45", speed: "2-5", primarySin: "憤怒" }, fallbacks: [],
@@ -103,7 +108,16 @@ test("短縮共有の画像ルートはtoken内の自動生成カードを返す
   const response = await worker.fetch(new Request("https://lbt-ogp.lbtstudio-share.workers.dev/i/" + id), env);
   assert.equal(response.status, 200);
   assert.ok(response.headers.get("content-type").includes("image/webp"));
-  assert.equal(Buffer.from(await response.arrayBuffer()).toString("utf8"), "ABCD");
+  assert.equal(Buffer.from(await response.arrayBuffer()).toString("utf8"), "OGP");
+
+  const legacySnapshot = { _lbtShare: 1, charName: "旧共有", shareImageData: "data:image/webp;base64,VVNFUg==" };
+  const legacyToken = "j." + Buffer.from(JSON.stringify(legacySnapshot), "utf8").toString("base64url");
+  const legacyCreated = await worker.fetch(publishRequest({
+    token: legacyToken, preview: { personaName: "旧共有" }, fallbacks: [],
+  }), env);
+  const legacyId = (await legacyCreated.json()).id;
+  const fallback = await worker.fetch(new Request("https://lbt-ogp.lbtstudio-share.workers.dev/i/" + legacyId), env);
+  assert.equal(Buffer.from(await fallback.arrayBuffer()).toString("utf8"), "USER");
 });
 
 test("公開APIは不正origin・不正token・レート超過を拒否する", async () => {

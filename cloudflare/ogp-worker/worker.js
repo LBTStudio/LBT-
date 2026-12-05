@@ -394,7 +394,7 @@ function imageResponse(dataUri, method) {
 async function imageFromToken(token, method) {
   try {
     const snapshot = await decodeShareToken(token);
-    return imageResponse(snapshot.shareImageData, method) || imageResponse(snapshot.ogpImageData, method);
+    return imageResponse(snapshot.ogpImageData, method) || imageResponse(snapshot.shareImageData, method);
   } catch (_) { return null; }
 }
 
