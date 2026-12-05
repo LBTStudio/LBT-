@@ -224,9 +224,9 @@ test("ビルド内のタブ切替ではスクロールを保持し、別画面�
   assert.match(app, /React\.useLayoutEffect\(\(\) => \{[\s\S]*?previousMainScrollRouteKeyRef\.current = mainScrollRouteKey[\s\S]*?main\.scrollTop = 0/);
   assert.match(sections, /const setActiveBuildParamsTab = \(tab\) => \{[\s\S]*?previousScrollTop = main\?\.scrollTop[\s\S]*?requestAnimationFrame\(\(\) => requestAnimationFrame/);
   assert.match(sections, /previousShellHeight = shell\?\.getBoundingClientRect\(\)\.height/);
-  assert.match(sections, /currentShell\.style\.minHeight = `\\$\{Math\.ceil\(Math\.max\(previousShellHeight, currentHeight\)\)\}px`/);
+  assert.ok(sections.includes('currentShell.style.minHeight = `\u0024{Math.ceil(Math.max(previousShellHeight, currentHeight))}px`;'));
   assert.match(sections, /main\.style\.overflowAnchor = "none"/);
-  assert.match(sections, /main\.style\.overflowAnchor = "none"[\s\S]*?main\.scrollTop = nextScrollTop[\s\S]*?main\.style\.overflowAnchor = ""/);
+  assert.match(sections, /main\.style\.overflowAnchor = "none"[\s\S]*?main\.scrollTop = nextScrollTop[\s\S]*?main\.style\.overflowAnchor = previousOverflowAnchor/);
   assert.match(personaCodex, /focusBasicFormulaPanel !== true[\s\S]*?panel\.scrollIntoView[\s\S]*?focusBasicFormulaPanel: false/);
   assert.match(captureAudit, /build-section-scroll-preserved/);
   assert.match(captureAudit, /build-params-scroll-preserved/);
