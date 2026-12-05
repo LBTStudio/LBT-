@@ -8156,15 +8156,27 @@ const BuildParamsPanel = ({ state, dispatch }) => {
   const setActiveBuildParamsTab = (tab) => {
     if (tab === activeBuildParamsTab) return;
     const main = typeof document !== "undefined" ? document.getElementById("main-content") : null;
+    const shell = main?.querySelector(".build-params-shell");
     const previousScrollTop = main?.scrollTop;
+    const previousShellHeight = shell?.getBoundingClientRect().height;
+    const previousOverflowAnchor = main?.style.overflowAnchor || "";
     if (main) main.style.overflowAnchor = "none";
     dispatch({ type: "SET_UI", ui: { basicFormatTab: tab } });
-    if (!main || !Number.isFinite(previousScrollTop) || typeof requestAnimationFrame !== "function") return;
-    /* タブ内の表示高さが変わると Chromium がスクロールアンカーを別要素へ移し、
-       明示的に戻したscrollTopを次の描画で再補正することがある。
-       切替中だけアンカリングを止め、位置復元後の描画を1フレーム通してから戻す。 */
+    if (!main || !Number.isFinite(previousScrollTop) || typeof requestAnimationFrame !== "function") {
+      if (main) main.style.overflowAnchor = previousOverflowAnchor;
+      return;
+    }
+    /* 短いタブへ切り替えると出力パネルの高さが縮み、scrollHeight が減って
+       main の最大 scrollTop 自体が小さくなる。スクロール値を単純に戻すだけでは
+       Chromium が下端へクランプするため、出力パネルの高さを切替前より縮めない。
+       タブを往復しても一度確保した高さを保ち、閲覧位置のジャンプを防ぐ。 */
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (!main.isConnected) return;
+      const currentShell = main.querySelector(".build-params-shell");
+      if (currentShell && Number.isFinite(previousShellHeight)) {
+        const currentHeight = currentShell.getBoundingClientRect().height;
+        currentShell.style.minHeight = `${Math.ceil(Math.max(previousShellHeight, currentHeight))}px`;
+      }
       const maxScroll = Math.max(0, main.scrollHeight - main.clientHeight);
       const nextScrollTop = Math.min(previousScrollTop, maxScroll);
       const previousBehavior = main.style.scrollBehavior;
@@ -8172,7 +8184,7 @@ const BuildParamsPanel = ({ state, dispatch }) => {
       main.scrollTop = nextScrollTop;
       main.style.scrollBehavior = previousBehavior;
       requestAnimationFrame(() => {
-        if (main.isConnected) main.style.overflowAnchor = "";
+        if (main.isConnected) main.style.overflowAnchor = previousOverflowAnchor;
       });
     }));
   };
