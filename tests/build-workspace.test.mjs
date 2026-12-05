@@ -413,7 +413,9 @@ test("特異人格は指定購入できない（core P203 に購入が無い）"
      指定で好きな1つを選ぶ方法は core:336 の人格購入だけで、特異人格に存在しない。 */
   assert.match(codex, /const personaPurchaseBlocked = \(persona, mode\) => \(mode === "t" \? "特異人格は抽出しでのみ入手できます" : null\);/);
   /* カード上の獲得経路でも遮断する（押しても入らない）。 */
-  assert.match(codex, /const acquirePersona = \(persona, modeHint, successMessage\) => \{[\s\S]{0,1800}?const blocked = acquireHow === "purchase" \? personaPurchaseBlocked\(persona, personaMode\) : null;[\s\S]{0,100}?if \(blocked\) \{ toast\(blocked, "assertive"\); return; \}/);
+  assert.match(codex, /const acquirePersona = \(persona, modeHint, successMessage\) => \{[\s\S]{0,2200}?const acquisition = acquireHow === "purchase" \? "purchase"[\s\S]{0,250}?const blocked = acquisition === "purchase" \? personaPurchaseBlocked\(persona, personaMode\) : null;[\s\S]{0,100}?if \(blocked\) \{ toast\(blocked, "assertive"\); return; \}/);
+  assert.match(codex, /acquireHow === "ticket" \? "gachaTicket" : "gachaPaid"/);
+  assert.match(codex, /window\.LBT_purchaseCostOf\?\.\(state, action\)/);
   /* 詳細ダイアログの所持追加側も同じ判定を使う。 */
   assert.match(codex, /const addRoster = \(p\) => \{[\s\S]{0,180}?acquirePersona\(p, m, "所持リストへ追加"\);/);
   /* 購入選択中は特異人格カードの獲得ボタン自体を出さない。 */
