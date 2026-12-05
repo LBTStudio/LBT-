@@ -196,6 +196,35 @@
     }
   }
 
+  /* ---- Blob ダウンロード ----
+     大きいJSONや共有HTMLはブラウザが非同期に読み取るため、クリック直後に
+     Object URLを破棄しない。モバイルブラウザでも読込猶予を確保する。 */
+  const DOWNLOAD_URL_REVOKE_DELAY_MS = 60_000;
+  function downloadBlob(blob, filename) {
+    if (!blob || typeof blob.size !== "number") {
+      throw new TypeError("ダウンロードするBlobが不正です");
+    }
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = String(filename || "download");
+    anchor.rel = "noopener";
+    anchor.style.display = "none";
+    try {
+      document.body.appendChild(anchor);
+      anchor.click();
+    } catch (error) {
+      try { URL.revokeObjectURL(url); } catch (_) {}
+      throw error;
+    } finally {
+      anchor.remove();
+    }
+    setTimeout(() => {
+      try { URL.revokeObjectURL(url); } catch (_) {}
+    }, DOWNLOAD_URL_REVOKE_DELAY_MS);
+    return true;
+  }
+
   /* ---- 安全実行ヘルパー ----
      エラーを投得る操作を silent-fail させるための統一インターフェース。
      空の catch ブロックを散らさず、意図が明確な形で失敗を扱う。 */
@@ -297,6 +326,7 @@
     shapeSkillFromDB,
     shapeUniqueBuffFromDB,
     copyText,
+    downloadBlob,
     compressImageToDataUrl,
     safe
   });
