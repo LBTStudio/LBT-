@@ -29,7 +29,9 @@ jobs:
       - name: Install pinned PDF extraction dependency
         run: python -m pip install --disable-pip-version-check -r tools/provenance/requirements.txt
       - name: Regenerate asset hashes for verification diagnosis
-        run: node tools/sync-asset-versions.mjs
+        run: |
+          node tools/sync-asset-versions.mjs
+          grep -E 'CACHE_NAME|js/(state|PersonaCodex)\\.js\\?v=' index.html sw.js
       - name: Verify asset version hashes and Service Worker precache
         run: node tools/sync-asset-versions.mjs --check
       - name: Verify deployed Pages smoke-test syntax
