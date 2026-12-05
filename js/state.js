@@ -3100,11 +3100,15 @@ function purchaseCostOf(state, action) {
 
   if (action.type === "ADD_ROSTER") {
     if (!action.purchase) return null;
-    const mode = action.mode === "t" ? "t" : "n";
+    const mode = action.mode;
+    if (mode !== "n" && mode !== "t") return null;
     const acquisition = String(action.acquisition || "purchase");
     const catalog = mode === "t" ? (window.DB?.tokui_personas || []) : (window.DB?.normal_personas || []);
     const definition = catalog.find((persona) => String(persona?.no) === String(action.no));
     if (!definition) return null;
+    /* No が通常／特異の両方に存在しても、選択カードの名前とDB定義を一致させる。 */
+    const requestedName = String(action.personaName || "").trim();
+    if (requestedName && String(definition.name || "").trim() !== requestedName) return null;
 
     const ownsPersona = (state?.roster?.personas || []).length > 0;
     if (acquisition === "purchase") {
