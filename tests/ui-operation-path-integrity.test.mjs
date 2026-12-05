@@ -230,6 +230,9 @@ test("ビルド内のタブ切替ではスクロールを保持し、別画面�
   assert.match(personaCodex, /focusBasicFormulaPanel !== true[\s\S]*?panel\.scrollIntoView[\s\S]*?focusBasicFormulaPanel: false/);
   assert.match(captureAudit, /build-section-scroll-preserved/);
   assert.match(captureAudit, /build-params-scroll-preserved/);
+  assert.match(captureAudit, /navRect = nav && getComputedStyle\(nav\)\.display !== "none" \? nav\.getBoundingClientRect\(\) : null/);
+  assert.match(captureAudit, /navRect \? navRect\.top - 8 : innerHeight - 4/);
+  assert.match(captureAudit, /hitsTab: !!element && \(element === target \|\| target\.contains\(element\)\)/);
   assert.match(captureAudit, /section-navigation-scroll-reset/);
   assert.match(captureAudit, /ホームのスクロール位置が残っています/);
 });
