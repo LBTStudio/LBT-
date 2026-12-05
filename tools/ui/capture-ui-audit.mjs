@@ -971,6 +971,79 @@ async function captureProfile(browser, mode) {
     });
     await click(workbenchNav);
     await page.locator(".build-tabs").waitFor({ state: "visible", timeout: 10000 });
+    await attempt("build-section-scroll-preserved", async () => {
+      const main = page.locator("#main-content");
+      const before = await main.evaluate((el) => {
+        const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+        const requested = Math.min(72, maxScroll);
+        el.scrollTop = requested;
+        return { scrollTop: el.scrollTop, maxScroll };
+      });
+      if (before.scrollTop < 12) throw new Error("ビルド画面にスクロール可能な領域がなく、タブ切替を検証できません");
+      const personaTab = page.locator("#btab-persona").first();
+      if (mobile) await personaTab.tap({ timeout: 4000 });
+      else await personaTab.click({ timeout: 4000 });
+      await page.waitForFunction(() => document.querySelector("#btab-persona")?.getAttribute("aria-selected") === "true");
+      const after = await main.evaluate((el) => ({
+        scrollTop: el.scrollTop,
+        maxScroll: Math.max(0, el.scrollHeight - el.clientHeight)
+      }));
+      const expected = Math.min(before.scrollTop, after.maxScroll);
+      if (Math.abs(after.scrollTop - expected) > 2) {
+        throw new Error("ビルド内のタブ切替でスクロール位置が変化しています: " + JSON.stringify({ before, after, expected }));
+      }
+      await snap("build-section-scroll-preserved", "基本から人格へ切り替えても、ビルド作業面のスクロール位置を維持");
+      const baseTab = page.locator("#btab-baseinfo").first();
+      if (mobile) await baseTab.tap({ timeout: 4000 });
+      else await baseTab.click({ timeout: 4000 });
+      await page.waitForFunction(() => document.querySelector("#btab-baseinfo")?.getAttribute("aria-selected") === "true");
+    });
+    await attempt("build-params-scroll-preserved", async () => {
+      const main = page.locator("#main-content");
+      const tabs = page.locator(".build-params-tabs").first();
+      await tabs.waitFor({ state: "visible", timeout: 8000 });
+      await tabs.evaluate((el) => el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }));
+      await page.waitForTimeout(100);
+      const initialScrollTop = await main.evaluate((el) => el.scrollTop);
+      if (initialScrollTop < 12) throw new Error("出力パラメータのタブ位置までスクロールできません");
+      for (const id of ["labels", "formulas", "statuses"]) {
+        const tab = page.locator("#build-params-tab-" + id).first();
+        await tab.waitFor({ state: "visible", timeout: 4000 });
+        /* locator.click()/tap() は要素を自動でスクロールさせるため、
+           可視になっているタブ中央を直接クリック／タップし、検査操作自身の
+           scrollTop 変化と、タブ切替による変化を混同しない。 */
+        const box = await tab.boundingBox();
+        if (!box || box.width < 1 || box.height < 1) throw new Error("出力パラメータタブの操作領域がありません: " + id);
+        const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        const hit = await page.evaluate(({ x, y, id }) => {
+          const main = document.querySelector("#main-content");
+          const target = document.querySelector("#build-params-tab-" + id);
+          const rect = main?.getBoundingClientRect();
+          const element = document.elementFromPoint(x, y);
+          return {
+            insideMain: !!rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom,
+            hitsTab: !!target && !!element && (element === target || target.contains(element)),
+            targetRect: target ? (() => { const r = target.getBoundingClientRect(); return { left:r.left, top:r.top, right:r.right, bottom:r.bottom }; })() : null
+          };
+        }, { ...point, id });
+        if (!hit.insideMain || !hit.hitsTab) {
+          throw new Error("出力パラメータタブがスクロール領域内で直接操作できません: " + JSON.stringify({ id, point, hit }));
+        }
+        if (mobile) await page.touchscreen.tap(point.x, point.y);
+        else await page.mouse.click(point.x, point.y);
+        await page.waitForFunction((tabId) =>
+          document.querySelector("#build-params-tab-" + tabId)?.getAttribute("aria-selected") === "true", id);
+        /* Reactの描画と2段のrequestAnimationFrameによる位置復元が完了してから測る。 */
+        await page.evaluate(() => new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const currentScrollTop = await main.evaluate((el) => el.scrollTop);
+        if (Math.abs(currentScrollTop - initialScrollTop) > 2) {
+          throw new Error("ST／ラベル／代入式の切替でスクロール位置が変化しています: " + JSON.stringify({ id, initialScrollTop, currentScrollTop, point, hit }));
+        }
+      }
+      await snap("build-params-scroll-preserved", "ST・ラベル・代入式を切り替えても出力パラメータの閲覧位置を維持");
+    });
+
     const previewToggle=page.locator("#lbt-preview-edge-toggle").first();
     if(await visible(previewToggle)) {
       await previewToggle.hover().catch(()=>{});
