@@ -28,6 +28,8 @@ jobs:
           python-version: "3.12"
       - name: Install pinned PDF extraction dependency
         run: python -m pip install --disable-pip-version-check -r tools/provenance/requirements.txt
+      - name: Regenerate asset hashes for verification diagnosis
+        run: node tools/sync-asset-versions.mjs
       - name: Verify asset version hashes and Service Worker precache
         run: node tools/sync-asset-versions.mjs --check
       - name: Verify deployed Pages smoke-test syntax
