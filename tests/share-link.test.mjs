@@ -208,6 +208,30 @@ test("共有画像の圧縮見込みが32KB以内なら共有リンク発行を�
   assert.equal(checked.maxBytes, 32 * 1024);
 });
 
+test("共有画像が未設定なら、残存するアップロードエラーを無視して共有リンクを発行する", async () => {
+  const share = loadShareLink();
+  const state = {
+    charName: "画像なし共有",
+    shareImageData: "",
+    shareImageBlockedReason: "共有画像の圧縮見込みが規定量を超えています（36KB / 32KB）。共有リンクは発行しません。"
+  };
+
+  const checked = share.validateShareImageForPublish(state);
+  assert.equal(checked.ok, true);
+  assert.equal(checked.bytes, 0);
+  assert.equal(checked.maxBytes, 32 * 1024);
+
+  const result = await share.createPublishedUrl(
+    state,
+    "https://lbtstudio.github.io/LIMBUS_BUILD_TERMINAL/share.html",
+    async () => { throw new Error("offline"); }
+  );
+  assert.equal(result.strategy, "self");
+  assert.match(result.url, /#lbt=(?:j|z)\\.[A-Za-z0-9_-]+$/);
+  const restored = await share.decodeToken(result.url.split("#lbt=")[1]);
+  assert.equal(restored.shareImageData, "");
+});
+
 test("上限超過の画像選択が記録されている間は、以前の画像が残っていても共有リンクを発行しない", async () => {
   const share = loadShareLink();
   let requested = false;
