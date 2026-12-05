@@ -61,7 +61,7 @@
     if (!token) throw new Error("外部の共有データにLBTトークンがありません");
     const [state, db, items, specialItems] = await Promise.all([
       window.LBT_shareLink.decodeToken(token),
-      fetch("data/db.json?v=9172c714").then((response) => response.ok ? response.json() : {}).catch(() => ({})),
+      fetch("data/db.json?v=b7c452387abc6520130bc40518879cbcff0f3d06d901f9d7667164d2bbc456a7").then((response) => response.ok ? response.json() : {}).catch(() => ({})),
       fetch("data/items.json?v=b185394a").then((response) => response.ok ? response.json() : []).catch(() => []),
       fetch("data/special-items.json?v=aaa21cfb").then((response) => response.ok ? response.json() : []).catch(() => [])
     ]);
