@@ -168,6 +168,11 @@
   }
 
   function validateShareImageForPublish(state) {
+    const data = String(state?.shareImageData || "");
+    // 画像が未設定なら、以前のアップロード失敗理由は現在の共有条件に影響させない。
+    // 失敗時は shareImageData を空にしているため、古い理由だけが保存されて
+    // 「画像なし」でも共有できなくなる状態を防ぐ。
+    if (!data) return { ok: true, bytes: 0, maxBytes: SHARE_IMAGE_TARGET_BYTES };
     const blockedMessage = String(state?.shareImageBlockedReason || "").trim();
     if (blockedMessage) return {
       ok: false,
@@ -175,8 +180,6 @@
       maxBytes: SHARE_IMAGE_TARGET_BYTES,
       message: blockedMessage
     };
-    const data = String(state?.shareImageData || "");
-    if (!data) return { ok: true, bytes: 0, maxBytes: SHARE_IMAGE_TARGET_BYTES };
     const bytes = shareImageBytes(data);
     if (!bytes) return {
       ok: false,
