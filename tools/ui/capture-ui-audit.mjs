@@ -1012,22 +1012,35 @@ async function captureProfile(browser, mode) {
         /* locator.click()/tap() は要素を自動でスクロールさせるため、
            可視になっているタブ中央を直接クリック／タップし、検査操作自身の
            scrollTop 変化と、タブ切替による変化を混同しない。 */
-        const box = await tab.boundingBox();
-        if (!box || box.width < 1 || box.height < 1) throw new Error("出力パラメータタブの操作領域がありません: " + id);
-        const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-        const hit = await page.evaluate(({ x, y, id }) => {
+        const pointAndHit = await page.evaluate((id) => {
           const main = document.querySelector("#main-content");
           const target = document.querySelector("#build-params-tab-" + id);
-          const rect = main?.getBoundingClientRect();
-          const element = document.elementFromPoint(x, y);
+          const mainRect = main?.getBoundingClientRect();
+          const targetRect = target?.getBoundingClientRect();
+          const nav = document.querySelector(".btype-mobile-bottom-nav");
+          const navRect = nav && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect() : null;
+          if (!mainRect || !targetRect || targetRect.width < 1 || targetRect.height < 1) return null;
+          /* 320px幅ではタブが縦長になり、中央点が固定ボトムナビに隠れる。
+             タブ・main・viewport の交差領域から、ナビより上の操作可能点を選ぶ。 */
+          const left = Math.max(targetRect.left + 4, mainRect.left + 4, 4);
+          const right = Math.min(targetRect.right - 4, mainRect.right - 4, innerWidth - 4);
+          const top = Math.max(targetRect.top + 4, mainRect.top + 4, 4);
+          const bottom = Math.min(targetRect.bottom - 4, mainRect.bottom - 4, innerHeight - 4, navRect ? navRect.top - 8 : innerHeight - 4);
+          if (right <= left || bottom <= top) return { point: null, insideMain: false, hitsTab: false, targetRect: { left: targetRect.left, top: targetRect.top, right: targetRect.right, bottom: targetRect.bottom }, navTop: navRect?.top ?? null };
+          const point = { x: (left + right) / 2, y: (top + bottom) / 2 };
+          const element = document.elementFromPoint(point.x, point.y);
           return {
-            insideMain: !!rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom,
-            hitsTab: !!target && !!element && (element === target || target.contains(element)),
-            targetRect: target ? (() => { const r = target.getBoundingClientRect(); return { left:r.left, top:r.top, right:r.right, bottom:r.bottom }; })() : null
+            point,
+            insideMain: point.x >= mainRect.left && point.x <= mainRect.right && point.y >= mainRect.top && point.y <= mainRect.bottom,
+            hitsTab: !!element && (element === target || target.contains(element)),
+            hitElement: element ? { tag: element.tagName, className: typeof element.className === "string" ? element.className : "" } : null,
+            targetRect: { left: targetRect.left, top: targetRect.top, right: targetRect.right, bottom: targetRect.bottom },
+            navTop: navRect?.top ?? null
           };
-        }, { ...point, id });
-        if (!hit.insideMain || !hit.hitsTab) {
-          throw new Error("出力パラメータタブがスクロール領域内で直接操作できません: " + JSON.stringify({ id, point, hit }));
+        }, id);
+        const point = pointAndHit?.point;
+        if (!point || !pointAndHit.insideMain || !pointAndHit.hitsTab) {
+          throw new Error("出力パラメータタブに固定ナビと重ならない操作可能領域がありません: " + JSON.stringify({ id, pointAndHit }));
         }
         if (mobile) await page.touchscreen.tap(point.x, point.y);
         else await page.mouse.click(point.x, point.y);
