@@ -8157,19 +8157,23 @@ const BuildParamsPanel = ({ state, dispatch }) => {
     if (tab === activeBuildParamsTab) return;
     const main = typeof document !== "undefined" ? document.getElementById("main-content") : null;
     const previousScrollTop = main?.scrollTop;
+    if (main) main.style.overflowAnchor = "none";
     dispatch({ type: "SET_UI", ui: { basicFormatTab: tab } });
     if (!main || !Number.isFinite(previousScrollTop) || typeof requestAnimationFrame !== "function") return;
-    /* 非表示パネルの高さが切り替わった後、ブラウザーの自動スクロール補正が落ち着いてから
-       操作開始時の位置を戻す。ショートカットからの初回フォーカス移動は対象外。 */
+    /* タブ内の表示高さが変わると Chromium がスクロールアンカーを別要素へ移し、
+       明示的に戻したscrollTopを次の描画で再補正することがある。
+       切替中だけアンカリングを止め、位置復元後の描画を1フレーム通してから戻す。 */
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (!main.isConnected) return;
       const maxScroll = Math.max(0, main.scrollHeight - main.clientHeight);
       const nextScrollTop = Math.min(previousScrollTop, maxScroll);
-      if (Math.abs(main.scrollTop - nextScrollTop) <= 1) return;
       const previousBehavior = main.style.scrollBehavior;
       main.style.scrollBehavior = "auto";
       main.scrollTop = nextScrollTop;
       main.style.scrollBehavior = previousBehavior;
+      requestAnimationFrame(() => {
+        if (main.isConnected) main.style.overflowAnchor = "";
+      });
     }));
   };
   const setF = (field, value) => dispatch({ type: "SET_FIELD", field, value });
