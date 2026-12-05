@@ -4578,6 +4578,7 @@ const DrawLedgerPanel = ({ state }) => {
   const I = window.LBT_gachaIdentity;
   const [proofBusy, setProofBusy] = React.useState(null);
   const [proofNote, setProofNote] = React.useState(null);
+  const [proofArtifact, setProofArtifact] = React.useState(null);
   const [verifyReport, setVerifyReport] = React.useState(null);
 
   /* 画像は「見た目」と「埋め込みデータ」の両方を同じ記録から作る。片方だけ
@@ -4600,47 +4601,104 @@ const DrawLedgerPanel = ({ state }) => {
     return new Blob([P.embedProof(bytes, P.buildPayload(batch))], { type: "image/png" });
   };
 
-  const saveProof = (batch, blob) => {
-    const url = URL.createObjectURL(blob);
+  /* 配布は画像生成と分離する。Canvas／署名検証の await 後に share / clipboard /
+     download を呼ぶと、モバイルブラウザではユーザー操作権限が失効し得る。
+     準備完了後に表示する各ボタンから、配布APIを同期的に呼び出す。 */
+  const saveProof = (artifact) => {
+    if (!artifact || !artifact.blob) return;
+    const url = URL.createObjectURL(artifact.blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = P.fileName(batch);
+    a.download = artifact.fileName;
+    a.rel = "noopener";
+    a.style.display = "none";
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    /* Android のダウンロード処理が Blob を読み始めるまでの猶予を長めに取る。 */
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   };
 
-  const makeProof = async (batch, mode) => {
+  const copyProof = (artifact) => {
+    if (!artifact || !artifact.blob) return;
+    if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
+      setProofNote("このブラウザは画像のコピーに未対応です。保存をご利用ください。");
+      return;
+    }
+    let writing;
+    try {
+      /* 非同期処理を挟まず、ボタン操作の中で write() を開始する。 */
+      writing = navigator.clipboard.write([new ClipboardItem({ "image/png": artifact.blob })]);
+    } catch (e) {
+      setProofNote(`画像をコピーできませんでした: ${e.message}`);
+      return;
+    }
+    Promise.resolve(writing).then(() => {
+      setProofNote("証明画像をクリップボードへコピーしました。");
+    }).catch((e) => {
+      setProofNote(`画像をコピーできませんでした: ${e && e.message ? e.message : "ブラウザに拒否されました"}。保存をご利用ください。`);
+    });
+  };
+
+  const shareProof = (artifact) => {
+    if (!artifact || !artifact.blob) return;
+    let file;
+    try {
+      file = new File([artifact.blob], artifact.fileName, { type: "image/png" });
+    } catch (e) {
+      setProofNote(`共有ファイルを作れませんでした: ${e.message}`);
+      saveProof(artifact);
+      return;
+    }
+
+    /* 非対応端末では、同じクリック操作のまま保存へフォールバックする。 */
+    try {
+      if (typeof navigator.share !== "function" ||
+          (typeof navigator.canShare === "function" && !navigator.canShare({ files: [file] }))) {
+        saveProof(artifact);
+        setProofNote("この端末は画像の直接共有に未対応のため、証明画像を保存しました。");
+        return;
+      }
+    } catch (_) {
+      saveProof(artifact);
+      setProofNote("共有機能を確認できなかったため、証明画像を保存しました。");
+      return;
+    }
+
+    let sharing;
+    try {
+      /* share() 自体を Promise の後続処理へ送らず、クリック処理内で呼ぶ。 */
+      sharing = navigator.share({
+        files: [file],
+        title: "抽出証明",
+        text: "LIMBUS BUILD TERMINAL の抽出証明画像です。"
+      });
+    } catch (e) {
+      saveProof(artifact);
+      setProofNote(`共有を開始できなかったため、証明画像を保存しました: ${e.message}`);
+      return;
+    }
+    Promise.resolve(sharing).then(() => {
+      setProofNote("共有しました。");
+    }).catch((e) => {
+      /* 共有シートを閉じた場合はエラーとして扱わない。 */
+      if (e && e.name === "AbortError") return;
+      setProofNote(`共有できませんでした: ${e && e.message ? e.message : "ブラウザに拒否されました"}。下の保存ボタンをご利用ください。`);
+    });
+  };
+
+  const makeProof = async (batch) => {
     const key = batch.batchHash || "batch";
     if (!P || proofBusy) return;
     setProofBusy(key);
     setProofNote(null);
+    setProofArtifact(null);
     try {
       const blob = await buildProofBlob(batch);
-      if (mode === "copy") {
-        if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
-          setProofNote("このブラウザは画像のコピーに未対応です。保存をご利用ください。");
-        } else {
-          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-          setProofNote("証明画像をクリップボードへコピーしました。");
-        }
-      } else if (mode === "share") {
-        const file = new File([blob], P.fileName(batch), { type: "image/png" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: "抽出証明", text: "LIMBUS BUILD TERMINAL の抽出証明画像です。" });
-          setProofNote("共有しました。");
-        } else {
-          saveProof(batch, blob);
-          setProofNote("この端末は直接共有に未対応のため、画像を保存しました。");
-        }
-      } else {
-        saveProof(batch, blob);
-        setProofNote("証明画像を保存しました。画像を送るだけで、相手は同じアプリで照合できます。");
-      }
+      setProofArtifact({ key, blob, fileName: P.fileName(batch) });
+      setProofNote("証明画像を準備しました。保存・コピー・共有のいずれかを選んでください。");
     } catch (e) {
-      /* 共有ダイアログを閉じただけの AbortError は失敗ではない。 */
-      if (!e || e.name !== "AbortError") setProofNote(`証明画像を作れませんでした: ${e.message}`);
+      setProofNote(`証明画像を作れませんでした: ${e.message}`);
     } finally {
       setProofBusy(null);
     }
@@ -4771,11 +4829,19 @@ const DrawLedgerPanel = ({ state }) => {
             h("p", { className: "ledger-note" },
               `錨 ${fingerprint(batch.commit)} / 種 ${fingerprint(batch.serverSeed)} / ルール表 ${fingerprint(batch.rulesetHash)}`),
             h("div", { className: "draw-proof-actions" },
-              h(Button, { variant: "ghost", size: "sm", disabled: !P || proofBusy === (batch.batchHash || "batch"), onClick: () => makeProof(batch, "save") },
-                proofBusy === (batch.batchHash || "batch") ? "作成中…" : "証明画像を保存"),
-              h(Button, { variant: "ghost", size: "sm", disabled: !P || proofBusy === (batch.batchHash || "batch"), onClick: () => makeProof(batch, "copy") }, "画像をコピー"),
-              h(Button, { variant: "ghost", size: "sm", disabled: !P || proofBusy === (batch.batchHash || "batch"), onClick: () => makeProof(batch, "share") }, "共有"),
-              h("span", { className: "ledger-note" }, "結果と検証要素（署名・錨）を1枚にまとめます")))
+              proofArtifact && proofArtifact.key === (batch.batchHash || "batch")
+                ? h(React.Fragment, null,
+                  h(Button, { variant: "ghost", size: "sm", onClick: () => saveProof(proofArtifact) }, "証明画像を保存"),
+                  h(Button, { variant: "ghost", size: "sm", onClick: () => copyProof(proofArtifact) }, "画像をコピー"),
+                  h(Button, { variant: "ghost", size: "sm", onClick: () => shareProof(proofArtifact) }, "共有"),
+                  h(Button, { variant: "ghost", size: "sm", disabled: !!proofBusy, onClick: () => makeProof(batch) }, "再生成"))
+                : h(Button, {
+                  variant: "ghost",
+                  size: "sm",
+                  disabled: !P || !!proofBusy,
+                  onClick: () => makeProof(batch)
+                }, proofBusy === (batch.batchHash || "batch") ? "作成中…" : "証明画像を準備"),
+              h("span", { className: "ledger-note" }, "先に画像を準備し、次の操作で端末へ保存・コピー・共有します。")))
         );
       }))
     )
@@ -8087,7 +8153,41 @@ const BuildParamsPanel = ({ state, dispatch }) => {
   const h = React.createElement;
   const buildParamTabIds = ["statuses", "labels", "formulas"];
   const activeBuildParamsTab = buildParamTabIds.includes(state.ui?.basicFormatTab) ? state.ui.basicFormatTab : "statuses";
-  const setActiveBuildParamsTab = (tab) => dispatch({ type: "SET_UI", ui: { basicFormatTab: tab } });
+  const setActiveBuildParamsTab = (tab) => {
+    if (tab === activeBuildParamsTab) return;
+    const main = typeof document !== "undefined" ? document.getElementById("main-content") : null;
+    const shell = main?.querySelector(".build-params-shell");
+    const previousScrollTop = main?.scrollTop;
+    const previousShellHeight = shell?.getBoundingClientRect().height;
+    const previousOverflowAnchor = main?.style.overflowAnchor || "";
+    if (main) main.style.overflowAnchor = "none";
+    dispatch({ type: "SET_UI", ui: { basicFormatTab: tab } });
+    if (!main || !Number.isFinite(previousScrollTop) || typeof requestAnimationFrame !== "function") {
+      if (main) main.style.overflowAnchor = previousOverflowAnchor;
+      return;
+    }
+    /* 短いタブへ切り替えると出力パネルの高さが縮み、scrollHeight が減って
+       main の最大 scrollTop 自体が小さくなる。スクロール値を単純に戻すだけでは
+       Chromium が下端へクランプするため、出力パネルの高さを切替前より縮めない。
+       タブを往復しても一度確保した高さを保ち、閲覧位置のジャンプを防ぐ。 */
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!main.isConnected) return;
+      const currentShell = main.querySelector(".build-params-shell");
+      if (currentShell && Number.isFinite(previousShellHeight)) {
+        const currentHeight = currentShell.getBoundingClientRect().height;
+        currentShell.style.minHeight = `${Math.ceil(Math.max(previousShellHeight, currentHeight))}px`;
+      }
+      const maxScroll = Math.max(0, main.scrollHeight - main.clientHeight);
+      const nextScrollTop = Math.min(previousScrollTop, maxScroll);
+      const previousBehavior = main.style.scrollBehavior;
+      main.style.scrollBehavior = "auto";
+      main.scrollTop = nextScrollTop;
+      main.style.scrollBehavior = previousBehavior;
+      requestAnimationFrame(() => {
+        if (main.isConnected) main.style.overflowAnchor = previousOverflowAnchor;
+      });
+    }));
+  };
   const setF = (field, value) => dispatch({ type: "SET_FIELD", field, value });
   const addCs = (place = "status") => setF("customStatuses", [...(state.customStatuses || []), { id: `cs-${Date.now()}`, label: "", initial: 0, max: 99, place }]);
   const patchCs = (id, patch) => setF("customStatuses", (state.customStatuses || []).map((c) => c.id === id ? { ...c, ...patch } : c));
@@ -8419,7 +8519,7 @@ h("details", { className: "settings-major", "data-settings-category": "share" },
           h("div", { className: "settings-major-body stack-2" },
             h("p", { className: "settings-section-note" }, "カスタム代入式は「ビルド → 基本 → 代入式」で人格ごとに編集します。標準の組込式や自動補正は、ここから調整できます。"),
             h("button", { type: "button", className: "btn btn-secondary", onClick: () => dispatch({ type: "SET_UI", ui: { settingsView: "formulas" } }) }, "組込式・出力補助を調整"),
-            h("button", { type: "button", className: "btn btn-secondary", onClick: () => dispatch({ type: "SET_UI", ui: { currentSection: "baseinfo", basicFormatTab: "formulas" } }) }, "カスタム代入式を編集")
+            h("button", { type: "button", className: "btn btn-secondary", onClick: () => dispatch({ type: "SET_UI", ui: { currentSection: "baseinfo", basicFormatTab: "formulas", focusBasicFormulaPanel: true } }) }, "カスタム代入式を編集")
           )
         ),
         h("details", { className: "settings-major", "data-settings-category": "accounts", open: true },

@@ -656,13 +656,10 @@ all.forEach(({ p, m }) => {
 function exportState(state) {
   const { ui, ...data } = state;
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
   const _pn = state.personaSrc?.name ? `_${state.personaSrc.name.replace(/[\\/:*?"<>|\s]+/g, "")}` : "";
-  a.download = `${(state.charName || "character").replace(/[\\/:*?"<>|\s]+/g, "")}${_pn}_current-work_lbt.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
-  toast("\u73FE\u5728\u306E\u4F5C\u696D\u72B6\u614B\u3092\u4FDD\u5B58\u3057\u307E\u3057\u305F");
+  const filename = `${(state.charName || "character").replace(/[\\/:*?"<>|\s]+/g, "")}${_pn}_current-work_lbt.json`;
+  window.LBT_core.downloadBlob(blob, filename);
+  toast("現在の作業状態を保存しました");
 }
 /* V22: 所持人格・所持E.G.Oのみを単体ファイルとしてエクスポートする。
    統合セーブデータから分離し、所持データだけを別端末へ引き継ぐ運用を可能にする。
@@ -677,12 +674,8 @@ function exportRoster(state) {
     historyRecent: state.historyRecent || []
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
   const cn = (state.charName || "character").replace(/[\\/:*?"<>|\s]+/g, "");
-  a.download = `${cn}_owned-library_lbt.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
+  window.LBT_core.downloadBlob(blob, `${cn}_owned-library_lbt.json`);
   toast("所持ライブラリを保存しました");
 }
 
@@ -1469,7 +1462,7 @@ const HomeLauncher = ({
     {
       id: "formulas", title: "カスタム代入式", description: "ビルド → 基本 → 代入式で人格ごとの式を編集",
       terms: "カスタム代入式 代入式 計算式 独自計算式 変数",
-      run: () => navigate("baseinfo", { basicFormatTab: "formulas" })
+      run: () => navigate("baseinfo", { basicFormatTab: "formulas", focusBasicFormulaPanel: true })
     },
     {
       id: "settings", title: "詳細設定・組込式", description: "組込式・自動補正・追加出力を調整",
@@ -1981,16 +1974,15 @@ const App = () => {
     return () => document.removeEventListener("focusin", onFocusIn, true);
   }, []);
   const current = state.ui.currentSection || "home";
-  /* 画面本体は同じ scroll container を使うため、currentSection だけ変えても
-     scrollTop が残り、次画面の見出しが画面外へ飛ぶ。実際の画面/サブ画面が
-     切り替わった時だけ先頭へ戻し、検索や入力など同一画面内の更新では保持する。 */
+  const isBuildWorkspace = ["baseinfo", "persona", "skill", "passive", "enh", "support", "ego", "spirit", "items-build"].includes(current);
+  /* ビルドの各タブは同じ作業面を切り替えるため、編集中のスクロール位置を維持する。
+     ビルド外の画面・サブ画面へ移動したときだけ、共有スクロール領域を先頭へ戻す。 */
   const mainScrollRouteKey = [
-    current,
+    isBuildWorkspace ? "build" : current,
     state.ui.libraryTab || "",
     state.ui.shopView || "",
     state.ui.shopTab || "",
-    state.ui.settingsView || "",
-    state.ui.basicFormatTab || ""
+    state.ui.settingsView || ""
   ].join("::");
   const previousMainScrollRouteKeyRef = React.useRef(mainScrollRouteKey);
   React.useLayoutEffect(() => {
@@ -2003,7 +1995,6 @@ const App = () => {
     main.scrollTop = 0;
     main.style.scrollBehavior = previousBehavior;
   }, [mainScrollRouteKey]);
-  const isBuildWorkspace = ["baseinfo", "persona", "skill", "passive", "enh", "support", "ego", "spirit", "items-build"].includes(current);
   const sec = SECTIONS.find((s) => s.id === current) || SECTIONS[0];
   const renderSection = () => {
     switch (current) {

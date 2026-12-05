@@ -297,15 +297,7 @@
 
   function downloadText(name, text, type = "application/json") {
     const blob = new Blob([text], { type });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = name;
-    anchor.style.display = "none";
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    window.LBT_core.downloadBlob(blob, name);
   }
   function downloadSnapshot(payload = null, suffix = "full-account-backup") {
     const value = validateSnapshot(payload || collectLocalSnapshot({ enforceCloudLimit: false }), { enforceCloudLimit: false });

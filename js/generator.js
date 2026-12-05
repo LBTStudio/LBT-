@@ -2380,18 +2380,7 @@ async function openShareSheet(state) {
       setStatus("download", "is-progress", "\u751F\u6210\u4E2D\u2026");
       try {
         const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => {
-          try {
-            URL.revokeObjectURL(a.href);
-          } catch (e) {
-          }
-        }, 1e3);
+        window.LBT_core.downloadBlob(blob, filename);
         setStatus("download", "is-ok", `\u2713 ${filename} \u3092\u4FDD\u5B58`);
       } catch (e) {
         setStatus("download", "is-err", "\u2717 \u30C0\u30A6\u30F3\u30ED\u30FC\u30C9\u5931\u6557");
