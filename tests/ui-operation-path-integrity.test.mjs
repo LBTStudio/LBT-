@@ -216,9 +216,14 @@ test("チュートリアルのスマホ撮影は数pxの端スクロールだけ
   assert.match(capture, /scrollport\.scrollTop = 0/);
 });
 
-test("画面・サブ画面の切替時は中央スクロールを先頭へ戻し、同一画面の編集では保持する", () => {
-  assert.match(app, /const mainScrollRouteKey = \[[\s\S]*?current,[\s\S]*?libraryTab[\s\S]*?shopView[\s\S]*?settingsView[\s\S]*?basicFormatTab/);
+test("ビルド内のタブ切替ではスクロールを保持し、別画面への移動では先頭へ戻す", () => {
+  assert.match(app, /const isBuildWorkspace = \["baseinfo", "persona", "skill", "passive", "enh", "support", "ego", "spirit", "items-build"\]/);
+  const routeKey = app.match(/const mainScrollRouteKey = \[[\s\S]*?\]\.join\("::"\);/)?.[0] || "";
+  assert.match(routeKey, /isBuildWorkspace \? "build" : current/);
+  assert.doesNotMatch(routeKey, /basicFormatTab/);
   assert.match(app, /React\.useLayoutEffect\(\(\) => \{[\s\S]*?previousMainScrollRouteKeyRef\.current = mainScrollRouteKey[\s\S]*?main\.scrollTop = 0/);
+  assert.match(sections, /const setActiveBuildParamsTab = \(tab\) => \{[\s\S]*?previousScrollTop = main\?\.scrollTop[\s\S]*?requestAnimationFrame\(\(\) => requestAnimationFrame/);
+  assert.match(persona, /focusBasicFormulaPanel !== true[\s\S]*?panel\.scrollIntoView[\s\S]*?focusBasicFormulaPanel: false/);
   assert.match(captureAudit, /section-navigation-scroll-reset/);
   assert.match(captureAudit, /ホームのスクロール位置が残っています/);
 });
