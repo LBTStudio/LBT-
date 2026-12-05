@@ -55,8 +55,8 @@ test("人格ショップの指定購入は通常人格の mode:n + No を使い�
 test("人格図鑑のクイック獲得ボタンは全面選択ボタンより手前にあり、購入失敗を成功扱いしない", () => {
   assert.match(personaCss, /\.p-card \.p-card-quick-acquire\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*2/s);
   assert.match(personaCss, /\.p-card-hit\s*\{/);
-  const guard = personaSource.indexOf("const affordability = window.LBT_purchaseAffordability?.(state, cost)");
-  const dispatch = personaSource.indexOf('dispatch({ type: "ADD_ROSTER", mode: personaMode', guard);
+  const guard = personaSource.indexOf("const actualCost = window.LBT_purchaseCostOf?.(state, action)");
+  const dispatch = personaSource.indexOf("dispatch(action);", guard);
   const success = personaSource.indexOf("toast(successMessage ||", dispatch);
   assert.ok(guard >= 0, "共通購入処理に残高チェックがある");
   assert.ok(dispatch > guard, "残高確認後にだけ action を dispatch する");
@@ -64,7 +64,7 @@ test("人格図鑑のクイック獲得ボタンは全面選択ボタンより�
 });
 
 test("人格図鑑は選択した取得方法をreducerへ渡し、reducer受理前に成功扱いしない", () => {
-  assert.match(personaSource, /const acquisition = acquireHow === "purchase" \? "purchase"[\s\S]*?acquisition,$/);
+  assert.match(personaSource, /const acquisition = acquireHow === "purchase" \? "purchase"[\s\S]*?acquisition,/);
   assert.match(personaSource, /window\.LBT_purchaseCostOf\?\.\(state, action\)/);
   assert.match(personaSource, /acquisition === "gachaTicket"/);
   assert.match(personaSource, /window\.LBT_computeTicketBalance\?\./);
