@@ -413,7 +413,9 @@ test("特異人格は指定購入できない（core P203 に購入が無い）"
      指定で好きな1つを選ぶ方法は core:336 の人格購入だけで、特異人格に存在しない。 */
   assert.match(codex, /const personaPurchaseBlocked = \(persona, mode\) => \(mode === "t" \? "特異人格は抽出しでのみ入手できます" : null\);/);
   /* カード上の獲得経路でも遮断する（押しても入らない）。 */
-  assert.match(codex, /const acquirePersona = \(persona, modeHint, successMessage\) => \{[\s\S]{0,1800}?const blocked = acquireHow === "purchase" \? personaPurchaseBlocked\(persona, personaMode\) : null;[\s\S]{0,100}?if \(blocked\) \{ toast\(blocked, "assertive"\); return; \}/);
+  assert.match(codex, /const acquirePersona = \(persona, modeHint, successMessage\) => \{[\s\S]{0,2200}?const acquisition = acquireHow === "purchase" \? "purchase"[\s\S]{0,250}?const blocked = acquisition === "purchase" \? personaPurchaseBlocked\(persona, personaMode\) : null;[\s\S]{0,100}?if \(blocked\) \{ toast\(blocked, "assertive"\); return; \}/);
+  assert.match(codex, /acquireHow === "ticket" \? "gachaTicket" : "gachaPaid"/);
+  assert.match(codex, /window\.LBT_purchaseCostOf\?\.\(state, action\)/);
   /* 詳細ダイアログの所持追加側も同じ判定を使う。 */
   assert.match(codex, /const addRoster = \(p\) => \{[\s\S]{0,180}?acquirePersona\(p, m, "所持リストへ追加"\);/);
   /* 購入選択中は特異人格カードの獲得ボタン自体を出さない。 */
@@ -1038,7 +1040,10 @@ test("取得は種別と方法から金額を自動計算し、直近リザル�
   assert.match(addRoster, /ref: \{ kind: "rosterPersona", uid \}/);
   const purchaseCostOf = state.slice(state.indexOf("function purchaseCostOf"), state.indexOf("window.LBT_purchaseCostOf"));
   assert.match(purchaseCostOf, /window\.LBT_acquireCost\?\.\("persona", "purchase", \{ ownsPersona \}\)/);
-  assert.match(purchaseCostOf, /if \(!action\.purchase \|\| action\.mode !== "n"\) return null;/);
+  assert.match(purchaseCostOf, /if \(!action\.purchase\) return null;/);
+  assert.match(purchaseCostOf, /if \(mode !== "n" && mode !== "t"\) return null;/);
+  assert.match(purchaseCostOf, /const acquisition = String\(action\.acquisition \|\| "purchase"\);/);
+  assert.match(purchaseCostOf, /if \(acquisition === "purchase"\) \{/);
   assert.match(purchaseCostOf, /window\.DB\?\.normal_personas/);
   assert.match(purchaseCostOf, /if \(!Number\.isSafeInteger\(lp\) \|\| lp <= 0 \|\| !Number\.isSafeInteger\(shards\) \|\| shards !== 0\) return null;/);
 });
@@ -1099,7 +1104,9 @@ test("人格の所持化は取得方法を選べるワンボタンになり、�
   assert.match(codex, /isInRoster && \/\* @__PURE__ \*\/ React\.createElement\(Button, \{ variant: "primary", onClick: onEquip/);
   assert.match(codex, /const \[acquireHow, setAcquireHow\] = React\.useState\("purchase"\);/);
   /* 導入は購入として明細に落ちる。 */
-  assert.match(codex, /dispatch\(\{ type: "ADD_ROSTER", mode: personaMode, no: persona\.no, purchase: true, cost: \{ lp: cost\.lp \|\| 0, shards: cost\.shards \|\| 0 \} \}\);/);
+  assert.match(codex, /const action = \{[\s\S]*?type: "ADD_ROSTER",[\s\S]*?mode: personaMode,[\s\S]*?no: persona\.no,[\s\S]*?personaName: persona\.name,[\s\S]*?purchase: true,[\s\S]*?acquisition,[\s\S]*?cost: \{ lp: cost\.lp \|\| 0, shards: cost\.shards \|\| 0 \}[\s\S]*?\};/);
+  assert.match(codex, /window\.LBT_purchaseCostOf\?\.\(state, action\)/);
+  assert.match(codex, /dispatch\(action\);/);
 /* 固有バフの案内は実装どおり「装備中パネル」を指す。 */
   assert.match(codex, /\\u88C5\\u5099\\u4E2D\\u30DA\\u30F3\\u30EB\\u306E\\u300C\\u56FA\\u6709\\u30D0\\u30D5/);
   /* 案内は「装備中パネル」を指すため、素の「パネルの…」だけにはしない。

@@ -818,12 +818,35 @@ const PersonaCodex = ({ state, dispatch, ownedOnly = false }) => {
       toast(`『${persona.name}』は既に所持しています`);
       return;
     }
-    /* 指定購入は通常人格だけ。特異人格は抽出のみ。 */
-    const blocked = acquireHow === "purchase" ? personaPurchaseBlocked(persona, personaMode) : null;
+    /* 選択した取得方法を action に保持する。特異人格の指定購入は不可だが、
+       ランダム抽出・配布チケットによる取得は通常人格と同じ所持登録経路を使う。 */
+    const acquisition = acquireHow === "purchase" ? "purchase"
+      : acquireHow === "ticket" ? "gachaTicket" : "gachaPaid";
+    const blocked = acquisition === "purchase" ? personaPurchaseBlocked(persona, personaMode) : null;
     if (blocked) { toast(blocked, "assertive"); return; }
     const cost = resolveAcquireCost("persona", acquireHow, { name: persona.name, ownsPersona: (state.roster?.personas || []).length > 0 });
-    /* reducer は残高不足なら state を変更せず return する。判定自体が無い状態でも成功通知を出さない。 */
-    const affordability = window.LBT_purchaseAffordability?.(state, cost);
+    const action = {
+      type: "ADD_ROSTER",
+      mode: personaMode,
+      no: persona.no,
+      personaName: persona.name,
+      purchase: true,
+      acquisition,
+      cost: { lp: cost.lp || 0, shards: cost.shards || 0 }
+    };
+    /* 画面の表示額ではなく、reducer と同じ価格解決結果を先に照合する。
+       action が拒否される条件を見落として成功通知だけ出す状態を防ぐ。 */
+    const actualCost = window.LBT_purchaseCostOf?.(state, action);
+    if (!actualCost) {
+      toast("この取得方法では人格を獲得できません。方法と人格種別を確認してください", "assertive");
+      return;
+    }
+    if (Number(actualCost.lp) !== Number(cost.lp || 0)
+        || Number(actualCost.shards) !== Number(cost.shards || 0)) {
+      toast("取得価格が更新されました。画面を再読み込みして再度お試しください", "assertive");
+      return;
+    }
+    const affordability = window.LBT_purchaseAffordability?.(state, actualCost);
     if (!affordability) {
       toast("取得費用を検証できません。ページを再読み込みしてください", "assertive");
       return;
@@ -832,7 +855,14 @@ const PersonaCodex = ({ state, dispatch, ownedOnly = false }) => {
       toast(affordability.reason || "残高が不足しています", "assertive");
       return;
     }
-    dispatch({ type: "ADD_ROSTER", mode: personaMode, no: persona.no, purchase: true, cost: { lp: cost.lp || 0, shards: cost.shards || 0 } });
+    if (acquisition === "gachaTicket") {
+      const tickets = window.LBT_computeTicketBalance?.(state.results || [], state.entries || []);
+      if ((Number(tickets?.persona) || 0) < 1) {
+        toast("人格抽出チケットがありません", "assertive");
+        return;
+      }
+    }
+    dispatch(action);
     toast(successMessage || `${persona.name} を獲得しました（${cost.label}）`, "assertive");
   };
 

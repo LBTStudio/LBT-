@@ -3099,15 +3099,38 @@ function purchaseCostOf(state, action) {
   };
 
   if (action.type === "ADD_ROSTER") {
-    if (!action.purchase || action.mode !== "n") return null;
-    const definition = (window.DB?.normal_personas || []).find((persona) =>
-      String(persona?.no) === String(action.no));
+    if (!action.purchase) return null;
+    const mode = action.mode;
+    if (mode !== "n" && mode !== "t") return null;
+    const acquisition = String(action.acquisition || "purchase");
+    const catalog = mode === "t" ? (window.DB?.tokui_personas || []) : (window.DB?.normal_personas || []);
+    const definition = catalog.find((persona) => String(persona?.no) === String(action.no));
     if (!definition) return null;
+    /* No が通常／特異の両方に存在しても、選択カードの名前とDB定義を一致させる。 */
+    const requestedName = String(action.personaName || "").trim();
+    if (requestedName && String(definition.name || "").trim() !== requestedName) return null;
+
     const ownsPersona = (state?.roster?.personas || []).length > 0;
-    const rule = window.LBT_acquireCost?.("persona", "purchase", { ownsPersona });
+    if (acquisition === "purchase") {
+      /* 指定購入は通常人格だけ。特異人格を購入として通さない。 */
+      if (mode !== "n") return null;
+      const rule = window.LBT_acquireCost?.("persona", "purchase", { ownsPersona });
+      const lp = Number(rule?.lp);
+      const shards = Number(rule?.shards || 0);
+      if (!Number.isSafeInteger(lp) || lp <= 0 || !Number.isSafeInteger(shards) || shards !== 0) return null;
+      return normalizeCurrency(rule);
+    }
+
+    /* 人格図鑑の「抽出」「配布チケット」は、見た目のボタン名だけでなく
+       acquisition として reducer まで渡す。特異人格も抽出結果として取得できる。 */
+    if (acquisition !== "gachaPaid" && acquisition !== "gachaTicket") return null;
+    const provenance = acquisition === "gachaTicket" ? "gachaTicket" : "gachaPaid";
+    const rule = window.LBT_acquireCost?.("persona", provenance, { ownsPersona });
     const lp = Number(rule?.lp);
     const shards = Number(rule?.shards || 0);
-    if (!Number.isSafeInteger(lp) || lp <= 0 || !Number.isSafeInteger(shards) || shards !== 0) return null;
+    if (!Number.isSafeInteger(lp) || lp < 0 || !Number.isSafeInteger(shards) || shards < 0) return null;
+    if (acquisition === "gachaTicket" && (lp !== 0 || shards !== 0)) return null;
+    if (acquisition === "gachaPaid" && shards !== 0) return null;
     return normalizeCurrency(rule);
   }
 
@@ -4492,6 +4515,11 @@ function appReducer(state, action) {
        || ((action.type === "ADD_ROSTER_SUPPORT" || action.type === "ADD_ROSTER_SPIRIT") && action.purchase !== false && !cost)
        || (action.type === "ADD_ENHANCEMENT" && !cost)) return state;
     if (cost && !purchaseAffordability(state, cost).ok) return state;
+    /* 人格図鑑から配布チケットで獲得する場合も、残数確認を reducer 境界で行う。 */
+    if (action.type === "ADD_ROSTER" && action.purchase && action.acquisition === "gachaTicket") {
+      const available = ticketTotal(computeTicketBalance(state.results || [], state.entries || []), "persona", null);
+      if (available < 1) return state;
+    }
   }
   switch (action.type) {
     case "SET_FIELD": {
@@ -4876,10 +4904,12 @@ function appReducer(state, action) {
       const uniqKey = `${mode}:${no}`;
       if (state.roster.personas.some((p) => `${p.mode}:${p.no}` === uniqKey)) return state;
       const hadPersonaBefore = state.roster.personas.length > 0;
+      const acquisition = action.purchase ? String(action.acquisition || "purchase") : "";
+      const usesPersonaTicket = acquisition === "gachaTicket";
       const uid = makeOwnedUid("pr");
       const entry = { uid, no, mode, syncRank: null, syncMax: false, lcb: false, equipped: false, notes: "", via: normalizeVia(action.via) };
       const next = { ...state, roster: { ...state.roster, personas: [...state.roster.personas, entry] } };
-      const withTicket = hadPersonaBefore || action.skipInitialTicketConsumption === true
+      const withTicket = hadPersonaBefore || action.skipInitialTicketConsumption === true || usesPersonaTicket
         ? next
         : consumeInitialPersonaTicket(next, action.resultId);
       if (!action.purchase) return withTicket;
@@ -4889,7 +4919,13 @@ function appReducer(state, action) {
          倒すので、人格だけ帰属が違うことはない。 */
       const purchaseCost = purchaseCostOf(state, action);
       if (!purchaseCost) return state;
-      return appendLedgerEntry(withTicket, {
+      /* チケット経路は通貨0でも、実在するチケットを1枚使った明細を残す。
+         これが初回チケットなら自動消費は抑止し、二重に引かない。 */
+      const acquired = usesPersonaTicket
+        ? appendTicketSpend(withTicket, "persona", null, 1,
+            { kind: "personaCodexAcquisition", mode, no }, action.resultId)
+        : withTicket;
+      return appendLedgerEntry(acquired, {
         kind: "persona",
         name: persona?.name || `人格 ${mode.toUpperCase()} No.${no}`,
         cost: normalizeCurrency(purchaseCost),

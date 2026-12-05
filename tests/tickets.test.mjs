@@ -7,7 +7,7 @@ import { loadRuntime } from "../tools/provenance/pipeline-harness.mjs";
 /* 抽出チケットは卓で報酬として受け渡されるため、リザルトの収入として管理する。
    所持の残数は「全リザルトの収入 − 全明細の消費」で求める。 */
 
-const DB = { normal_personas: [{ no: 1, name: "黒雲会組員" }], tokui_personas: [], egos: [], items: [] };
+const DB = { normal_personas: [{ no: 1, name: "黒雲会組員" }], tokui_personas: [{ no: 1, name: "特異人格テスト" }], egos: [], items: [] };
 const window = { DB, console, URL, TextEncoder, TextDecoder, setTimeout, clearTimeout };
 const context = { window, console, URL, TextEncoder, TextDecoder, setTimeout, clearTimeout };
 context.globalThis = context;
@@ -408,6 +408,114 @@ test("初期作成の30LPから人格購入が差し引かれる", () => {
 const ticketBalance = (s) => context.window.LBT_computeTicketBalance(s.results, s.entries);
 const freshState = () => context.window.LBT_normalizeStateShape({
   roster: { personas: [], egos: [], supports: [], spirits: [] }, results: [], entries: [], inventory: []
+});
+
+test("特異人格の抽出は purchase ではなく gachaPaid として所持・価格へ反映する", () => {
+  const fresh = freshState();
+  const acquired = reducer(fresh, {
+    type: "ADD_ROSTER",
+    mode: "t",
+    no: 1,
+    purchase: true,
+    acquisition: "gachaPaid",
+    cost: { lp: 0, shards: 0 }
+  });
+  assert.equal(acquired.roster.personas.length, 1, "特異人格を所持へ追加する");
+  assert.equal(acquired.roster.personas[0].mode, "t", "通常人格と区別して保存する");
+  const entry = acquired.entries.find((item) => item.kind === "persona");
+  assert.equal(entry?.cost.lp, 0, "初回の人格抽出は無料");
+  assert.equal(ticketBalance(acquired).persona, 0, "初回の無料抽出は初期作成チケットを1枚だけ処理する");
+});
+
+test("所持人格がある場合の特異人格抽出は100LPを支払い、所持へ反映する", () => {
+  let state = reducer(freshState(), { type: "ADD_ROSTER", mode: "n", no: 1 });
+  state = reducer(state, {
+    type: "ADD_RESULT",
+    name: "抽出費用",
+    income: { lp: 100 }
+  });
+  const acquired = reducer(state, {
+    type: "ADD_ROSTER",
+    mode: "t",
+    no: 1,
+    purchase: true,
+    acquisition: "gachaPaid",
+    cost: { lp: 100, shards: 0 }
+  });
+  assert.equal(acquired.roster.personas.length, 2, "2体目の特異人格も所持へ追加する");
+  assert.equal(acquired.entries.filter((item) => item.kind === "persona").at(-1)?.cost.lp, 100);
+  assert.equal(context.window.LBT_computeLedgerBalance(acquired.results, acquired.entries).lp, 30,
+    "抽出100LPだけを差し引き、初期収入30LPは維持する");
+});
+
+test("通常人格と特異人格のNoが重複していても、名前不一致なら通常人格へすり替えない", () => {
+  const state = freshState();
+  const rejected = reducer(state, {
+    type: "ADD_ROSTER",
+    mode: "n",
+    no: 1,
+    personaName: "特異人格テスト",
+    purchase: true,
+    acquisition: "gachaPaid",
+    cost: { lp: 0, shards: 0 }
+  });
+  assert.strictEqual(rejected, state, "特異人格のカードから通常人格を追加しない");
+});
+
+test("特異人格を指定購入として送った場合は、成功扱いせず状態を変更しない", () => {
+  const state = freshState();
+  const rejected = reducer(state, {
+    type: "ADD_ROSTER",
+    mode: "t",
+    no: 1,
+    purchase: true,
+    acquisition: "purchase",
+    cost: { lp: 200, shards: 0 }
+  });
+  assert.strictEqual(rejected, state, "特異人格に指定購入価格を適用しない");
+});
+
+test("特異人格の配布チケット取得は1枚だけ消費し、所持を追加する", () => {
+  const fresh = freshState();
+  const withTicket = reducer(fresh, {
+    type: "GRANT_TICKET",
+    kind: "persona",
+    count: 1,
+    resultId: "res-initial"
+  });
+  assert.equal(ticketBalance(withTicket).persona, 2, "初期チケットと追加チケットがある");
+  const acquired = reducer(withTicket, {
+    type: "ADD_ROSTER",
+    mode: "t",
+    no: 1,
+    purchase: true,
+    acquisition: "gachaTicket",
+    cost: { lp: 0, shards: 0 }
+  });
+  assert.equal(acquired.roster.personas.length, 1);
+  assert.equal(ticketBalance(acquired).persona, 1, "使用分1枚だけを消費する");
+  const spend = acquired.entries.find((item) => item.ref?.kind === "personaCodexAcquisition");
+  assert.equal(spend?.tickets.persona, 1, "チケット消費を台帳に残す");
+});
+
+test("人格チケットが無い場合、特異人格のチケット取得をreducer境界で拒否する", () => {
+  const fresh = freshState();
+  const withoutTicket = {
+    ...fresh,
+    results: fresh.results.map((result) => ({
+      ...result,
+      income: { ...result.income, tickets: { ...result.income.tickets, persona: 0 } }
+    }))
+  };
+  const rejected = reducer(withoutTicket, {
+    type: "ADD_ROSTER",
+    mode: "t",
+    no: 1,
+    purchase: true,
+    acquisition: "gachaTicket",
+    cost: { lp: 0, shards: 0 }
+  });
+  assert.strictEqual(rejected, withoutTicket, "チケット0枚では所持も支出も変えない");
 });
 
 test("人格を1つも持たない初期状態には初期作成用人格チケットが1枚ある", () => {
