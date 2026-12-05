@@ -21,7 +21,7 @@
 "use strict";
 
 /* ==== GENERATED (tools/sync-asset-versions.mjs) ==== */
-const CACHE_NAME = "lbt-f2ebb956";
+const CACHE_NAME = "lbt-8d99c0e7";
 const PRECACHE_URLS = [
   "index.html",
   "share.html",
@@ -60,7 +60,7 @@ const PRECACHE_URLS = [
   "data/gacha-theme-packs.json?v=8d4dced2",
   "data/items.json?v=b185394a",
   "data/special-items.json?v=aaa21cfb",
-  "js/App.js?v=722e0811",
+  "js/App.js?v=bdd6a9ae",
   "js/DataQuality.js?v=a8365c72",
   "js/InlineEffectGlossary.js?v=b6e306c8",
   "js/ItemCodex.js?v=3c394422",
@@ -69,8 +69,8 @@ const PRECACHE_URLS = [
   "js/PersonaCodex.js?v=6255019b",
   "js/SkillDeck.js?v=f01e2426",
   "js/accounts-ui.js?v=e5adf26e",
-  "js/cloud-backup.js?v=32acbafe",
-  "js/core.js?v=65eedf57",
+  "js/cloud-backup.js?v=80df6686",
+  "js/core.js?v=6a7e5391",
   "js/discord-log-import.js?v=dd273ab5",
   "js/ego-slot-forms.js?v=85aa4887",
   "js/gacha-identity.js?v=25e8fdfa",
@@ -81,7 +81,7 @@ const PRECACHE_URLS = [
   "js/garasumado-import-ui.js?v=79fcb6db",
   "js/garasumado-memo-parse.js?v=ca90da72",
   "js/garasumado-roster-import.js?v=81e62e2c",
-  "js/generator.js?v=1b2a00a9",
+  "js/generator.js?v=0fc614d8",
   "js/icon-cropper.js?v=20900dc8",
   "js/ledger-import-reconcile.js?v=cd2638b5",
   "js/ledger-provenance.js?v=564bc607",
