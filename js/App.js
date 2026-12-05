@@ -656,8 +656,8 @@ all.forEach(({ p, m }) => {
 function exportState(state) {
   const { ui, ...data } = state;
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const _pn = state.personaSrc?.name ? `_${state.personaSrc.name.replace(/[\\/:*?"<>|\\s]+/g, "")}` : "";
-  const filename = `${(state.charName || "character").replace(/[\\/:*?"<>|\\s]+/g, "")}${_pn}_current-work_lbt.json`;
+  const _pn = state.personaSrc?.name ? `_${state.personaSrc.name.replace(/[\\/:*?"<>|\s]+/g, "")}` : "";
+  const filename = `${(state.charName || "character").replace(/[\\/:*?"<>|\s]+/g, "")}${_pn}_current-work_lbt.json`;
   window.LBT_core.downloadBlob(blob, filename);
   toast("現在の作業状態を保存しました");
 }
@@ -674,7 +674,7 @@ function exportRoster(state) {
     historyRecent: state.historyRecent || []
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  const cn = (state.charName || "character").replace(/[\\/:*?"<>|\\s]+/g, "");
+  const cn = (state.charName || "character").replace(/[\\/:*?"<>|\s]+/g, "");
   window.LBT_core.downloadBlob(blob, `${cn}_owned-library_lbt.json`);
   toast("所持ライブラリを保存しました");
 }
