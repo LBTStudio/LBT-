@@ -273,6 +273,21 @@
     return "—";
   }
 
+  /* Android を含むモバイルブラウザの Canvas 寸法・メモリ上限を超えないよう、
+     論理レイアウトは固定し、出力倍率だけを必要な場合に下げる。 */
+  var MAX_CANVAS_SIDE = 4096;
+  var MAX_CANVAS_PIXELS = 6 * 1024 * 1024;
+  function canvasScaleFor(width, height) {
+    var w = Math.max(1, Number(width) || 1);
+    var h = Math.max(1, Number(height) || 1);
+    return Math.min(
+      2,
+      MAX_CANVAS_SIDE / w,
+      MAX_CANVAS_SIDE / h,
+      Math.sqrt(MAX_CANVAS_PIXELS / (w * h))
+    );
+  }
+
   function drawProofCard(canvas, options) {
     var opts = options || {};
     var batch = opts.batch || {};
@@ -283,7 +298,7 @@
     var shown = records.slice(0, MAX_ROWS);
     var hiddenCount = records.length - shown.length;
 
-    var scale = 2, W = 900, pad = 48;
+    var W = 900, pad = 48;
     var stateLabel = STATE_LABELS[assessment.state] || STATE_LABELS.unverified;
     var stateColor = STATE_COLORS[assessment.state] || COLORS.muted;
     var reasons = Array.isArray(assessment.reasons) ? assessment.reasons : [];
@@ -294,10 +309,12 @@
     var footH = 138;
     var H = pad + titleH + metaH + headingH + rowsH + 20 + trustH + 20 + footH + pad;
 
-    canvas.width = W * scale;
-    canvas.height = H * scale;
+    var scale = canvasScaleFor(W, H);
+    canvas.width = Math.max(1, Math.floor(W * scale));
+    canvas.height = Math.max(1, Math.floor(H * scale));
     var ctx = canvas.getContext("2d");
-    ctx.scale(scale, scale);
+    if (!ctx) fail("Canvas 2D コンテキストを取得できません");
+    ctx.scale(canvas.width / W, canvas.height / H);
 
     ctx.fillStyle = COLORS.bg;
     ctx.fillRect(0, 0, W, H);
@@ -405,7 +422,7 @@
     ];
     footLines.forEach(function (line) { ctx.fillText(line, x, y); y += 22; });
 
-    return { width: W, height: H };
+    return { width: W, height: H, scale: scale };
   }
 
   function canvasToBlob(canvas) {
@@ -430,7 +447,7 @@
     verifyPng: verifyPng,
     drawProofCard: drawProofCard,
     canvasToBlob: canvasToBlob,
-    _internals: { crc32: crc32, buildChunk: buildChunk, parseItxt: parseItxt }
+    _internals: { crc32: crc32, buildChunk: buildChunk, parseItxt: parseItxt, canvasScaleFor: canvasScaleFor, maxCanvasSide: MAX_CANVAS_SIDE, maxCanvasPixels: MAX_CANVAS_PIXELS }
   };
   if (typeof window !== "undefined") window.LBT_gachaProof = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
