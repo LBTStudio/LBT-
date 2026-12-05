@@ -34,8 +34,8 @@ test("クイック獲得と詳細獲得は元の一覧モードを獲得処理�
 });
 
 test("指定購入は残高不足で reducer が拒否する前に理由を出す", () => {
-  const guard = codexSource.indexOf("const affordability = window.LBT_purchaseAffordability?.(state, cost)");
-  const dispatch = codexSource.indexOf('dispatch({ type: "ADD_ROSTER", mode: personaMode', guard);
+  const guard = codexSource.indexOf("const actualCost = window.LBT_purchaseCostOf?.(state, action)");
+  const dispatch = codexSource.indexOf("dispatch(action);", guard);
   const success = codexSource.indexOf("toast(successMessage ||", guard);
   assert.ok(guard >= 0, "共通購入処理に残高チェックがある");
   assert.ok(dispatch > guard, "残高確認後にだけ action を dispatch する");
