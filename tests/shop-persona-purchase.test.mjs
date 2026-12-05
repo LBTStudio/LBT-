@@ -65,6 +65,7 @@ test("人格図鑑のクイック獲得ボタンは全面選択ボタンより�
 
 test("人格図鑑は選択した取得方法をreducerへ渡し、reducer受理前に成功扱いしない", () => {
   assert.match(personaSource, /const acquisition = acquireHow === "purchase" \? "purchase"[\s\S]*?acquisition,/);
+  assert.match(personaSource, /personaName: persona\.name/);
   assert.match(personaSource, /window\.LBT_purchaseCostOf\?\.\(state, action\)/);
   assert.match(personaSource, /acquisition === "gachaTicket"/);
   assert.match(personaSource, /window\.LBT_computeTicketBalance\?\./);
