@@ -29,7 +29,7 @@ test("save, copy, and share delivery handlers are synchronous click actions", ()
     assert.ok(delivery.includes(`const ${name} = (artifact) => {`), `${name} starts synchronously`);
   }
   assert.doesNotMatch(delivery, /const (?:saveProof|copyProof|shareProof) = async/);
-  assert.doesNotMatch(delivery, /\\bawait\\b/);
+  assert.doesNotMatch(delivery, /await/);
   assert.ok(delivery.includes("a.click()"), "save starts the browser download from the click");
   assert.ok(delivery.includes("navigator.clipboard.write("), "copy starts Clipboard API directly");
   assert.ok(delivery.includes("navigator.share("), "share starts Web Share API directly");
