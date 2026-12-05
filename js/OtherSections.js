@@ -4578,6 +4578,7 @@ const DrawLedgerPanel = ({ state }) => {
   const I = window.LBT_gachaIdentity;
   const [proofBusy, setProofBusy] = React.useState(null);
   const [proofNote, setProofNote] = React.useState(null);
+  const [proofArtifact, setProofArtifact] = React.useState(null);
   const [verifyReport, setVerifyReport] = React.useState(null);
 
   /* 画像は「見た目」と「埋め込みデータ」の両方を同じ記録から作る。片方だけ
@@ -4600,47 +4601,104 @@ const DrawLedgerPanel = ({ state }) => {
     return new Blob([P.embedProof(bytes, P.buildPayload(batch))], { type: "image/png" });
   };
 
-  const saveProof = (batch, blob) => {
-    const url = URL.createObjectURL(blob);
+  /* 配布は画像生成と分離する。Canvas／署名検証の await 後に share / clipboard /
+     download を呼ぶと、モバイルブラウザではユーザー操作権限が失効し得る。
+     準備完了後に表示する各ボタンから、配布APIを同期的に呼び出す。 */
+  const saveProof = (artifact) => {
+    if (!artifact || !artifact.blob) return;
+    const url = URL.createObjectURL(artifact.blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = P.fileName(batch);
+    a.download = artifact.fileName;
+    a.rel = "noopener";
+    a.style.display = "none";
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    /* Android のダウンロード処理が Blob を読み始めるまでの猶予を長めに取る。 */
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   };
 
-  const makeProof = async (batch, mode) => {
+  const copyProof = (artifact) => {
+    if (!artifact || !artifact.blob) return;
+    if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
+      setProofNote("このブラウザは画像のコピーに未対応です。保存をご利用ください。");
+      return;
+    }
+    let writing;
+    try {
+      /* 非同期処理を挟まず、ボタン操作の中で write() を開始する。 */
+      writing = navigator.clipboard.write([new ClipboardItem({ "image/png": artifact.blob })]);
+    } catch (e) {
+      setProofNote(`画像をコピーできませんでした: ${e.message}`);
+      return;
+    }
+    Promise.resolve(writing).then(() => {
+      setProofNote("証明画像をクリップボードへコピーしました。");
+    }).catch((e) => {
+      setProofNote(`画像をコピーできませんでした: ${e && e.message ? e.message : "ブラウザに拒否されました"}。保存をご利用ください。`);
+    });
+  };
+
+  const shareProof = (artifact) => {
+    if (!artifact || !artifact.blob) return;
+    let file;
+    try {
+      file = new File([artifact.blob], artifact.fileName, { type: "image/png" });
+    } catch (e) {
+      setProofNote(`共有ファイルを作れませんでした: ${e.message}`);
+      saveProof(artifact);
+      return;
+    }
+
+    /* 非対応端末では、同じクリック操作のまま保存へフォールバックする。 */
+    try {
+      if (typeof navigator.share !== "function" ||
+          (typeof navigator.canShare === "function" && !navigator.canShare({ files: [file] }))) {
+        saveProof(artifact);
+        setProofNote("この端末は画像の直接共有に未対応のため、証明画像を保存しました。");
+        return;
+      }
+    } catch (_) {
+      saveProof(artifact);
+      setProofNote("共有機能を確認できなかったため、証明画像を保存しました。");
+      return;
+    }
+
+    let sharing;
+    try {
+      /* share() 自体を Promise の後続処理へ送らず、クリック処理内で呼ぶ。 */
+      sharing = navigator.share({
+        files: [file],
+        title: "抽出証明",
+        text: "LIMBUS BUILD TERMINAL の抽出証明画像です。"
+      });
+    } catch (e) {
+      saveProof(artifact);
+      setProofNote(`共有を開始できなかったため、証明画像を保存しました: ${e.message}`);
+      return;
+    }
+    Promise.resolve(sharing).then(() => {
+      setProofNote("共有しました。");
+    }).catch((e) => {
+      /* 共有シートを閉じた場合はエラーとして扱わない。 */
+      if (e && e.name === "AbortError") return;
+      setProofNote(`共有できませんでした: ${e && e.message ? e.message : "ブラウザに拒否されました"}。下の保存ボタンをご利用ください。`);
+    });
+  };
+
+  const makeProof = async (batch) => {
     const key = batch.batchHash || "batch";
     if (!P || proofBusy) return;
     setProofBusy(key);
     setProofNote(null);
+    setProofArtifact(null);
     try {
       const blob = await buildProofBlob(batch);
-      if (mode === "copy") {
-        if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
-          setProofNote("このブラウザは画像のコピーに未対応です。保存をご利用ください。");
-        } else {
-          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-          setProofNote("証明画像をクリップボードへコピーしました。");
-        }
-      } else if (mode === "share") {
-        const file = new File([blob], P.fileName(batch), { type: "image/png" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: "抽出証明", text: "LIMBUS BUILD TERMINAL の抽出証明画像です。" });
-          setProofNote("共有しました。");
-        } else {
-          saveProof(batch, blob);
-          setProofNote("この端末は直接共有に未対応のため、画像を保存しました。");
-        }
-      } else {
-        saveProof(batch, blob);
-        setProofNote("証明画像を保存しました。画像を送るだけで、相手は同じアプリで照合できます。");
-      }
+      setProofArtifact({ key, blob, fileName: P.fileName(batch) });
+      setProofNote("証明画像を準備しました。保存・コピー・共有のいずれかを選んでください。");
     } catch (e) {
-      /* 共有ダイアログを閉じただけの AbortError は失敗ではない。 */
-      if (!e || e.name !== "AbortError") setProofNote(`証明画像を作れませんでした: ${e.message}`);
+      setProofNote(`証明画像を作れませんでした: ${e.message}`);
     } finally {
       setProofBusy(null);
     }
@@ -4771,11 +4829,19 @@ const DrawLedgerPanel = ({ state }) => {
             h("p", { className: "ledger-note" },
               `錨 ${fingerprint(batch.commit)} / 種 ${fingerprint(batch.serverSeed)} / ルール表 ${fingerprint(batch.rulesetHash)}`),
             h("div", { className: "draw-proof-actions" },
-              h(Button, { variant: "ghost", size: "sm", disabled: !P || proofBusy === (batch.batchHash || "batch"), onClick: () => makeProof(batch, "save") },
-                proofBusy === (batch.batchHash || "batch") ? "作成中…" : "証明画像を保存"),
-              h(Button, { variant: "ghost", size: "sm", disabled: !P || proofBusy === (batch.batchHash || "batch"), onClick: () => makeProof(batch, "copy") }, "画像をコピー"),
-              h(Button, { variant: "ghost", size: "sm", disabled: !P || proofBusy === (batch.batchHash || "batch"), onClick: () => makeProof(batch, "share") }, "共有"),
-              h("span", { className: "ledger-note" }, "結果と検証要素（署名・錨）を1枚にまとめます")))
+              proofArtifact && proofArtifact.key === (batch.batchHash || "batch")
+                ? h(React.Fragment, null,
+                  h(Button, { variant: "ghost", size: "sm", onClick: () => saveProof(proofArtifact) }, "証明画像を保存"),
+                  h(Button, { variant: "ghost", size: "sm", onClick: () => copyProof(proofArtifact) }, "画像をコピー"),
+                  h(Button, { variant: "ghost", size: "sm", onClick: () => shareProof(proofArtifact) }, "共有"),
+                  h(Button, { variant: "ghost", size: "sm", disabled: !!proofBusy, onClick: () => makeProof(batch) }, "再生成"))
+                : h(Button, {
+                  variant: "ghost",
+                  size: "sm",
+                  disabled: !P || !!proofBusy,
+                  onClick: () => makeProof(batch)
+                }, proofBusy === (batch.batchHash || "batch") ? "作成中…" : "証明画像を準備"),
+              h("span", { className: "ledger-note" }, "先に画像を準備し、次の操作で端末へ保存・コピー・共有します。")))
         );
       }))
     )
