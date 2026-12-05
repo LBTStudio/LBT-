@@ -88,6 +88,8 @@ test("作業状態・所持ライブラリ・全アカウントJSON・共有HTML
   assert.match(core, /const DOWNLOAD_URL_REVOKE_DELAY_MS = 60_000/);
   assert.match(core, /window\.LBT_core = Object\.freeze\([\s\S]*?downloadBlob,/);
   assert.match(appExports, /window\.LBT_core\.downloadBlob\(blob, filename\)/);
+  assert.equal(appExports.split(String.raw`<>|\\s]+`).length - 1, 0, "whitespace escape is not double-escaped");
+  assert.equal(appExports.split(String.raw`<>|\s]+`).length - 1, 3, "all export filenames remove whitespace");
   assert.match(appExports, /window\.LBT_core\.downloadBlob\(blob, `\$\{cn\}_owned-library_lbt\.json`)/);
   assert.match(backupDownload, /window\.LBT_core\.downloadBlob\(blob, name\)/);
   assert.match(shareDownload, /window\.LBT_core\.downloadBlob\(blob, filename\)/);
